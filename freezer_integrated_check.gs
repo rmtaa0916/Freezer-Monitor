@@ -198,6 +198,14 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
       events.push(delivery);
       tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
     }
+    if(cfg.email&&p.getProperty('FREEZER_TRIAL_HEALTH_EMAIL')==='1'){
+      var healthKind=events.indexOf('WOULD_ALERT_MONITORING_LOSS')>=0?'loss':
+        events.indexOf('WOULD_REPORT_MONITORING_RESTORED')>=0?'restored':null;
+      if(healthKind){
+        events.push(freezerSendTrialHealthEmail_(p,cfg,healthKind,clock));
+        tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
+      }
+    }
     events.forEach(function(e){console.log('TRIAL_ALERT_EVENT '+e);});
   }
   console.log('TRIAL_ROW_APPENDED unvalidated=true');
@@ -697,4 +705,66 @@ function freezerTestHtmlAdvisoryEmail() {
       console.log('TRIAL_HTML_TEST_SUBMITTED id='+id+' inbox_delivery=UNVERIFIED');
     }catch(e){console.log('TRIAL_HTML_TEST_OUTCOME_UNCERTAIN id='+id);}
   }finally{lock.releaseLock();}
+}
+
+
+function freezerTrialReview_(rows,threshold){
+  var out={rows:0,captured:0,usable:0,qualified:0,missing:0,reviewed:0,correct:0,thresholdReviewed:0,thresholdCorrect:0,maxGapSeconds:0,latestUtc:null,lastUsableUtc:null,revisions:[]};
+  var prev=null;
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i],when=typeof r[0]==='string'?Date.parse(r[0]):NaN;
+    if(!Number.isFinite(when))continue;
+    out.rows++;
+    if(prev!==null&&when>prev)out.maxGapSeconds=Math.max(out.maxGapSeconds,Math.round((when-prev)/1000));
+    prev=when;out.latestUtc=new Date(when).toISOString();
+    if(r[4]==='INTEGRATED_CHECK_COMPLETE')out.captured++;
+    if(r[9]==='AVAILABLE_ADVISORY'&&Number.isInteger(r[10])&&r[10]>=0&&r[10]<=99){out.usable++;out.lastUsableUtc=out.latestUtc;}
+    else out.missing++;
+    var raw=r[14],ref=r[12];
+    if(Number.isInteger(raw)&&raw>=0&&raw<=99){
+      out.qualified++;
+      if(Number.isInteger(ref)&&ref>=0&&ref<=99){
+        out.reviewed++;
+        if(raw===ref)out.correct++;
+        if(raw<=threshold||ref<=threshold){out.thresholdReviewed++;if((raw<=threshold)===(ref<=threshold))out.thresholdCorrect++;}
+      }
+    }
+    if(Number.isInteger(r[11])&&r[11]>0&&out.revisions.indexOf(r[11])<0)out.revisions.push(r[11]);
+  }
+  out.accuracy=out.reviewed?Math.round(10000*out.correct/out.reviewed)/100:null;
+  return out;
+}
+
+// Optional health notifications are independent of the 79 temperature rule.
+// Explicit opt-in required via the private project property.
+function freezerSendTrialHealthEmail_(p,cfg,kind,clock) {
+  if(['loss','restored'].indexOf(kind)<0||!freezerValidTrialEmail_(cfg.email))
+    return 'HEALTH_EMAIL_INPUT_REJECTED';
+  var key='FREEZER_TRIAL_HEALTH_EMAIL_JOURNAL_V1',journal={kind:kind,started:Date.now(),status:'DISPATCH_INTENT'};
+  try{
+    if(MailApp.getRemainingDailyQuota()<1)return 'HEALTH_EMAIL_QUOTA_UNAVAILABLE';
+    var msg=freezerEmailContent_(kind,{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,clock:clock});
+    p.setProperty(key,JSON.stringify(journal));
+    MailApp.sendEmail({to:cfg.email,subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+    journal.status='MAILAPP_ACCEPTED';p.setProperty(key,JSON.stringify(journal));
+    return 'HEALTH_EMAIL_SUBMITTED';
+  }catch(e){return 'HEALTH_EMAIL_OUTCOME_UNCERTAIN';}
+}
+function freezerTrialReviewStatus() {
+  var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+  var tab=freezerTrialTab_(false),last=tab.getLastRow();
+  if(last>1001)throw Error('TRIAL_LOG_LIMIT_REACHED');
+  var rows=last>1?tab.getRange(2,1,last-1,17).getValues():[];
+  var threshold=cfg?cfg.threshold:Number(p.getProperty('FREEZER_TRIAL_THRESHOLD')||79);
+  var q=freezerTrialReview_(rows,threshold);
+  console.log('TRIAL_REVIEW rows='+q.rows+' captured='+q.captured+' usable='+q.usable+
+    ' unavailable_or_recovering='+q.missing+' max_observed_gap_seconds='+q.maxGapSeconds+
+    ' latest_utc='+q.latestUtc+' last_usable_utc='+q.lastUsableUtc+' revisions='+q.revisions.join(','));
+  console.log('TRIAL_RECOGNITION_REVIEW paired='+q.reviewed+' exact_matches='+q.correct+
+    ' accuracy_percent='+(q.accuracy===null?'NOT_MEASURED':q.accuracy)+
+    ' threshold_cases='+q.thresholdReviewed+' threshold_agreements='+q.thresholdCorrect+
+    ' reference_source=MANUAL_COLUMN_M production_validation=false');
+  var due=p.getProperty('FREEZER_RENEWAL_DUE_V1');
+  if(due){var d=JSON.parse(due);console.log('TRIAL_RENEWAL_DUE revision='+d.revision+' due_utc='+new Date(d.dueMs).toISOString());}
+  freezerTrialRuntimeStatus();
 }
