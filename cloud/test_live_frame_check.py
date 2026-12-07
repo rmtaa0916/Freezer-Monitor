@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch,Mock
 from session_vault import seal
 from cloud_oauth_bootstrap import SESSION_SCOPE
-from live_frame_check import trusted_hls,extract_frame,check_frame,capture,CAPTURE_LOCK,TARGET_MODEL,TARGET_NAME
+from live_frame_check import trusted_hls,extract_frame,extract_jpeg,check_frame,capture,CAPTURE_LOCK,TARGET_MODEL,TARGET_NAME
 
 URL="https://example.livestreaming.io.mi.com/test.m3u8"
 class FrameCheckTests(unittest.TestCase):
@@ -46,3 +46,11 @@ class FrameCheckTests(unittest.TestCase):
             self.assertEqual(check_frame(self.data,self.key,now=1001)["status"],"CAPTURE_BUSY")
         finally:
             CAPTURE_LOCK.release()
+
+    def test_calibration_preserves_detail(self):
+        run=Mock(return_value=SimpleNamespace(returncode=0,stdout=b"\xff\xd8test\xff\xd9"))
+        extract_jpeg(URL,run,calibration=True)
+        args=run.call_args.args[0]
+        self.assertEqual(args[args.index("-vf")+1],r"scale=min(iw\,1920):-2")
+        self.assertEqual(args[args.index("-q:v")+1],"2")
+        self.assertEqual(run.call_args.kwargs["timeout"],30)
