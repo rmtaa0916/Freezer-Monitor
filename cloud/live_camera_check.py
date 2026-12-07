@@ -30,17 +30,27 @@ def discover(payload):
     profile=SimpleNamespace(require_auth=lambda:auth)
     with ReadOnlySession(profile,region="sg",timeout=12) as session:
         api=CloudApi(session)
-        homes=[h for h in api.fetch_homes()["homes"] if h["home_name"]==TARGET_HOME]
-        if len(homes)!=1:
-            return {"status":"TARGET_HOME_NOT_UNIQUE","matches":0,"online":False}
-        home=homes[0]
-        dids=set(home["dids"])
-        for room in home["rooms"]:
-            dids.update(room["dids"])
-        if not dids or len(dids)>150:
-            return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
-        devices=api.fetch_device_details(sorted(dids))
-        return select_target(devices,dids)
+        return discover_candidates(api)
+
+def discover_candidates(api):
+    # Xiaomi may expose a camera through a shared home or direct device share.
+    # Do not require a particular home label. No device IDs or home names leave
+    # this read-only probe; a unique model/name match is only a candidate.
+    homes=api.fetch_homes()["homes"]
+    dids=set()
+    for home in homes:
+        dids.update(home.get("dids") or [])
+        for room in home.get("rooms") or []:
+            dids.update(room.get("dids") or [])
+    if len(dids)>150:
+        return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
+    devices=api.fetch_device_details(sorted(dids)) if dids else {}
+    shared=api.fetch_shared_devices()
+    if len(shared)>150 or len(set(devices)|set(shared))>150:
+        return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
+    for did,device in shared.items():
+        devices.setdefault(did,device)
+    return select_target(devices,dids|set(shared))
 
 def select_target(devices,dids):
     matches=[d for did,d in devices.items() if did in dids and d.get("model")==TARGET_MODEL and d.get("name")==TARGET_NAME]
