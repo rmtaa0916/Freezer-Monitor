@@ -408,6 +408,26 @@ function freezerRecordTrialGap_(p,tab,reason) {
   freezerAppendTrial_(tab,null,result,p,cfg.lease.id,reason);
 }
 function freezerScheduledTrialTick() {
+  var began=Date.now(),p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+  try{return freezerScheduledTrialTickCore_();}
+  finally{
+    if(cfg){
+      var lock=LockService.getScriptLock();
+      if(lock.tryLock(1000)){
+        try{
+          var raw=p.getProperty('FREEZER_TRIAL_RUNTIME_V1'),state=raw?JSON.parse(raw):null;
+          var current=freezerReadTrialControl_(p);
+          if(!current||current.started===cfg.started){
+            var next=freezerRuntimeStep_(state,cfg.started,began,Date.now());
+            p.setProperty('FREEZER_TRIAL_RUNTIME_V1',JSON.stringify(next));
+          }
+        }catch(e){console.log('TRIAL_RUNTIME_TELEMETRY_UNAVAILABLE');}
+        finally{lock.releaseLock();}
+      }else console.log('TRIAL_RUNTIME_TELEMETRY_BUSY');
+    }
+  }
+}
+function freezerScheduledTrialTickCore_() {
   var lock=LockService.getScriptLock(),id=null;
   if(!lock.tryLock(1000)){console.log('TRIAL_TICK_BUSY');return;}
   var p=PropertiesService.getScriptProperties();
@@ -545,4 +565,85 @@ function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp) {
     // Never print provider error text or the destination address.
     return 'ADVISORY_EMAIL_OUTCOME_UNCERTAIN';
   }
+}
+
+
+function freezerRuntimeStep_(state, trialStarted, start, finish) {
+  if(![trialStarted,start,finish].every(Number.isFinite)||finish<start||start<trialStarted)throw Error('RUNTIME_SAMPLE_INVALID');
+  var hour=Math.floor(finish/3600000);
+  var s=state&&state.v===1&&state.trialStarted===trialStarted?state:{v:1,trialStarted:trialStarted,buckets:[],lastFinished:null};
+  var buckets=s.buckets.filter(function(b){return b.hour>=hour-24&&b.hour<=hour;}).map(function(b){return Object.assign({},b);});
+  var b=buckets.filter(function(x){return x.hour===hour;})[0];
+  if(!b){b={hour:hour,count:0,totalMs:0,maxMs:0};buckets.push(b);}
+  var ms=finish-start;b.count++;b.totalMs+=ms;b.maxMs=Math.max(b.maxMs,ms);
+  return {v:1,trialStarted:trialStarted,buckets:buckets,lastFinished:Math.max(s.lastFinished||0,finish)};
+}
+function freezerRuntimeSummary_(s,now){
+  var hour=Math.floor(now/3600000),b=s.buckets.filter(function(x){return x.hour>=hour-24&&x.hour<=hour;});
+  var count=b.reduce(function(a,x){return a+x.count;},0);
+  var total=b.reduce(function(a,x){return a+x.totalMs;},0);
+  return {count:count,observedMinutes:Math.round(total/600)/100,meanSeconds:count?Math.round(total/count/10)/100:null,
+    maxSeconds:b.length?Math.round(Math.max.apply(null,b.map(function(x){return x.maxMs;}))/10)/100:null,
+    projectedMinutesPerDay:count?Math.round(total/count*288/600)/100:null,lastFinished:s.lastFinished};
+}
+
+// Manual, read-only summary. Measures this scheduler, not other project triggers.
+// Hour-bucket rounding can include up to one extra hour of historical samples.
+function freezerTrialRuntimeStatus() {
+  var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p),raw=p.getProperty('FREEZER_TRIAL_RUNTIME_V1');
+  if(!raw){console.log('TRIAL_RUNTIME_NO_SAMPLES');return;}
+  var s=JSON.parse(raw);
+  if(cfg&&s.trialStarted!==cfg.started){console.log('TRIAL_RUNTIME_NO_SAMPLES');return;}
+  var q=freezerRuntimeSummary_(s,Date.now());
+  console.log('TRIAL_RUNTIME count='+q.count+' observed_minutes='+q.observedMinutes+
+    ' mean_seconds='+q.meanSeconds+' max_seconds='+q.maxSeconds+
+    ' projected_minutes_per_day='+q.projectedMinutesPerDay+
+    ' last_finished_utc='+new Date(q.lastFinished).toISOString()+
+    ' scope=THIS_SCHEDULER_ONLY quota_estimate=NOT_PROVIDER_METER');
+}
+
+// Explicit manual test to the configured recipient. Never generates a fake
+// temperature, changes alert state, modifies the threshold, or captures a frame.
+function freezerTestAdvisoryEmail() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
+  try{
+    var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+    if(!cfg||Date.now()>=cfg.ends||!freezerValidTrialEmail_(cfg.email))
+      throw Error('ACTIVE_TRIAL_EMAIL_REQUIRED');
+    if(cfg.lease&&Date.now()<cfg.lease.until)throw Error('TRIAL_TICK_BUSY');
+    var raw=p.getProperty('FREEZER_TRIAL_TEST_EMAIL_V1'),prior=raw?JSON.parse(raw):null;
+    if(prior&&prior.trialStarted===cfg.started){
+      console.log('TRIAL_TEST_EMAIL_ALREADY_ATTEMPTED id='+prior.id+' state='+prior.status);
+      return;
+    }
+    if(MailApp.getRemainingDailyQuota()<1)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    var id=Utilities.getUuid().slice(0,8),j={trialStarted:cfg.started,id:id,status:'DISPATCH_INTENT',started:Date.now()};
+    p.setProperty('FREEZER_TRIAL_TEST_EMAIL_V1',JSON.stringify(j));
+    try{
+      MailApp.sendEmail({to:cfg.email,subject:'Freezer camera TEST — '+id,
+        body:'TEST ONLY — no temperature excursion detected or simulated.\n\n'+
+          'This message tests the configured notification route of the experimental freezer camera trial.\n'+
+          'Advisory threshold: displayed magnitude '+cfg.threshold+' or lower.\n'+
+          'Test ID: '+id+'\n\nNo actual temperature reading is included. Continue official freezer monitoring.'});
+      j.status='MAILAPP_ACCEPTED';p.setProperty('FREEZER_TRIAL_TEST_EMAIL_V1',JSON.stringify(j));
+      console.log('TRIAL_TEST_EMAIL_SUBMITTED id='+id+' inbox_delivery=UNVERIFIED');
+    }catch(e){
+      console.log('TRIAL_TEST_EMAIL_OUTCOME_UNCERTAIN id='+id+' no_automatic_retry=true');
+    }
+  }finally{lock.releaseLock();}
+}
+function freezerTestRuntimeTelemetry() {
+  var start=3600000*100,s=null,n=0;
+  var ok=function(x){if(!x)throw Error('RUNTIME_TELEMETRY_TEST_'+n);n++;};
+  s=freezerRuntimeStep_(s,start,start,start+15000);
+  s=freezerRuntimeStep_(s,start,start+300000,start+310000);
+  var q=freezerRuntimeSummary_(s,start+310000);
+  ok(q.count===2);ok(q.meanSeconds===12.5);ok(q.maxSeconds===15);
+  ok(q.projectedMinutesPerDay===60);ok(q.observedMinutes===.42);
+  s=freezerRuntimeStep_(s,start,start+26*3600000,start+26*3600000+20000);
+  q=freezerRuntimeSummary_(s,start+26*3600000+20000);ok(q.count===1);ok(q.meanSeconds===20);
+  s=freezerRuntimeStep_(s,start+27*3600000,start+27*3600000,start+27*3600000+1000);
+  ok(s.buckets.length===1);ok(s.trialStarted===start+27*3600000);
+  console.log('TRIAL_RUNTIME_TELEMETRY_SYNTHETIC_OK '+n+'/9');
 }
