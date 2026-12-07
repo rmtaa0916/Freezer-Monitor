@@ -111,7 +111,12 @@ def capture_with_404_retry(payload,did,decoder,report,capture_fn=None,pause=None
         return sample
 
 def integrated_check(data,key):
-    if not isinstance(data,dict) or set(data)!={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}:
+    required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
+    if not isinstance(data,dict) or set(data) not in (required,required|{"include_snapshot"}):
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    data=dict(data)
+    include_snapshot=data.pop("include_snapshot",False)
+    if type(include_snapshot) is not bool:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
     reference_parts(data["alignment_reference"])
     session=session_readiness(data,key)
@@ -121,7 +126,7 @@ def integrated_check(data,key):
     report={"attempts":0,"status":"NOT_ATTEMPTED"}
     def retry_capture(payload,did,decoder):
         return capture_with_404_retry(payload,did,decoder,report)
-    result=calibration_sample(data,key,frame_capture=retry_capture,include_image=False)
+    result=calibration_sample(data,key,frame_capture=retry_capture,include_image=include_snapshot)
     result["capture_retry"]=report
     if report["attempts"]==2 or report["status"]=="RETRY_BUDGET_EXHAUSTED":
         print("INTEGRATED_CAPTURE_RETRY_RESULT status="+report["status"]+
