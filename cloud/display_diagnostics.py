@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import subprocess
 import imageio_ffmpeg
 from panel_alignment import locate, aligned_crop
+from digit_candidate import recognize_pair
 
 WIDTH, HEIGHT = 640, 360
 LEFT=(381,41,390,52)
@@ -49,8 +50,11 @@ def inspect_gray(gray,reference=None):
             "temperature_status":"ALIGNMENT_NOT_VALIDATED",
             "reading":None,"fresh_frame_verified":False}
     if alignment["status"]=="ALIGNMENT_OK":
+        crops={}
         for label,box in (("left",LEFT),("right",RIGHT)):
-            result[label]=pixels_metrics(aligned_crop(gray,box,alignment),box[2]-box[0],box[3]-box[1])
+            crops[label]=aligned_crop(gray,box,alignment)
+            result[label]=pixels_metrics(crops[label],box[2]-box[0],box[3]-box[1])
+        result["recognition"]=recognize_pair(crops["left"],crops["right"])
         result["temperature_status"]="UNVALIDATED_LOW_RESOLUTION"
     return result
 
