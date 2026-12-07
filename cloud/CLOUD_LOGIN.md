@@ -1,0 +1,7 @@
+# Owner-controlled cloud authorization
+
+Staged behind FREEZER_CLOUD_LOGIN_ENABLED=1. Uses existing authenticated HTTPS transport and distinct vault scopes for the pending challenge and real encrypted session. No local credentials are imported.
+
+After offline tests pass and the flag is deliberately enabled, add freezer_cloud_login.gs alongside the existing session-store script. Run freezerCloudBeginLogin, open FREEZER_LOGIN_URL from private Script Properties, and approve at Xiaomi. The existing upstream client expects the homeassistant.local callback. Paste the new callback ONLY in the private Script Property FREEZER_LOGIN_CALLBACK, never in chat or GitHub. Run freezerCloudFinishLogin within ten minutes of beginning. The script removes the temporary callback, authorization URL and pending state before exchanging; the server returns only an encrypted session and sanitized status. On an ambiguous exchange, do not retry the old code; begin fresh after checking whether a session exists. freezerCloudCancelPendingLogin clears only pending state, never a stored live session.
+
+Keep editor access restricted. Do not log the OAuth URL, callback, token or encrypted session. No camera action, refresh endpoint, or scheduled monitoring is implemented in this stage. Login authorization is separate from proving access to the correct camera on Render, renewal, revocation, restart recovery and fresh frame validation. The upstream OAuth flow is third-party and may change. Disable the login flag when the one-time authorization is done.
