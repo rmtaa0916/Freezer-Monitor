@@ -6,7 +6,7 @@ import time
 from monitor_readiness import freshness_candidate, session_readiness
 from display_diagnostics import decode_gray, inspect_gray
 from panel_alignment import make_reference, reference_parts
-from live_frame_check import check_frame, capture, extract_calibration_jpeg
+from live_frame_check import check_frame, capture, extract_calibration_jpeg, FrameDecodeError
 
 def calibration_sample(data,key,frame_capture=capture,include_image=True):
     data=dict(data)
@@ -78,6 +78,38 @@ def diagnose(jpeg,reference):
     print("DISPLAY_DIAGNOSTICS_UNAVAILABLE "+reason,flush=True)
     return {"status":"DIAGNOSTICS_UNAVAILABLE","reason":reason,"reading":None,"fresh_frame_verified":False}
 
+def capture_with_404_retry(payload,did,decoder,report,capture_fn=None,pause=None,monotonic=None):
+    """Only used inside the existing check_frame lock on integrated captures."""
+    capture_fn=capture if capture_fn is None else capture_fn
+    pause=time.sleep if pause is None else pause
+    monotonic=time.monotonic if monotonic is None else monotonic
+    started=monotonic()
+    report.update(attempts=1,status="FIRST_ATTEMPT_FAILED")
+    try:
+        sample=capture_fn(payload,did,decoder=decoder)
+    except FrameDecodeError as error:
+        # The first stream action already returned a provider URL. Only a
+        # definite decoder 404 qualifies; never replay ambiguous cloud actions.
+        if error.reason!="UPSTREAM_NOT_FOUND":
+            raise
+        if monotonic()-started+3>=20:
+            report["status"]="RETRY_BUDGET_EXHAUSTED"
+            raise
+        pause(3)
+        if monotonic()-started>=20:
+            report["status"]="RETRY_BUDGET_EXHAUSTED"
+            raise
+        report.update(attempts=2,status="RETRY_FAILED")
+        print("INTEGRATED_CAPTURE_RETRY_START reason=UPSTREAM_NOT_FOUND",flush=True)
+        # A fresh CaptureSession revalidates device identity and obtains a
+        # new provider-issued URL. Same lock, no concurrent stream, no third try.
+        sample=capture_fn(payload,did,decoder=decoder)
+        report["status"]="RETRY_SUCCEEDED"
+        return sample
+    else:
+        report["status"]="FIRST_ATTEMPT_SUCCEEDED"
+        return sample
+
 def integrated_check(data,key):
     if not isinstance(data,dict) or set(data)!={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
@@ -86,7 +118,14 @@ def integrated_check(data,key):
     if session["status"] in ("SESSION_EXPIRED","SESSION_STATUS_UNAVAILABLE"):
         return {"status":session["status"],"session":session,"revision":data["revision"],
                 "monitoring_enabled":False,"fresh_frame_verified":False}
-    result=calibration_sample(data,key,include_image=False)
+    report={"attempts":0,"status":"NOT_ATTEMPTED"}
+    def retry_capture(payload,did,decoder):
+        return capture_with_404_retry(payload,did,decoder,report)
+    result=calibration_sample(data,key,frame_capture=retry_capture,include_image=False)
+    result["capture_retry"]=report
+    if report["attempts"]==2 or report["status"]=="RETRY_BUDGET_EXHAUSTED":
+        print("INTEGRATED_CAPTURE_RETRY_RESULT status="+report["status"]+
+              " attempts="+str(report["attempts"]),flush=True)
     result["session"]=session_readiness(data,key)
     if result["status"]=="CALIBRATION_SAMPLE_READY":
         result["status"]="INTEGRATED_CHECK_COMPLETE"
