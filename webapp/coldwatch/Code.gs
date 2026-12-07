@@ -28,14 +28,27 @@ function readDashboardData_() {
   if(JSON.stringify(headers)!==JSON.stringify(expected))throw Error('DASHBOARD_LOG_SCHEMA_MISMATCH');
   // Bounded read, no writes. The active trial is capped at 1,000 data rows.
   var rows=values.slice(1).map(normalizeDashboardRow_).filter(function(r){return r!==null;}).sort(function(a,b){return a.time-b.time;});
-  var snapshot=null;try{snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
+  var snapshot=null;try{if(isDashboardOwner_())snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
   return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:values.length>=1001};
 }
-function authorizeViewer_(){
-  var allowed=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();
+function isDashboardOwner_(){
+  var owner=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();
   var active=(Session.getActiveUser().getEmail()||'').trim().toLowerCase();
-  // Fail closed, including anonymous or identity-hidden sessions. Keep deployment owner-only.
-  if(!allowed||!active||active!==allowed)throw Error('Dashboard access denied.');
+  return !!owner&&active===owner;
+}
+function authorizeOwner_(){
+  if(!isDashboardOwner_())throw Error('Dashboard access denied.');
+}
+function authorizeViewer_(){
+  var p=PropertiesService.getScriptProperties();
+  var owner=(p.getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();
+  var mode=(p.getProperty('DASHBOARD_ACCESS_MODE')||'OWNER_ONLY').trim();
+  if(mode==='OWNER_ONLY'){authorizeOwner_();return;}
+  // In GOOGLE_ACCOUNTS mode the deployed webapp MUST use access ANYONE (signed-in),
+  // never ANYONE_ANONYMOUS. Google authenticates the viewer at the deployment boundary.
+  // Active user email can be blank when running as the deployer.
+  var effective=(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
+  if(mode!=='GOOGLE_ACCOUNTS'||!owner||effective!==owner)throw Error('Dashboard access denied.');
 }
 function normalizeDashboardRow_(r){
   var t=typeof r[0]==='string'?Date.parse(r[0]):r[0] instanceof Date?r[0].getTime():NaN;
@@ -68,6 +81,7 @@ function readDashboardSnapshot_(p,rows){
 
 // Run manually in the dashboard project editor. No sheet or camera writes.
 function testDashboardConnection(){
+  authorizeOwner_();
   try {
     var d=getFreezerDashboard();
     var latest=d.rows.length?d.rows[d.rows.length-1]:null;
@@ -81,7 +95,7 @@ function testDashboardConnection(){
 
 // Manual read-only diagnostic; use the configured ID without embedding private IDs in GitHub.
 function diagnoseSpreadsheetAccess() {
-  authorizeViewer_();
+  authorizeOwner_();
   var id=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_SPREADSHEET_ID')||'').trim();
   if(!/^[A-Za-z0-9_-]{10,100}$/.test(id))throw Error('DASHBOARD_SPREADSHEET_ID_INVALID');
   console.log('SPREADSHEET_ID_CONFIGURED=true length='+id.length);
