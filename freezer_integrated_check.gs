@@ -284,3 +284,192 @@ function freezerTestCaptureBackoff() {
   if(s.failures!==0||s.nextMs!==0)throw Error('BACKOFF_RESET_FAILED');
   console.log('CAPTURE_BACKOFF_SYNTHETIC_OK 6/6');
 }
+
+
+function freezerTrialAlertStep_(state, candidate, now, threshold, started) {
+  if(!Number.isInteger(threshold)||threshold<0||threshold>99||!Number.isFinite(now)||!Number.isFinite(started)||now<started)
+    throw Error('TRIAL_ALERT_CONFIG_INVALID');
+  var s=state?Object.assign({},state):{lastGood:started,loss:false,low:false,lowStreak:0};
+  if(!Number.isFinite(s.lastGood)||s.lastGood>now||typeof s.loss!=='boolean'||typeof s.low!=='boolean'||!Number.isInteger(s.lowStreak)||s.lowStreak<0||s.lowStreak>2)
+    throw Error('TRIAL_ALERT_STATE_INVALID');
+  var events=[],good=Number.isInteger(candidate)&&candidate>=0&&candidate<=99;
+  if(now-s.lastGood>=900000&&!s.loss){s.loss=true;events.push('WOULD_ALERT_MONITORING_LOSS');}
+  if(!good){s.lowStreak=0;return {state:s,events:events};}
+  if(s.loss){events.push('WOULD_REPORT_MONITORING_RESTORED');s.loss=false;}
+  s.lastGood=now;
+  if(candidate<threshold){
+    s.lowStreak=Math.min(2,s.lowStreak+1);
+    if(s.lowStreak===2&&!s.low){s.low=true;events.push('WOULD_ALERT_BELOW_THRESHOLD');}
+  }else{
+    s.lowStreak=0;
+    if(s.low){s.low=false;events.push('WOULD_REPORT_THRESHOLD_RECOVERED');}
+  }
+  return {state:s,events:events};
+}
+function freezerTrialTickDecision_(cfg, now) {
+  if(!cfg||cfg.active!==true)return 'INACTIVE';
+  if(now>=cfg.ends)return 'EXPIRED';
+  if(cfg.lease&&now<cfg.lease.until)return 'BUSY';
+  if(now<cfg.nextAllowed)return 'EARLY';
+  return 'RUN';
+}
+
+// Finite advisory trial. All writes are limited to the explicitly selected
+// private workbook's dedicated unvalidated tab; never send email or alarms.
+function freezerReadTrialControl_(p) {
+  var raw=p.getProperty('FREEZER_TRIAL_CONTROL_V1');
+  if(!raw)return null;
+  var x=JSON.parse(raw);
+  if(x.v!==1||x.active!==true||!Number.isFinite(x.started)||!Number.isFinite(x.ends)||
+    x.ends-x.started!==259200000||!Number.isFinite(x.nextAllowed)||
+    !Number.isInteger(x.threshold)||x.threshold<0||x.threshold>99||
+    typeof x.spreadsheetId!=='string'||! /^[A-Za-z0-9_-]{10,100}$/.test(x.spreadsheetId)||
+    (x.lease!==null&&(!x.lease||typeof x.lease.id!=='string'||!Number.isFinite(x.lease.until))))
+    throw Error('TRIAL_CONTROL_INVALID');
+  return x;
+}
+function freezerRequireTrialAccess_(p,id) {
+  var x=freezerReadTrialControl_(p);
+  if(!id){if(x)throw Error('TRIAL_ACTIVE_USE_STATUS_OR_STOP');return null;}
+  if(!x||!x.lease||x.lease.id!==id||Date.now()>=x.lease.until||
+    p.getProperty('FREEZER_TRIAL_SPREADSHEET_ID')!==x.spreadsheetId)throw Error('TRIAL_LEASE_REJECTED');
+  return x;
+}
+function freezerSaveRenewalDue_(p,revision,seconds) {
+  if(!Number.isInteger(revision)||revision<1||!Number.isFinite(seconds)||seconds<0||seconds>31536000)
+    throw Error('RENEWAL_DUE_INVALID');
+  p.setProperty('FREEZER_RENEWAL_DUE_V1',JSON.stringify({revision:revision,dueMs:Date.now()+seconds*1000}));
+}
+function freezerDeleteTrialTriggers_() {
+  ScriptApp.getProjectTriggers().forEach(function(t){
+    if(t.getHandlerFunction()==='freezerScheduledTrialTick')ScriptApp.deleteTrigger(t);
+  });
+}
+function freezerStopTrialLocked_(p,reason) {
+  p.deleteProperty('FREEZER_TRIAL_CONTROL_V1');
+  freezerDeleteTrialTriggers_();
+  console.log('TRIAL_STOPPED reason='+reason+' production_monitoring=DISABLED');
+}
+function freezerStartTrial() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
+  try{
+    var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
+    if(freezerReadTrialControl_(p))throw Error('TRIAL_ALREADY_ACTIVE');
+    if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
+    var token=p.getProperty('FREEZER_STAGING_API_TOKEN'),did=p.getProperty('FREEZER_EXPECTED_DEVICE_ID');
+    if(s.revision<1||!token||! /^[a-f0-9]{64}$/.test(token)||!did||! /^[0-9]{1,24}$/.test(did)||!p.getProperty('FREEZER_PANEL_ALIGNMENT_V1'))
+      throw Error('INTEGRATED_CONFIGURATION_REQUIRED');
+    var thresholdRaw=p.getProperty('FREEZER_TRIAL_THRESHOLD'),threshold=thresholdRaw===null?70:Number(thresholdRaw);
+    if(thresholdRaw!==null&&! /^\d{1,2}$/.test(thresholdRaw)||!Number.isInteger(threshold)||threshold<0||threshold>99)
+      throw Error('TRIAL_THRESHOLD_INVALID');
+    var tab=freezerTrialTab_(true);
+    if(tab.getLastRow()>136)throw Error('TRIAL_LOG_INSUFFICIENT_CAPACITY');
+    freezerDeleteTrialTriggers_();
+    var now=Date.now(),cfg={v:1,active:true,started:now,ends:now+259200000,nextAllowed:now,
+      threshold:threshold,spreadsheetId:p.getProperty('FREEZER_TRIAL_SPREADSHEET_ID'),lease:null};
+    // Preserve the panel reference, token, replay history and existing backoff.
+    p.deleteProperty('FREEZER_VISIBILITY_STATE_V1');
+    p.deleteProperty('FREEZER_TRIAL_ALERT_V1');
+    ScriptApp.newTrigger('freezerScheduledTrialTick').timeBased().everyMinutes(5).create();
+    p.setProperty('FREEZER_TRIAL_CONTROL_V1',JSON.stringify(cfg));
+    console.log('TRIAL_STARTED interval_minutes=5 duration_hours=72 threshold='+threshold+' simulated_alerts=true production_monitoring=DISABLED');
+  }finally{lock.releaseLock();}
+}
+function freezerStopTrial() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
+  try{freezerStopTrialLocked_(PropertiesService.getScriptProperties(),'OPERATOR_STOP');}
+  finally{lock.releaseLock();}
+}
+function freezerTrialStatus() {
+  var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+  if(!cfg){console.log('TRIAL_INACTIVE');return;}
+  console.log('TRIAL_ACTIVE ends_utc='+new Date(cfg.ends).toISOString()+' threshold='+cfg.threshold+
+    ' remaining_minutes='+Math.max(0,Math.ceil((cfg.ends-Date.now())/60000))+
+    ' renewal_review_pending='+!!p.getProperty('FREEZER_RENEWAL_INTENT_V1')+' production_monitoring=DISABLED');
+}
+function freezerRecordTrialGap_(p,tab,reason) {
+  var cfg=freezerReadTrialControl_(p);
+  if(!cfg||!cfg.lease)throw Error('TRIAL_LEASE_REJECTED');
+  freezerRequireTrialAccess_(p,cfg.lease.id);
+  var result=freezerRecordVisibility_(p,null,reason,Date.now());
+  freezerAppendTrial_(tab,null,result,p,cfg.lease.id,reason);
+}
+function freezerScheduledTrialTick() {
+  var lock=LockService.getScriptLock(),id=null;
+  if(!lock.tryLock(1000)){console.log('TRIAL_TICK_BUSY');return;}
+  var p=PropertiesService.getScriptProperties();
+  try{
+    var cfg=freezerReadTrialControl_(p),now=Date.now(),decision=freezerTrialTickDecision_(cfg,now);
+    if(decision==='INACTIVE'){freezerDeleteTrialTriggers_();return;}
+    if(decision==='EXPIRED'){freezerStopTrialLocked_(p,'TIME_LIMIT');return;}
+    if(decision!=='RUN'){console.log('TRIAL_TICK_'+decision);return;}
+    var tab=freezerTrialTab_(false);
+    if(tab.getLastRow()>=1001){freezerStopTrialLocked_(p,'ROW_LIMIT');return;}
+    id=Utilities.getUuid();
+    // Apps Script normally limits one execution to 6 minutes. Reserve 7.
+    cfg.lease={id:id,until:now+420000};cfg.nextAllowed=now+240000;
+    p.setProperty('FREEZER_TRIAL_CONTROL_V1',JSON.stringify(cfg));
+  }finally{lock.releaseLock();}
+  try{
+    if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
+    var session=freezerVaultRead_(),raw=p.getProperty('FREEZER_RENEWAL_DUE_V1');
+    var due=raw?JSON.parse(raw):null;
+    // A successful capture first supplies the authenticated expiry estimate.
+    if(due&&due.revision===session.revision&&Number.isFinite(due.dueMs)&&Date.now()>=due.dueMs){
+      var renewal=freezerSessionRenewal_(id);
+      if(renewal==='RENEWAL_APPROVAL_REQUIRED')throw Error('RENEWAL_APPROVAL_REQUIRED');
+      if(renewal!=='RENEWAL_NOT_DUE'&&renewal!=='SESSION_RENEWED')throw Error('RENEWAL_REVIEW_REQUIRED');
+    }
+    freezerIntegratedCheck_(true,id);
+  }catch(e){
+    var known=['RENEWAL_REVIEW_REQUIRED','RENEWAL_OUTCOME_UNCERTAIN','RENEWAL_APPROVAL_REQUIRED','TRIAL_LEASE_REJECTED','TRIAL_LOG_LIMIT_REACHED'];
+    var reason=known.indexOf(e.message)>=0?e.message:'TRIAL_EXECUTION_ERROR';
+    console.log('TRIAL_TICK_INCOMPLETE '+reason);
+    if(lock.tryLock(10000)){
+      try{
+        var current=freezerReadTrialControl_(p);
+        if(current&&current.lease&&current.lease.id===id){
+          var log=freezerTrialTab_(false);
+          if(log.getLastRow()>=1001)freezerStopTrialLocked_(p,'ROW_LIMIT');
+          else freezerRecordTrialGap_(p,log,reason);
+        }
+      }finally{lock.releaseLock();}
+    }
+  }finally{
+    if(lock.tryLock(10000)){
+      try{
+        var current=freezerReadTrialControl_(p);
+        if(current&&current.lease&&current.lease.id===id){
+          if(Date.now()>=current.ends)freezerStopTrialLocked_(p,'TIME_LIMIT');
+          else{current.lease=null;p.setProperty('FREEZER_TRIAL_CONTROL_V1',JSON.stringify(current));}
+        }
+      }finally{lock.releaseLock();}
+    }
+  }
+}
+function freezerTestTrialScheduler() {
+  freezerTestVisibilityRecovery();
+  freezerTestCaptureBackoff();
+  var t=1000000,s=null,n=0;
+  var assert=function(x){if(!x)throw Error('TRIAL_POLICY_TEST_FAILED_'+n);n++;};
+  var step=function(c,dt){var r=freezerTrialAlertStep_(s,c,t+dt,70,t);s=r.state;return r.events;};
+  assert(step(80,0).length===0);
+  assert(step(69,1000).length===0);
+  assert(step(null,2000).length===0);
+  assert(step(69,3000).length===0);
+  assert(step(68,4000)[0]==='WOULD_ALERT_BELOW_THRESHOLD');
+  assert(step(68,5000).length===0);
+  assert(step(70,6000)[0]==='WOULD_REPORT_THRESHOLD_RECOVERED');
+  assert(step(null,906001)[0]==='WOULD_ALERT_MONITORING_LOSS');
+  assert(step(null,907000).length===0);
+  assert(step(80,908000)[0]==='WOULD_REPORT_MONITORING_RESTORED');
+  var cfg={active:true,ends:t+10000,nextAllowed:t+1000,lease:null};
+  assert(freezerTrialTickDecision_(cfg,t)==='EARLY');
+  assert(freezerTrialTickDecision_(cfg,t+1001)==='RUN');
+  assert(freezerTrialTickDecision_(Object.assign({},cfg,{lease:{until:t+3000}}),t+1001)==='BUSY');
+  assert(freezerTrialTickDecision_(cfg,t+10000)==='EXPIRED');
+  assert(freezerTrialTickDecision_(null,t)==='INACTIVE');
+  console.log('TRIAL_SCHEDULER_POLICY_SYNTHETIC_OK '+n+'/15');
+}
