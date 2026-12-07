@@ -194,7 +194,7 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
     p.setProperty('FREEZER_TRIAL_ALERT_V1',JSON.stringify(alert.state));
     var events=alert.events.slice();
     if(cfg.email&&events.indexOf('WOULD_ALERT_AT_OR_BELOW_THRESHOLD')>=0){
-      var delivery=freezerSendAdvisoryEmail_(p,cfg,rawCandidate,clock,fp);
+      var delivery=freezerSendAdvisoryEmail_(p,cfg,rawCandidate,clock,fp,{score:t.score,age:f.age_seconds});
       events.push(delivery);
       tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
     }
@@ -538,7 +538,7 @@ function freezerEnableTrialEmail() {
     console.log('TRIAL_ADVISORY_EMAIL_ENABLED inclusive_threshold='+cfg.threshold+' production_monitoring=DISABLED');
   }finally{lock.releaseLock();}
 }
-function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp) {
+function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,metrics) {
   if(!freezerValidTrialEmail_(cfg.email)||!Number.isInteger(value)||value<0||value>cfg.threshold||
      !/^[a-f0-9]{16}$/.test(fp)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(clock))
     return 'ADVISORY_EMAIL_NOT_SENT_INVALID_INPUT';
@@ -547,17 +547,9 @@ function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp) {
   try{
     if(MailApp.getRemainingDailyQuota()<1)return 'ADVISORY_EMAIL_NOT_SENT_QUOTA';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
-    MailApp.sendEmail({
-      to:cfg.email,
-      subject:'Freezer camera advisory: displayed magnitude '+value,
-      body:'EXPERIMENTAL CAMERA READING — NOT VALIDATED\n\n'+
-        'Displayed temperature magnitude: '+value+'\n'+
-        'Configured advisory threshold: '+cfg.threshold+' or lower\n'+
-        'Camera timestamp candidate: '+clock+'\n'+
-        'This may indicate a temperature of -'+value+' C if the display is negative. '+
-        'Please check the freezer and its independent thermometer immediately. '+
-        'This camera trial does not replace the official monitoring or alarm system.'
-    });
+    var msg=freezerEmailContent_('temperature',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,value:value,
+      clock:clock,score:metrics&&metrics.score,age:metrics&&metrics.age});
+    MailApp.sendEmail({to:cfg.email,subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
     journal.status='MAILAPP_ACCEPTED';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
     return 'ADVISORY_EMAIL_SUBMITTED';
@@ -646,4 +638,63 @@ function freezerTestRuntimeTelemetry() {
   s=freezerRuntimeStep_(s,start+27*3600000,start+27*3600000,start+27*3600000+1000);
   ok(s.buckets.length===1);ok(s.trialStarted===start+27*3600000);
   console.log('TRIAL_RUNTIME_TELEMETRY_SYNTHETIC_OK '+n+'/9');
+}
+
+
+function freezerEmailContent_(kind,x){
+  var esc=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');};
+  if(['temperature','test','loss','restored'].indexOf(kind)<0)throw Error('EMAIL_KIND_INVALID');
+  if(!Number.isInteger(x.threshold)||x.threshold<0||x.threshold>99||typeof x.spreadsheetId!=='string'||!/^[A-Za-z0-9_-]{10,100}$/.test(x.spreadsheetId))throw Error('EMAIL_CONFIG_INVALID');
+  var temp=kind==='temperature',test=kind==='test',loss=kind==='loss';
+  if(temp&&(!Number.isInteger(x.value)||x.value<0||x.value>x.threshold))throw Error('EMAIL_VALUE_INVALID');
+  var title=temp?'Temperature advisory':test?'Notification test':loss?'Camera monitoring unavailable':'Camera monitoring restored';
+  var accent=temp?'#b91c1c':loss?'#a16207':test?'#1d4ed8':'#047857';
+  var pale=temp?'#fef2f2':loss?'#fffbeb':test?'#eff6ff':'#ecfdf5';
+  var big=temp?String(x.value):test?'TEST':loss?'OFFLINE':'RESTORED';
+  var subtitle=temp?'Displayed magnitude · not independently validated':test?'No actual temperature excursion':loss?'No usable camera reading for at least 15 minutes':'Two qualifying observations after a loss';
+  var message=temp?'Check the freezer and independent thermometer immediately. The camera may indicate a temperature of −'+x.value+'°C or warmer than the configured limit.':test?'This is a notification-route test. No freezer temperature has been measured or simulated.':loss?'Check camera visibility, connectivity and the independent freezer monitor. Missing camera data does not establish a temperature excursion.':'Camera observations have resumed. Continue independent freezer monitoring.';
+  var url='https://docs.google.com/spreadsheets/d/'+x.spreadsheetId+'/edit';
+  var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
+  var details=metric('Configured threshold','≤ '+x.threshold+' (displayed magnitude)');
+  if(temp){details+=metric('Camera timestamp (PHT)',x.clock||'Unavailable');details+=metric('Panel similarity',Number.isFinite(x.score)?(x.score*100).toFixed(1)+'%':'Unavailable');details+=metric('Estimated frame age',Number.isFinite(x.age)?x.age.toFixed(1)+' seconds':'Unavailable');}
+  else if(test)details+=metric('Test reference',x.id||'');
+  else details+=metric('Observation time',x.clock||'Unavailable');
+  var html='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:20px 10px">'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dbe3ed;border-radius:16px;overflow:hidden">'+
+    '<tr><td style="background:#13253c;color:#ffffff;padding:22px 24px"><div style="font-size:11px;letter-spacing:2px;font-weight:bold;color:#b9d2ed">FREEZER MONITOR / CAMERA TRIAL</div><div style="font-size:23px;font-weight:bold;margin-top:9px">'+esc(title)+'</div></td></tr>'+
+    '<tr><td style="padding:22px 24px"><div style="background:'+pale+';border-left:4px solid '+accent+';border-radius:8px;padding:20px 18px;text-align:center">'+
+    '<div style="font-size:11px;font-weight:bold;letter-spacing:1.3px;color:'+accent+'">'+(test?'TEST MESSAGE':'EXPERIMENTAL ADVISORY')+'</div>'+
+    '<div style="font-size:'+(temp?'56':'32')+'px;font-weight:bold;line-height:1.15;color:'+accent+';padding:8px 0">'+esc(big)+'</div>'+
+    '<div style="font-size:13px;color:#475569;line-height:1.5">'+esc(subtitle)+'</div></div>'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px">'+details+'</table>'+
+    '<p style="font-size:15px;line-height:1.6;margin:22px 0;color:#334155">'+esc(message)+'</p>'+
+    '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:15px 20px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">Open monitoring log &rarr;</a></td></tr></table>'+
+    '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:20px 0 0">Experimental camera trial. Not a validated laboratory alarm system. Do not discontinue official freezer monitoring.</p></td></tr>'+
+    '<tr><td style="padding:14px 24px;background:#f8fafc;color:#64748b;font-size:11px;border-top:1px solid #e2e8f0">Automated notification &middot; Freezer Monitor</td></tr></table></td></tr></table></body></html>';
+  var subject=temp?'Freezer camera advisory: displayed magnitude '+x.value:test?'Freezer camera HTML TEST — '+x.id:'Freezer camera advisory: '+(loss?'monitoring unavailable':'monitoring restored');
+  var body=title.toUpperCase()+' — EXPERIMENTAL CAMERA TRIAL\n\n'+subtitle+'\n'+(temp?'Displayed magnitude: '+x.value+'\n':'')+'Threshold: '+x.threshold+' or lower\n'+(x.clock?'Camera timestamp: '+x.clock+'\n':'')+message+'\n\nMonitoring log: '+url+'\nContinue official monitoring.';
+  return {subject:subject,body:body,htmlBody:html};
+}
+
+// One new HTML-preview email per trial, independent of the previous plain-text test.
+function freezerTestHtmlAdvisoryEmail() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
+  try{
+    var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+    if(!cfg||Date.now()>=cfg.ends||!freezerValidTrialEmail_(cfg.email))throw Error('ACTIVE_TRIAL_EMAIL_REQUIRED');
+    if(cfg.lease&&Date.now()<cfg.lease.until)throw Error('TRIAL_TICK_BUSY');
+    var key='FREEZER_TRIAL_HTML_TEST_V1',raw=p.getProperty(key),old=raw?JSON.parse(raw):null;
+    if(old&&old.trialStarted===cfg.started){console.log('HTML_TEST_ALREADY_ATTEMPTED id='+old.id+' state='+old.status);return;}
+    if(MailApp.getRemainingDailyQuota()<1)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    var id=Utilities.getUuid().slice(0,8),j={trialStarted:cfg.started,id:id,status:'DISPATCH_INTENT',started:Date.now()};
+    var msg=freezerEmailContent_('test',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,id:id});
+    p.setProperty(key,JSON.stringify(j));
+    try{
+      MailApp.sendEmail({to:cfg.email,subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+      j.status='MAILAPP_ACCEPTED';p.setProperty(key,JSON.stringify(j));
+      console.log('TRIAL_HTML_TEST_SUBMITTED id='+id+' inbox_delivery=UNVERIFIED');
+    }catch(e){console.log('TRIAL_HTML_TEST_OUTCOME_UNCERTAIN id='+id);}
+  }finally{lock.releaseLock();}
 }
