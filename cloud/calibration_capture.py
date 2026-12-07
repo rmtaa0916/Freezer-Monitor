@@ -2,16 +2,20 @@
 import base64
 import hashlib
 import subprocess
+import time
+from monitor_readiness import freshness_candidate, session_readiness
 from display_diagnostics import decode_gray, inspect_gray
 from panel_alignment import make_reference, reference_parts
 from live_frame_check import check_frame, capture, extract_calibration_jpeg
 
-def calibration_sample(data,key,frame_capture=capture):
+def calibration_sample(data,key,frame_capture=capture,include_image=True):
     data=dict(data)
     reference=data.pop('alignment_reference',None)
     if reference is not None:
         reference_parts(reference)
+    previous=data.pop('previous_clock',None)
     sample=None
+    started=time.time()
     def probe(payload,did):
         nonlocal sample
         sample=frame_capture(payload,did,decoder=extract_calibration_jpeg)
@@ -21,10 +25,15 @@ def calibration_sample(data,key,frame_capture=capture):
     result=check_frame(data,key,probe=probe)
     if result["status"]!="JPEG_DECODED":
         return result
+    finished=time.time()
     diagnostics=diagnose(sample,reference)
-    return {**result,"diagnostics":diagnostics,"status":"CALIBRATION_SAMPLE_READY",
-            "image_b64":base64.b64encode(sample).decode("ascii"),
-            "purpose":"manual_calibration_only"}
+    freshness=freshness_candidate(diagnostics.get("clock_candidate"),started,finished,previous)
+    reply={**result,"diagnostics":diagnostics,"freshness":freshness,
+           "session":session_readiness(data,key),"status":"CALIBRATION_SAMPLE_READY",
+           "purpose":"manual_calibration_only"}
+    if include_image:
+        reply["image_b64"]=base64.b64encode(sample).decode("ascii")
+    return reply
 
 def enroll_alignment(data):
     if not isinstance(data,dict) or set(data) not in ({"image_b64","fingerprint"},{"image_b64","fingerprint","alignment_reference"}):
@@ -68,3 +77,18 @@ def diagnose(jpeg,reference):
                 reason="ALIGNMENT_OUT_OF_FRAME"
     print("DISPLAY_DIAGNOSTICS_UNAVAILABLE "+reason,flush=True)
     return {"status":"DIAGNOSTICS_UNAVAILABLE","reason":reason,"reading":None,"fresh_frame_verified":False}
+
+def integrated_check(data,key):
+    if not isinstance(data,dict) or set(data)!={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}:
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    reference_parts(data["alignment_reference"])
+    session=session_readiness(data,key)
+    if session["status"] in ("SESSION_EXPIRED","SESSION_STATUS_UNAVAILABLE"):
+        return {"status":session["status"],"session":session,"revision":data["revision"],
+                "monitoring_enabled":False,"fresh_frame_verified":False}
+    result=calibration_sample(data,key,include_image=False)
+    result["session"]=session_readiness(data,key)
+    if result["status"]=="CALIBRATION_SAMPLE_READY":
+        result["status"]="INTEGRATED_CHECK_COMPLETE"
+        result["purpose"]="advisory_only"
+    return result
