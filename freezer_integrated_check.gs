@@ -34,19 +34,36 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     var previous=p.getProperty('FREEZER_ADVISORY_CLOCK_V1');
     if(!token||! /^[a-f0-9]{64}$/.test(token)||!did||! /^[0-9]{1,24}$/.test(did)||s.revision<1||!ref)
       throw Error('INTEGRATED_CONFIGURATION_REQUIRED');
-    var r;
-    try {
-      r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/integrated-check',{
-        method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+token},
-        payload:JSON.stringify({revision:s.revision,envelope:s.envelope,expected_device_id:did,
-          alignment_reference:ref,previous_clock:previous||null}),
-        followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
+    var rid=String(Date.now())+'-'+Utilities.getUuid().toLowerCase();
+    var request={revision:s.revision,envelope:s.envelope,expected_device_id:did,
+      alignment_reference:ref,previous_clock:previous||null};
+    var endpoint='https://freezer-monitor-staging.onrender.com/v1/camera/';
+    function transport(path,body,requestId){
+      var headers={Authorization:'Bearer '+token};
+      if(requestId)headers['X-Freezer-Request-Id']=requestId;
+      var response=UrlFetchApp.fetch(endpoint+path,{
+        method:'post',contentType:'application/json',headers:headers,
+        payload:JSON.stringify(body),followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
       });
-    }catch(e){outcome(null,'NETWORK_ERROR'); console.log('INTEGRATED_CHECK_INCOMPLETE NETWORK_ERROR');return 'NETWORK_ERROR';}
-    if(r.getResponseCode()!==200){outcome(null,'HTTP_ERROR');console.log('INTEGRATED_CHECK_INCOMPLETE HTTP_'+r.getResponseCode());return 'HTTP_ERROR';}
-    var raw=r.getContentText(),d;
-    if(raw.length>16000)throw Error('INTEGRATED_RESPONSE_LIMIT');
-    try{d=JSON.parse(raw);}catch(e){throw Error('INTEGRATED_BAD_RESPONSE');}
+      var code=response.getResponseCode(),raw=response.getContentText(),parsed=null;
+      if(raw.length<=16000){try{parsed=JSON.parse(raw);}catch(e){}}
+      return {code:code,data:parsed};
+    }
+    console.log('TRIAL_TRANSPORT_START id='+rid);
+    var delivery=freezerTransportReceipt_(rid,
+      function(){return transport('integrated-check',request,rid);},
+      function(){return transport('integrated-receipt',{request_id:rid},null);},
+      function(ms){Utilities.sleep(ms);},function(){return Date.now();});
+    if(!delivery.data){
+      console.log('TRIAL_TRANSPORT_UNRESOLVED id='+rid+' reason='+delivery.reason);
+      outcome(null,delivery.reason);return delivery.reason;
+    }
+    var d=delivery.data;
+    if(delivery.recovered){
+      d.transport_recovered=true;
+      freezerRecheckReceiptFreshness_(d,Date.now());
+      console.log('TRIAL_TRANSPORT_RECOVERED id='+rid);
+    }else console.log('TRIAL_TRANSPORT_COMPLETE id='+rid);
     if(d.revision!==s.revision||d.monitoring_enabled!==false||d.fresh_frame_verified!==false||
        Object.prototype.hasOwnProperty.call(d,'image_b64'))throw Error('INTEGRATED_BAD_RESPONSE');
     var rr=d.capture_retry;
@@ -842,6 +859,7 @@ function freezerTrialDiagnosticReason_(d,reason){
   var retry=d&&d.capture_retry,decoder=d&&d.decoder_reason;
   var allowed=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
   var known=allowed.indexOf(decoder)>=0;
+  if(d&&d.transport_recovered===true&&d.status==='INTEGRATED_CHECK_COMPLETE')return retry&&retry.status==='RETRY_SUCCEEDED'?'NETWORK_RECOVERED_RETRY_SUCCEEDED':'NETWORK_RESPONSE_RECOVERED';
   if(retry&&retry.attempts===2&&retry.status==='RETRY_SUCCEEDED'&&d.status==='INTEGRATED_CHECK_COMPLETE')return 'RETRY_SUCCEEDED_AFTER_NOT_FOUND';
   if(retry&&retry.attempts===2&&retry.status==='RETRY_FAILED')return known?'RETRY_FAILED_'+decoder:'RETRY_FAILED';
   if(retry&&retry.attempts===1&&retry.status==='RETRY_BUDGET_EXHAUSTED')return 'RETRY_BUDGET_EXHAUSTED';
@@ -870,4 +888,37 @@ function freezerTrialSchedulerAudit(){
       ' gap_review='+(gap!==null&&gap>450?'REQUIRED':'NO'));
     prev=x.started;
   });
+}
+
+
+// Exactly one capture dispatch; subsequent calls only query the receipt endpoint.
+function freezerTransportReceipt_(id,send,lookup,wait,now){
+  var began=now(),r=null,attempts=0;
+  var read=function(fn){try{return fn();}catch(e){return null;}};
+  var complete=function(x){return x&&x.code===200&&x.data&&x.data.request_id===id;};
+  r=read(send);
+  if(complete(r))return {data:r.data,recovered:false,reason:null};
+  if(r&&[202,200,408,500,502,503,504].indexOf(r.code)<0)return {data:null,reason:'HTTP_ERROR'};
+  for(var i=0;i<2;i++){
+    var delay=i===0?2000:5000;
+    if(now()-began+delay>90000)break;
+    wait(delay);
+    if(now()-began>90000)break;
+    attempts++;
+    r=read(lookup);
+    if(complete(r))return {data:r.data,recovered:true,reason:null};
+    if(r&&[200,202,404,408,500,502,503,504].indexOf(r.code)<0)break;
+  }
+  return {data:null,reason:attempts?'NETWORK_RECEIPT_UNRESOLVED':'NETWORK_RECOVERY_BUDGET_EXHAUSTED'};
+}
+function freezerRecheckReceiptFreshness_(d,now){
+  var f=d.freshness;
+  if(!f||f.status!=='CLOCK_AGE_CANDIDATE_OK')return;
+  var clock=d.diagnostics&&d.diagnostics.clock_candidate;
+  var t=typeof clock==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(clock)?Date.parse(clock):NaN;
+  if(!Number.isFinite(t)){f.status='CLOCK_UNREADABLE_OR_INVALID';return;}
+  var age=(now-t)/1000;
+  f.age_seconds=Math.round(age*10)/10;
+  if(age>180)f.status='CLOCK_STALE';
+  else if(age< -10)f.status='CLOCK_IN_FUTURE';
 }
