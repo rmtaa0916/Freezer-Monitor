@@ -2,10 +2,14 @@ import base64
 import json
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+import hashlib
+import subprocess
+import numpy as np
+from panel_alignment import make_reference, WIDTH, HEIGHT
 from session_vault import seal
 from cloud_oauth_bootstrap import SESSION_SCOPE
-from calibration_capture import calibration_sample
+from calibration_capture import calibration_sample, enroll_alignment, diagnose
 
 class CalibrationCaptureTests(unittest.TestCase):
     def setUp(self):
@@ -34,3 +38,26 @@ class CalibrationCaptureTests(unittest.TestCase):
         result=calibration_sample(self.data,self.key,Mock(side_effect=ValueError("TARGET_OFFLINE")))
         self.assertEqual(result["status"],"TARGET_OFFLINE")
         self.assertNotIn("image_b64",result)
+
+    def test_diagnostic_failure_is_visible(self):
+        with patch("calibration_capture.decode_gray",side_effect=subprocess.TimeoutExpired("private",10)):
+            d=diagnose(b"sample",None)
+            self.assertEqual(d["reason"],"GRAY_DECODE_TIMEOUT")
+            self.assertFalse(d["fresh_frame_verified"])
+            self.assertIsNone(d["reading"])
+    def test_compute_failure_is_sanitized(self):
+        with patch("calibration_capture.decode_gray",return_value=b"sample"),patch("calibration_capture.inspect_gray",side_effect=RuntimeError("private test data")):
+            d=diagnose(b"sample",None)
+            self.assertEqual(d["reason"],"ALIGNMENT_COMPUTE_ERROR")
+            self.assertNotIn("private test data",json.dumps(d))
+    def test_existing_sample_verification(self):
+        frame=b"\xff\xd8mock\xff\xd9"
+        gray=np.random.default_rng(123).integers(0,256,WIDTH*HEIGHT,dtype=np.uint8).tobytes()
+        ref=make_reference(gray)
+        with patch("calibration_capture.decode_gray",return_value=gray):
+            r=enroll_alignment({"image_b64":base64.b64encode(frame).decode(),
+                "fingerprint":hashlib.sha256(frame).hexdigest()[:16],"alignment_reference":ref})
+        self.assertEqual(r["status"],"ALIGNMENT_SAMPLE_INSPECTED")
+        self.assertEqual(r["diagnostics"]["alignment"]["status"],"ALIGNMENT_OK")
+        self.assertFalse(r["monitoring_enabled"])
+        self.assertNotIn("reference",r)
