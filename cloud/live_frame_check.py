@@ -1,0 +1,117 @@
+"""Explicit owner-initiated, device-pinned one-frame check. No refresh or image export."""
+import hashlib
+import json
+import re
+import subprocess
+import threading
+import time
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+import imageio_ffmpeg
+from mi_home_cli.store import AuthData
+from mi_home_cli.core.cloud import CloudApi
+from mi_home_cli.core.session import Session
+from live_camera_check import ReadOnlySession, candidate_inventory, TARGET_MODEL, TARGET_NAME
+from cloud_oauth_bootstrap import SESSION_SCOPE
+from session_vault import unseal
+
+CAPTURE_LOCK = threading.Lock()
+ACTION = "/app/v2/miotspec/action"
+
+class CaptureSession(ReadOnlySession):
+    # Permit exactly one known HLS start operation, only after device identity pin.
+    def __init__(self,profile,did,**kwargs):
+        super().__init__(profile,**kwargs)
+        self.did=did
+        self.started=False
+    def _request(self,method,path,**kwargs):
+        if path!=ACTION:
+            return super()._request(method,path,**kwargs)
+        if self.started or method!="POST" or kwargs.get("json_body")!={"params":{"did":self.did,"siid":7,"aiid":1,"in":[2]}}:
+            raise ValueError("ACTION_NOT_ALLOWED")
+        self.started=True
+        kwargs["retry_on_401"]=False
+        return Session._request(self,method,path,**kwargs)
+
+def trusted_hls(result):
+    if not isinstance(result,dict) or type(result.get("code")) is not int or result["code"]!=0:
+        raise ValueError("STREAM_ACTION_REJECTED")
+    values=result.get("out")
+    if not isinstance(values,list):
+        raise ValueError("NO_HLS_ADDRESS")
+    candidates=set()
+    for v in values:
+        if not isinstance(v,str) or len(v)>4096 or any(ord(c)<32 for c in v):
+            continue
+        try:
+            u=urlsplit(v)
+            host=u.hostname or ""
+            if (u.scheme=="https" and (host=="livestreaming.io.mi.com" or host.endswith(".livestreaming.io.mi.com"))
+                and not u.username and not u.password and u.port in (None,443)
+                and u.path.endswith(".m3u8") and not u.fragment):
+                candidates.add(v)
+        except ValueError:
+            continue
+    if len(candidates)!=1:
+        raise ValueError("NO_UNIQUE_HLS_ADDRESS")
+    return candidates.pop()
+
+def extract_frame(url,runner=subprocess.run):
+    # Only provider-issued HTTPS HLS. No arbitrary URL from HTTP request.
+    args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
+          "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
+          "-threads","1","-i",url,"-an","-sn","-dn","-frames:v","1",
+          "-vf","scale=640:-2","-threads","1","-f","image2pipe","-vcodec","mjpeg","pipe:1"]
+    try:
+        r=runner(args,capture_output=True,timeout=30,check=False)
+    except (OSError,subprocess.TimeoutExpired):
+        raise ValueError("FRAME_DECODE_FAILED") from None
+    frame=r.stdout
+    if r.returncode!=0 or not 4<=len(frame)<=1000000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
+        raise ValueError("FRAME_DECODE_FAILED")
+    return {"jpeg_bytes":len(frame),"fingerprint":hashlib.sha256(frame).hexdigest()[:16]}
+
+def capture(payload,did,decoder=extract_frame):
+    auth=AuthData.load(payload)
+    profile=SimpleNamespace(require_auth=lambda:auth)
+    with CaptureSession(profile,did,region="sg",timeout=12) as session:
+        api=CloudApi(session)
+        devices,dids=candidate_inventory(api)
+        device=devices.get(did,{})
+        if did not in dids or device.get("model")!=TARGET_MODEL or device.get("name")!=TARGET_NAME:
+            raise ValueError("TARGET_IDENTITY_MISMATCH")
+        if device.get("online") is not True:
+            raise ValueError("TARGET_OFFLINE")
+        result=api.call_action(did,7,1,[2])
+        if str(result.get("did",did))!=did:
+            raise ValueError("TARGET_IDENTITY_MISMATCH")
+        return decoder(trusted_hls(result))
+
+def check_frame(data,key,probe=capture,now=None):
+    try:
+        if not isinstance(data,dict) or set(data)!={"revision","envelope","expected_device_id"}:
+            raise ValueError()
+        rev=data["revision"]
+        did=data["expected_device_id"]
+        if type(rev) is not int or rev<1 or not isinstance(did,str) or not re.fullmatch(r"[0-9]{1,24}",did):
+            raise ValueError()
+        payload=json.loads(unseal(data["envelope"],key,SESSION_SCOPE,rev))
+        now=int(time.time()) if now is None else now
+        if payload.get("region")!="sg" or payload["obtained_at"]+payload["expires_in"]<=now:
+            raise ValueError()
+    except Exception:
+        raise ValueError("SESSION_OR_ID_REJECTED") from None
+    if not CAPTURE_LOCK.acquire(blocking=False):
+        return {"status":"CAPTURE_BUSY","revision":rev,"monitoring_enabled":False,"fresh_frame_verified":False}
+    try:
+        result=probe(payload,did)
+        return {"status":"JPEG_DECODED","revision":rev,"jpeg_bytes":result["jpeg_bytes"],
+                "fingerprint":result["fingerprint"],"monitoring_enabled":False,"fresh_frame_verified":False}
+    except ValueError as e:
+        allowed={"TARGET_IDENTITY_MISMATCH","TARGET_OFFLINE","STREAM_ACTION_REJECTED","NO_HLS_ADDRESS","NO_UNIQUE_HLS_ADDRESS","FRAME_DECODE_FAILED"}
+        status=str(e) if str(e) in allowed else "CAPTURE_FAILED"
+        return {"status":status,"revision":rev,"monitoring_enabled":False,"fresh_frame_verified":False}
+    except Exception:
+        return {"status":"CAPTURE_FAILED","revision":rev,"monitoring_enabled":False,"fresh_frame_verified":False}
+    finally:
+        CAPTURE_LOCK.release()
