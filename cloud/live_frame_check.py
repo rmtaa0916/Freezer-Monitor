@@ -56,6 +56,23 @@ def trusted_hls(result):
         raise ValueError("NO_UNIQUE_HLS_ADDRESS")
     return candidates.pop()
 
+class FrameDecodeError(ValueError):
+    def __init__(self,reason):
+        super().__init__("FRAME_DECODE_FAILED")
+        self.reason=reason
+
+def decoder_reason(stderr):
+    s=(stderr or b"").lower()
+    # Return only fixed labels; raw stderr can contain signed stream URLs.
+    for marker,reason in ((b"429","UPSTREAM_RATE_LIMIT"),(b"403 forbidden","UPSTREAM_ACCESS_REJECTED"),
+        (b"401 unauthorized","UPSTREAM_ACCESS_REJECTED"),(b"404 not found","UPSTREAM_NOT_FOUND"),
+        (b"503 service unavailable","UPSTREAM_UNAVAILABLE"),(b"502 bad gateway","UPSTREAM_UNAVAILABLE"),
+        (b"timed out","UPSTREAM_TIMEOUT"),(b"connection refused","UPSTREAM_CONNECTION_FAILED"),
+        (b"protocol not on whitelist","PROTOCOL_BLOCKED"),(b"invalid data","STREAM_FORMAT_INVALID"),
+        (b"could not find codec parameters","STREAM_PROBE_FAILED")):
+        if marker in s:return reason
+    return "FFMPEG_NONZERO_EXIT"
+
 def extract_jpeg(url,runner=subprocess.run,calibration=False):
     # Only provider-issued HTTPS HLS. No arbitrary URL from HTTP request.
     args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
@@ -68,11 +85,17 @@ def extract_jpeg(url,runner=subprocess.run,calibration=False):
     args.append("pipe:1")
     try:
         r=runner(args,capture_output=True,timeout=30,check=False)
-    except (OSError,subprocess.TimeoutExpired):
-        raise ValueError("FRAME_DECODE_FAILED") from None
+    except subprocess.TimeoutExpired:
+        raise FrameDecodeError("DECODER_TIMEOUT") from None
+    except OSError:
+        raise FrameDecodeError("DECODER_START_FAILED") from None
     frame=r.stdout
-    if r.returncode!=0 or not 4<=len(frame)<=1000000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
-        raise ValueError("FRAME_DECODE_FAILED")
+    if r.returncode!=0:
+        raise FrameDecodeError(decoder_reason(getattr(r,"stderr",b"")))
+    if not frame:
+        raise FrameDecodeError("EMPTY_FRAME")
+    if not 4<=len(frame)<=1000000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
+        raise FrameDecodeError("JPEG_INVALID")
     return frame
 
 def extract_calibration_jpeg(url):
@@ -118,6 +141,10 @@ def check_frame(data,key,probe=capture,now=None):
         result=probe(payload,did)
         return {"status":"JPEG_DECODED","revision":rev,"jpeg_bytes":result["jpeg_bytes"],
                 "fingerprint":result["fingerprint"],"monitoring_enabled":False,"fresh_frame_verified":False}
+    except FrameDecodeError as e:
+        print("FRAME_DECODER_DIAGNOSTIC="+e.reason,flush=True)
+        return {"status":"FRAME_DECODE_FAILED","decoder_reason":e.reason,"revision":rev,
+                "monitoring_enabled":False,"fresh_frame_verified":False}
     except ValueError as e:
         allowed={"TARGET_IDENTITY_MISMATCH","TARGET_OFFLINE","STREAM_ACTION_REJECTED","NO_HLS_ADDRESS","NO_UNIQUE_HLS_ADDRESS","FRAME_DECODE_FAILED"}
         status=str(e) if str(e) in allowed else "CAPTURE_FAILED"
