@@ -1,28 +1,31 @@
 // Manual advisory-only end-to-end experiment.
 // Requires existing session store and panel-alignment enrollment.
-// No Drive write, Sheet write, alerts, trigger, token refresh, or accepted temperature.
+// Advisory-only monitoring. Trial mode may write a dedicated tab and perform due-only renewal.
+// Never publishes accepted temperatures or sends live temperature alerts.
 function freezerRunIntegratedCheck() { return freezerIntegratedCheck_(false); }
 function freezerRunTrialCheck() { return freezerIntegratedCheck_(true); }
-function freezerIntegratedCheck_(writeTrial) {
+function freezerIntegratedCheck_(writeTrial,trialRunId) {
   var lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
   try {
     var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
+    freezerRequireTrialAccess_(p,trialRunId);
     if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
     var backoff=freezerReadCaptureBackoff_(p);
+    var trial=writeTrial?freezerTrialTab_(false):null;
+    if(trial&&trial.getLastRow()>=1001)throw Error('TRIAL_LOG_LIMIT_REACHED');
     if(Date.now()<backoff.nextMs){
       console.log('CAPTURE_COOLDOWN remaining_seconds='+Math.ceil((backoff.nextMs-Date.now())/1000));
-      return;
+      if(trialRunId)freezerRecordTrialGap_(p,trial,'CAPTURE_COOLDOWN');
+      return 'CAPTURE_COOLDOWN';
     }
-    var trial=writeTrial?freezerTrialTab_(false):null;
-    if(trial&&trial.getLastRow()>=501)throw Error('TRIAL_LOG_LIMIT_REACHED');
     var outcome=function(d,reason) {
       var result=freezerRecordVisibility_(p,d,reason,Date.now());
       var captured=!!d&&d.status==='INTEGRATED_CHECK_COMPLETE';
       var next=freezerCaptureBackoffStep_(backoff,captured,Date.now());
       p.setProperty('FREEZER_CAPTURE_BACKOFF_V1',JSON.stringify(next));
       if(!captured)console.log('CAPTURE_BACKOFF failures='+next.failures+' retry_after_seconds='+Math.ceil((next.nextMs-Date.now())/1000));
-      if(trial)freezerAppendTrial_(trial,d,result);
+      if(trial)freezerAppendTrial_(trial,d,result,p,trialRunId,reason);
       return result;
     };
     var token=p.getProperty('FREEZER_STAGING_API_TOKEN');
@@ -49,7 +52,10 @@ function freezerIntegratedCheck_(writeTrial) {
     var ses=d.session;
     if(ses&&['SESSION_NOT_DUE','RENEWAL_DUE','SESSION_EXPIRED'].indexOf(ses.status)>=0&&
         ses.renewal_performed===false&&Number.isFinite(ses.expires_in_seconds)&&Number.isFinite(ses.renewal_due_in_seconds))
-      console.log('SESSION '+ses.status+' expires_in_seconds='+ses.expires_in_seconds+' renewal_due_in_seconds='+ses.renewal_due_in_seconds);
+      {
+        console.log('SESSION '+ses.status+' expires_in_seconds='+ses.expires_in_seconds+' renewal_due_in_seconds='+ses.renewal_due_in_seconds);
+        freezerSaveRenewalDue_(p,s.revision,ses.renewal_due_in_seconds);
+      }
     else console.log('SESSION_STATUS_UNAVAILABLE');
     if(d.status!=='INTEGRATED_CHECK_COMPLETE') {
       var allowed=['CAPTURE_BUSY','TARGET_IDENTITY_MISMATCH','TARGET_OFFLINE','STREAM_ACTION_REJECTED','NO_HLS_ADDRESS',
@@ -85,6 +91,7 @@ function freezerIntegratedCheck_(writeTrial) {
     if(clock&&f.status==='CLOCK_AGE_CANDIDATE_OK'&&f.verified===false&&(!previous||Date.parse(clock)>Date.parse(previous)))
       p.setProperty('FREEZER_ADVISORY_CLOCK_V1',clock);
     console.log('INTEGRATED_CHECK_COMPLETE monitoring=DISABLED');
+    return 'INTEGRATED_CHECK_COMPLETE';
   }finally{lock.releaseLock();}
 }
 
@@ -136,15 +143,24 @@ function freezerRecordVisibility_(p,d,reason,now) {
 function freezerTrialHeaders_() {
   return ['Received UTC','Camera timestamp candidate','Frame age seconds','Fingerprint','Capture status',
     'Alignment status','Alignment score','Clock status','Digit status','Visibility state',
-    'Advisory magnitude (NOT VALIDATED)','Session revision','Manual reference magnitude','Reviewer notes'];
+    'Advisory magnitude (NOT VALIDATED)','Session revision','Manual reference magnitude','Reviewer notes',
+    'Raw digit candidate (NOT VALIDATED)','Trial alert simulation','Diagnostic reason'];
 }
 function freezerTrialTab_(initialize) {
   var id=PropertiesService.getScriptProperties().getProperty('FREEZER_TRIAL_SPREADSHEET_ID');
   if(!id||! /^[A-Za-z0-9_-]{10,100}$/.test(id))throw Error('TRIAL_SPREADSHEET_ID_REQUIRED');
+  var file=DriveApp.getFileById(id);
+  if(file.isTrashed()||file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)
+    throw Error('TRIAL_SPREADSHEET_MUST_BE_PRIVATE');
   var ss=SpreadsheetApp.openById(id),name='Camera Trial - UNVALIDATED',tab=ss.getSheetByName(name),headers=freezerTrialHeaders_();
   if(!tab&&initialize){tab=ss.insertSheet(name);tab.getRange(1,1,1,headers.length).setValues([headers]);
     tab.setFrozenRows(1);tab.getRange(1,1,1,headers.length).setFontWeight('bold').setBackground('#e6eef5');
     tab.getRange('K:K').setNumberFormat('0');tab.getRange('M:M').setNumberFormat('0');}
+  if(tab&&initialize&&tab.getLastColumn()===14&&
+     JSON.stringify(tab.getRange(1,1,1,14).getValues()[0])===JSON.stringify(headers.slice(0,14))){
+    tab.getRange(1,15,1,3).setValues([headers.slice(14)]);
+    tab.getRange(1,15,1,3).setFontWeight('bold').setBackground('#e6eef5');
+  }
   if(!tab||JSON.stringify(tab.getRange(1,1,1,headers.length).getValues()[0])!==JSON.stringify(headers))
     throw Error('TRIAL_TAB_NOT_INITIALIZED_OR_HEADER_MISMATCH');
   return tab;
@@ -154,16 +170,28 @@ function freezerInitializeTrialLog() {
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
   try{freezerTrialTab_(true);console.log('TRIAL_LOG_READY monitoring=DISABLED');}finally{lock.releaseLock();}
 }
-function freezerAppendTrial_(tab,d,result) {
+function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
   d=d||{};var a=d.diagnostics||{},t=a.alignment||{},q=a.recognition||{},f=d.freshness||{};
   var safe=function(v){return typeof v==='string'&&/^[A-Z_]{1,64}$/.test(v)?v:'UNAVAILABLE';};
   var clock=typeof a.clock_candidate==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate)?a.clock_candidate:'';
   var fp=typeof d.fingerprint==='string'&&/^[a-f0-9]{16}$/.test(d.fingerprint)?d.fingerprint:'';
-  if(tab.getLastRow()>=501)throw Error('TRIAL_LOG_LIMIT_REACHED');
+  if(tab.getLastRow()>=1001)throw Error('TRIAL_LOG_LIMIT_REACHED');
+  var cfg=trialRunId?freezerRequireTrialAccess_(p,trialRunId):null;
+  var rawCandidate=result.qualified&&q.validated===false&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'';
+  var alert=null;
+  if(cfg){
+    var old=p.getProperty('FREEZER_TRIAL_ALERT_V1');
+    alert=freezerTrialAlertStep_(old?JSON.parse(old):null,result.usable?rawCandidate:null,Date.now(),cfg.threshold,cfg.started);
+  }
   tab.appendRow([new Date().toISOString(),clock,Number.isFinite(f.age_seconds)?f.age_seconds:'',fp,safe(d.status),
     safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
     result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
-    Number.isInteger(d.revision)?d.revision:'','','']);
+    Number.isInteger(d.revision)?d.revision:'','','',rawCandidate,
+    alert?alert.events.join(' | '):'',safe(reason||'NO_ERROR')]);
+  if(alert){
+    p.setProperty('FREEZER_TRIAL_ALERT_V1',JSON.stringify(alert.state));
+    alert.events.forEach(function(e){console.log('TRIAL_ALERT_SIMULATION '+e+' delivery=DISABLED');});
+  }
   console.log('TRIAL_ROW_APPENDED unvalidated=true');
 }
 
@@ -187,11 +215,13 @@ function freezerTestVisibilityRecovery() {
 
 // Due-only renewal is server-gated. Journal the attempt before dispatch;
 // an unknown outcome blocks retries across Apps Script and Render restarts.
-function freezerCheckSessionRenewal() {
+function freezerCheckSessionRenewal() {return freezerSessionRenewal_(null);}
+function freezerSessionRenewal_(trialRunId) {
   var l=LockService.getScriptLock();
   if(!l.tryLock(10000))throw Error('MONITOR_BUSY');
   try {
     var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
+    freezerRequireTrialAccess_(p,trialRunId);
     var token=p.getProperty('FREEZER_STAGING_API_TOKEN');
     if(!token||! /^[a-f0-9]{64}$/.test(token)||s.revision<1)throw Error('RENEWAL_CONFIGURATION_REQUIRED');
     if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
@@ -214,15 +244,17 @@ function freezerCheckSessionRenewal() {
       var next=freezerVaultNext_(s.envelope,s.revision,d.envelope);
       p.setProperty('FREEZER_SESSION_ENVELOPE_V1',next);
       if(p.getProperty('FREEZER_SESSION_ENVELOPE_V1')!==next)throw Error('RENEWAL_COMMIT_UNVERIFIED');
+      freezerSaveRenewalDue_(p,d.revision,d.renewal_due_in_seconds);
       p.deleteProperty('FREEZER_RENEWAL_INTENT_V1');
       console.log('SESSION_RENEWED revision='+d.revision);
-      return;
+      return d.status;
     }
     if(d.revision===s.revision&&d.renewal_performed===false&&
        ['RENEWAL_NOT_DUE','RENEWAL_APPROVAL_REQUIRED'].indexOf(d.status)>=0){
       p.deleteProperty('FREEZER_RENEWAL_INTENT_V1');
+      if(d.status==='RENEWAL_NOT_DUE')freezerSaveRenewalDue_(p,s.revision,d.renewal_due_in_seconds);
       console.log(d.status+(Number.isFinite(d.renewal_due_in_seconds)?' renewal_due_in_seconds='+d.renewal_due_in_seconds:''));
-      return;
+      return d.status;
     }
     throw Error('RENEWAL_REVIEW_REQUIRED');
   }finally{l.releaseLock();}
