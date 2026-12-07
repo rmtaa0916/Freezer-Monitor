@@ -1,9 +1,10 @@
 import json
 import os
 import unittest
+from unittest.mock import Mock
 from session_vault import seal
 from cloud_oauth_bootstrap import SESSION_SCOPE
-from live_camera_check import check_camera, select_target, ReadOnlySession, TARGET_MODEL, TARGET_NAME
+from live_camera_check import check_camera, select_target, discover_candidates, ReadOnlySession, TARGET_MODEL, TARGET_NAME
 
 class CameraCheckTests(unittest.TestCase):
     def setUp(self):
@@ -32,3 +33,37 @@ class CameraCheckTests(unittest.TestCase):
         self.assertEqual(select_target({"a":d,"b":d},{"a"})["matches"],1)
         self.assertEqual(select_target({"a":d,"b":d},{"a","b"})["status"],"TARGET_CAMERA_NOT_UNIQUE")
         self.assertEqual(select_target({"a":{"model":"other","name":TARGET_NAME}},{"a"})["matches"],0)
+
+    def test_different_home_name(self):
+        api=Mock()
+        api.fetch_homes.return_value={"homes":[{"home_name":"Other label","dids":["a"],"rooms":[]}]}
+        api.fetch_device_details.return_value={"a":{"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}}
+        api.fetch_shared_devices.return_value={}
+        self.assertEqual(discover_candidates(api)["status"],"TARGET_CAMERA_FOUND")
+        api.fetch_device_details.assert_called_once_with(["a"])
+    def test_direct_share(self):
+        api=Mock()
+        api.fetch_homes.return_value={"homes":[]}
+        api.fetch_shared_devices.return_value={"s":{"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}}
+        self.assertEqual(discover_candidates(api)["matches"],1)
+        api.fetch_device_details.assert_not_called()
+    def test_duplicate_share_deduplication(self):
+        api=Mock()
+        d={"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}
+        api.fetch_homes.return_value={"homes":[{"dids":["a"],"rooms":[{"dids":["a"]}]}]}
+        api.fetch_device_details.return_value={"a":d}
+        api.fetch_shared_devices.return_value={"a":d}
+        self.assertEqual(discover_candidates(api)["matches"],1)
+        api.fetch_shared_devices.return_value={"b":d}
+        self.assertEqual(discover_candidates(api)["status"],"TARGET_CAMERA_NOT_UNIQUE")
+    def test_no_candidates(self):
+        api=Mock()
+        api.fetch_homes.return_value={"homes":[]}
+        api.fetch_shared_devices.return_value={}
+        self.assertEqual(discover_candidates(api)["matches"],0)
+    def test_scope_bound(self):
+        api=Mock()
+        api.fetch_homes.return_value={"homes":[{"dids":[str(i) for i in range(151)],"rooms":[]}]}
+        self.assertEqual(discover_candidates(api)["status"],"TARGET_HOME_EMPTY_OR_LIMIT")
+        api.fetch_device_details.assert_not_called()
+        api.fetch_shared_devices.assert_not_called()
