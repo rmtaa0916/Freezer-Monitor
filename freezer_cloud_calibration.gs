@@ -70,18 +70,7 @@ function freezerCaptureCalibrationSample() {
     }catch(e){
       console.log('CALIBRATION_REVISION_CLEANUP_INCOMPLETE');
     }
-    if(d.diagnostics && d.diagnostics.status==='CALIBRATION_ONLY') {
-      var a=d.diagnostics;
-      var t=a.alignment;
-      if(t && t.status==='ALIGNMENT_OK') {
-        if([t.dx,t.dy,t.scale,t.angle,t.score,t.margin].every(Number.isFinite))
-          console.log('ALIGNMENT_OK dx='+t.dx+' dy='+t.dy+' scale='+t.scale+' angle='+t.angle+' score='+t.score+' margin='+t.margin);
-      } else if(t && ['ALIGNMENT_FAILED','ALIGNMENT_REFERENCE_REQUIRED'].indexOf(t.status)>=0) console.log(t.status);
-      else console.log('ALIGNMENT_UNVERIFIED');
-      var clock=typeof a.clock_candidate==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate) ? a.clock_candidate : 'UNREADABLE';
-      if(a.left && a.right && Number.isFinite(a.left.near_white_percent) && Number.isFinite(a.right.near_white_percent))
-        console.log('DISPLAY_DIAGNOSTICS camera_clock_candidate='+clock+' left_near_white_pct='+a.left.near_white_percent+' right_near_white_pct='+a.right.near_white_percent+' reading=UNVALIDATED');
-    }
+    freezerLogDisplayDiagnostics_(d.diagnostics);
     console.log('CALIBRATION_SAMPLE_REPLACED '+file.getUrl()+' fingerprint='+fp+' freshness=UNVERIFIED');
   }finally{lock.releaseLock();}
 }
@@ -121,5 +110,55 @@ function freezerInitializePanelAlignment() {
       throw Error('ALIGNMENT_BAD_RESPONSE');
     p.setProperty('FREEZER_PANEL_ALIGNMENT_V1',d.reference);
     console.log('ALIGNMENT_REFERENCE_ENROLLED fingerprint='+fp);
+  }finally{lock.releaseLock();}
+}
+
+function freezerLogDisplayDiagnostics_(a) {
+  if(!a || a.status!=='CALIBRATION_ONLY') {
+    var allowed=['GRAY_DECODE_TIMEOUT','GRAY_DECODE_REJECTED','GRAY_DECODE_ERROR','ALIGNMENT_COMPUTE_ERROR','ALIGNMENT_MEMORY_LIMIT','ALIGNMENT_OUT_OF_FRAME'];
+    console.log('DISPLAY_DIAGNOSTICS_UNAVAILABLE '+(a&&allowed.indexOf(a.reason)>=0?a.reason:'UNSPECIFIED'));
+    return;
+  }
+  var t=a.alignment;
+  if(t && ['ALIGNMENT_OK','ALIGNMENT_FAILED'].indexOf(t.status)>=0 &&
+      [t.dx,t.dy,t.scale,t.angle,t.score,t.margin].every(Number.isFinite))
+    console.log(t.status+' dx='+t.dx+' dy='+t.dy+' scale='+t.scale+' angle='+t.angle+' score='+t.score+' margin='+t.margin);
+  else if(t && t.status==='ALIGNMENT_REFERENCE_REQUIRED') console.log(t.status);
+  else console.log('ALIGNMENT_UNVERIFIED');
+  var clock=typeof a.clock_candidate==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate)?a.clock_candidate:'UNREADABLE';
+  console.log('DISPLAY_DIAGNOSTICS camera_clock_candidate='+clock+' reading=UNVALIDATED');
+  if(a.left&&a.right&&Number.isFinite(a.left.near_white_percent)&&Number.isFinite(a.right.near_white_percent))
+    console.log('DISPLAY_BRIGHTNESS left_near_white_pct='+a.left.near_white_percent+' right_near_white_pct='+a.right.near_white_percent);
+}
+// Reanalyze existing latest JPEG, no camera request, no file write or reference reset.
+function freezerVerifyPanelAlignment() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('CALIBRATION_BUSY');
+  try {
+    var p=PropertiesService.getScriptProperties(),ref=p.getProperty('FREEZER_PANEL_ALIGNMENT_V1');
+    var fileId=p.getProperty('FREEZER_CALIBRATION_FILE_ID'),token=p.getProperty('FREEZER_STAGING_API_TOKEN');
+    if(!fileId||!token||! /^[a-f0-9]{64}$/.test(token)||!ref)throw Error('ALIGNMENT_CONFIGURATION_REQUIRED');
+    var file=DriveApp.getFileById(fileId);
+    if(file.isTrashed()||file.getName()!=='Freezer-calibration-latest.jpg'||file.getMimeType()!=='image/jpeg'||
+       file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)
+      throw Error('CALIBRATION_TARGET_NOT_PRIVATE_JPEG');
+    var b=file.getBlob().getBytes();
+    if(b.length<4||b.length>262144)throw Error('REFERENCE_SIZE_INVALID');
+    var fp=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('').slice(0,16);
+    var r;
+    try {
+      r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/alignment-reference',{
+        method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+token},
+        payload:JSON.stringify({image_b64:Utilities.base64Encode(b),fingerprint:fp,alignment_reference:ref}),
+        followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
+      });
+    }catch(e){throw Error('ALIGNMENT_VERIFY_NETWORK_ERROR');}
+    if(r.getResponseCode()!==200)throw Error('ALIGNMENT_VERIFY_HTTP_'+r.getResponseCode());
+    var raw=r.getContentText(),d;
+    if(raw.length>4000)throw Error('ALIGNMENT_RESPONSE_LIMIT');
+    try{d=JSON.parse(raw);}catch(e){throw Error('ALIGNMENT_BAD_RESPONSE');}
+    if(d.status!=='ALIGNMENT_SAMPLE_INSPECTED'||d.fingerprint!==fp||d.monitoring_enabled!==false)throw Error('ALIGNMENT_BAD_RESPONSE');
+    freezerLogDisplayDiagnostics_(d.diagnostics);
+    console.log('ALIGNMENT_SAMPLE_INSPECTED fingerprint='+fp);
   }finally{lock.releaseLock();}
 }
