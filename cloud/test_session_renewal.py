@@ -21,6 +21,8 @@ class RenewalTests(unittest.TestCase):
         r=renew_if_due(self.data,self.key,refresh,now=1700)
         self.assertEqual(r["revision"],2)
         self.assertEqual(r["status"],"SESSION_RENEWED")
+        self.assertEqual(r["expires_in_seconds"],1000)
+        self.assertEqual(r["renewal_due_in_seconds"],700)
         self.assertNotIn("new-refresh",json.dumps(r))
         self.assertEqual(json.loads(unseal(r["envelope"],self.key,SESSION_SCOPE,2))["refresh_token"],"new-refresh")
         refresh.assert_called_once()
