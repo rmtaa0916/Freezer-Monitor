@@ -1,11 +1,21 @@
 // Manual advisory-only end-to-end experiment.
 // Requires existing session store and panel-alignment enrollment.
 // No Drive write, Sheet write, alerts, trigger, token refresh, or accepted temperature.
-function freezerRunIntegratedCheck() {
+function freezerRunIntegratedCheck() { return freezerIntegratedCheck_(false); }
+function freezerRunTrialCheck() { return freezerIntegratedCheck_(true); }
+function freezerIntegratedCheck_(writeTrial) {
   var lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
   try {
     var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
+    if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
+    var trial=writeTrial?freezerTrialTab_(false):null;
+    if(trial&&trial.getLastRow()>=501)throw Error('TRIAL_LOG_LIMIT_REACHED');
+    var outcome=function(d,reason) {
+      var result=freezerRecordVisibility_(p,d,reason,Date.now());
+      if(trial)freezerAppendTrial_(trial,d,result);
+      return result;
+    };
     var token=p.getProperty('FREEZER_STAGING_API_TOKEN');
     var did=p.getProperty('FREEZER_EXPECTED_DEVICE_ID');
     var ref=p.getProperty('FREEZER_PANEL_ALIGNMENT_V1');
@@ -20,8 +30,8 @@ function freezerRunIntegratedCheck() {
           alignment_reference:ref,previous_clock:previous||null}),
         followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
       });
-    }catch(e){throw Error('INTEGRATED_NETWORK_ERROR');}
-    if(r.getResponseCode()!==200)throw Error('INTEGRATED_HTTP_'+r.getResponseCode());
+    }catch(e){outcome(null,'NETWORK_ERROR'); console.log('INTEGRATED_CHECK_INCOMPLETE NETWORK_ERROR');return;}
+    if(r.getResponseCode()!==200){outcome(null,'HTTP_ERROR');console.log('INTEGRATED_CHECK_INCOMPLETE HTTP_'+r.getResponseCode());return;}
     var raw=r.getContentText(),d;
     if(raw.length>16000)throw Error('INTEGRATED_RESPONSE_LIMIT');
     try{d=JSON.parse(raw);}catch(e){throw Error('INTEGRATED_BAD_RESPONSE');}
@@ -36,6 +46,7 @@ function freezerRunIntegratedCheck() {
       var allowed=['CAPTURE_BUSY','TARGET_IDENTITY_MISMATCH','TARGET_OFFLINE','STREAM_ACTION_REJECTED','NO_HLS_ADDRESS',
         'NO_UNIQUE_HLS_ADDRESS','FRAME_DECODE_FAILED','CAPTURE_FAILED','SESSION_EXPIRED','SESSION_STATUS_UNAVAILABLE'];
       console.log('INTEGRATED_CHECK_INCOMPLETE '+(allowed.indexOf(d.status)>=0?d.status:'UNSPECIFIED'));
+      outcome(d,'CAPTURE_UNAVAILABLE');
       return;
     }
     if(d.purpose!=='advisory_only')throw Error('INTEGRATED_BAD_RESPONSE');
@@ -47,14 +58,16 @@ function freezerRunIntegratedCheck() {
     var clockStatuses=['CLOCK_AGE_CANDIDATE_OK','CLOCK_STALE','CLOCK_NOT_ADVANCING','CLOCK_IN_FUTURE','CLOCK_UNREADABLE_OR_INVALID'];
     console.log('CLOCK '+(clockStatuses.indexOf(f.status)>=0?f.status:'UNVERIFIED')+' timestamp='+(clock||'UNREADABLE')+
       ' age_seconds='+(Number.isFinite(f.age_seconds)?f.age_seconds:'UNKNOWN'));
+    var visibility=outcome(d,null);
     if(t.status==='ALIGNMENT_OK'&&q.validated===false) {
       var format=function(x) {
         return x&&Number.isInteger(x.hypothesis)&&x.hypothesis>=0&&x.hypothesis<=9&&Number.isFinite(x.fit_error)&&Number.isFinite(x.margin)
           ? x.hypothesis+' fit='+x.fit_error+' margin='+x.margin:'UNREADABLE';
       };
       console.log('DIGITS left='+format(q.left)+' right='+format(q.right));
-      if(q.status==='ADVISORY_CANDIDATE'&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99)
+      if(visibility.usable&&q.status==='ADVISORY_CANDIDATE'&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99)
         console.log('TEMPERATURE_ADVISORY_CANDIDATE '+q.candidate+' validated=false');
+      else if(visibility.qualified) console.log('TEMPERATURE_RECOVERY_SAMPLE_ONLY');
       else console.log('TEMPERATURE_UNCERTAIN');
     } else console.log('TEMPERATURE_UNCERTAIN');
     // Track advancing OCR hypotheses solely for replay testing, not accepted observations.
@@ -62,4 +75,100 @@ function freezerRunIntegratedCheck() {
       p.setProperty('FREEZER_ADVISORY_CLOCK_V1',clock);
     console.log('INTEGRATED_CHECK_COMPLETE monitoring=DISABLED');
   }finally{lock.releaseLock();}
+}
+
+
+// Visibility state is independent of the temperature threshold. Never infer
+// that the door is open, never reuse an old reading, never reset the panel.
+function freezerVisibilityStep_(state,sample,now) {
+  if(!Number.isFinite(now)||now<0)throw Error('VISIBILITY_BAD_TIME');
+  var s=state?Object.assign({},state):{v:1,phase:'RECOVERING',lossSince:null,streak:0,lastClockMs:null,lastFingerprint:null};
+  if(s.v!==1||['RECOVERING','AVAILABLE_ADVISORY','TEMPORARILY_UNAVAILABLE','PERSISTENT_UNAVAILABLE'].indexOf(s.phase)<0||
+    !Number.isInteger(s.streak)||s.streak<0||s.streak>2||
+    (s.lossSince!==null&&(!Number.isFinite(s.lossSince)||s.lossSince>now))||
+    (s.lastClockMs!==null&&!Number.isFinite(s.lastClockMs)))throw Error('VISIBILITY_STATE_INVALID');
+  var good=sample&&sample.qualified===true&&Number.isFinite(sample.clockMs)&&
+    (s.lastClockMs===null||sample.clockMs>s.lastClockMs)&&typeof sample.fingerprint==='string'&&
+    /^[a-f0-9]{16}$/.test(sample.fingerprint)&&sample.fingerprint!==s.lastFingerprint;
+  if(!good){
+    if(s.lossSince===null)s.lossSince=now;
+    s.streak=0;
+    s.phase=now-s.lossSince>=900000?'PERSISTENT_UNAVAILABLE':'TEMPORARILY_UNAVAILABLE';
+    return {state:s,qualified:false,usable:false,lossSeconds:Math.floor((now-s.lossSince)/1000)};
+  }
+  s.lastClockMs=sample.clockMs;s.lastFingerprint=sample.fingerprint;
+  s.streak=Math.min(2,s.streak+1);
+  s.phase=s.streak>=2?'AVAILABLE_ADVISORY':'RECOVERING';
+  if(s.streak>=2)s.lossSince=null;
+  return {state:s,qualified:true,usable:s.phase==='AVAILABLE_ADVISORY',
+    lossSeconds:s.lossSince===null?0:Math.floor((now-s.lossSince)/1000)};
+}
+
+function freezerRecordVisibility_(p,d,reason,now) {
+  var a=d&&d.diagnostics||{},t=a.alignment||{},q=a.recognition||{},f=d&&d.freshness||{};
+  var clock=typeof a.clock_candidate==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate)?Date.parse(a.clock_candidate):NaN;
+  var qualified=!!d&&d.status==='INTEGRATED_CHECK_COMPLETE'&&t.status==='ALIGNMENT_OK'&&
+    f.status==='CLOCK_AGE_CANDIDATE_OK'&&q.status==='ADVISORY_CANDIDATE'&&q.validated===false&&
+    Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99&&Number.isFinite(clock);
+  var old=p.getProperty('FREEZER_VISIBILITY_STATE_V1');
+  var result=freezerVisibilityStep_(old?JSON.parse(old):null,{qualified:qualified,clockMs:clock,
+    fingerprint:d&&d.fingerprint},now);
+  p.setProperty('FREEZER_VISIBILITY_STATE_V1',JSON.stringify(result.state));
+  var why=reason||(qualified?'QUALIFIED_SAMPLE':t.status!=='ALIGNMENT_OK'?'PANEL_NOT_CONFIRMED':
+    f.status!=='CLOCK_AGE_CANDIDATE_OK'?'CLOCK_NOT_CONFIRMED':'DIGITS_NOT_CONFIRMED');
+  console.log('VISIBILITY '+result.state.phase+' streak='+result.state.streak+
+    ' unavailable_seconds='+result.lossSeconds+' reason='+why+' alert=DISABLED');
+  return result;
+}
+
+// One bounded diagnostic tab, explicitly initialized by the operator.
+function freezerTrialHeaders_() {
+  return ['Received UTC','Camera timestamp candidate','Frame age seconds','Fingerprint','Capture status',
+    'Alignment status','Alignment score','Clock status','Digit status','Visibility state',
+    'Advisory magnitude (NOT VALIDATED)','Session revision','Manual reference magnitude','Reviewer notes'];
+}
+function freezerTrialTab_(initialize) {
+  var id=PropertiesService.getScriptProperties().getProperty('FREEZER_TRIAL_SPREADSHEET_ID');
+  if(!id||! /^[A-Za-z0-9_-]{10,100}$/.test(id))throw Error('TRIAL_SPREADSHEET_ID_REQUIRED');
+  var ss=SpreadsheetApp.openById(id),name='Camera Trial - UNVALIDATED',tab=ss.getSheetByName(name),headers=freezerTrialHeaders_();
+  if(!tab&&initialize){tab=ss.insertSheet(name);tab.getRange(1,1,1,headers.length).setValues([headers]);
+    tab.setFrozenRows(1);tab.getRange(1,1,1,headers.length).setFontWeight('bold').setBackground('#e6eef5');
+    tab.getRange('K:K').setNumberFormat('0');tab.getRange('M:M').setNumberFormat('0');}
+  if(!tab||JSON.stringify(tab.getRange(1,1,1,headers.length).getValues()[0])!==JSON.stringify(headers))
+    throw Error('TRIAL_TAB_NOT_INITIALIZED_OR_HEADER_MISMATCH');
+  return tab;
+}
+function freezerInitializeTrialLog() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
+  try{freezerTrialTab_(true);console.log('TRIAL_LOG_READY monitoring=DISABLED');}finally{lock.releaseLock();}
+}
+function freezerAppendTrial_(tab,d,result) {
+  d=d||{};var a=d.diagnostics||{},t=a.alignment||{},q=a.recognition||{},f=d.freshness||{};
+  var safe=function(v){return typeof v==='string'&&/^[A-Z_]{1,64}$/.test(v)?v:'UNAVAILABLE';};
+  var clock=typeof a.clock_candidate==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate)?a.clock_candidate:'';
+  var fp=typeof d.fingerprint==='string'&&/^[a-f0-9]{16}$/.test(d.fingerprint)?d.fingerprint:'';
+  if(tab.getLastRow()>=501)throw Error('TRIAL_LOG_LIMIT_REACHED');
+  tab.appendRow([new Date().toISOString(),clock,Number.isFinite(f.age_seconds)?f.age_seconds:'',fp,safe(d.status),
+    safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
+    result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
+    Number.isInteger(d.revision)?d.revision:'','','']);
+  console.log('TRIAL_ROW_APPENDED unvalidated=true');
+}
+
+function freezerTestVisibilityRecovery() {
+  var t=1000000,s=null;
+  var sample=function(k){return {qualified:true,clockMs:t+k,fingerprint:('000000000000000'+k).slice(-16)};};
+  var step=function(x,ms){var r=freezerVisibilityStep_(s,x,ms);s=r.state;return r;};
+  if(step(sample(1),t).usable)throw Error('TEST_FIRST_SAMPLE');
+  if(!step(sample(2),t+1000).usable)throw Error('TEST_NORMAL');
+  if(step(null,t+2000).state.phase!=='TEMPORARILY_UNAVAILABLE')throw Error('TEST_OCCLUSION');
+  if(step(null,t+62000).usable)throw Error('TEST_ONE_MINUTE_OCCLUSION');
+  if(step(sample(3),t+63000).state.phase!=='RECOVERING')throw Error('TEST_REOPEN_FIRST');
+  if(!step(sample(4),t+64000).usable)throw Error('TEST_REOPEN_SECOND');
+  if(step(sample(4),t+65000).usable)throw Error('TEST_REPLAY');
+  if(step(null,t+966000).state.phase!=='PERSISTENT_UNAVAILABLE')throw Error('TEST_PROLONGED_LOSS');
+  if(step(sample(5),t+967000).usable)throw Error('TEST_PROLONGED_RECOVERY_FIRST');
+  if(!step(sample(6),t+968000).usable)throw Error('TEST_PROLONGED_RECOVERY_SECOND');
+  console.log('VISIBILITY_RECOVERY_SYNTHETIC_OK 10/10');
 }
