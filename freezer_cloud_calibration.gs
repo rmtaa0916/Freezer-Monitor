@@ -1,4 +1,4 @@
-// Manual one-time capture to your own My Drive, not a public URL.
+// Manual capture overwrites ONE existing private JPEG using the advanced Drive service.
 // Keep project and Drive permissions restricted. No triggers or temperature readings.
 function freezerCaptureCalibrationSample() {
   var lock=LockService.getScriptLock();
@@ -8,6 +8,14 @@ function freezerCaptureCalibrationSample() {
     var did=p.getProperty('FREEZER_EXPECTED_DEVICE_ID'),token=p.getProperty('FREEZER_STAGING_API_TOKEN');
     if (!did || !/^[0-9]{1,24}$/.test(did) || !token || !/^[a-f0-9]{64}$/.test(token) || s.revision<1)
       throw Error('CALIBRATION_CONFIGURATION_REQUIRED');
+    var fileId=p.getProperty('FREEZER_CALIBRATION_FILE_ID');
+    if (!fileId || !/^[A-Za-z0-9_-]{10,100}$/.test(fileId)) throw Error('CALIBRATION_FILE_ID_REQUIRED');
+    if (typeof Drive==='undefined') throw Error('ENABLE_ADVANCED_DRIVE_SERVICE');
+    var file=DriveApp.getFileById(fileId);
+    if(file.isTrashed() || file.getName()!=='Freezer-calibration-latest.jpg' ||
+       file.getMimeType()!=='image/jpeg' || file.getSharingAccess()!==DriveApp.Access.PRIVATE ||
+       file.getEditors().length!==0 || file.getViewers().length!==0)
+      throw Error('CALIBRATION_TARGET_NOT_PRIVATE_JPEG');
     var r;
     try {
       r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/calibration',{
@@ -35,15 +43,30 @@ function freezerCaptureCalibrationSample() {
        (b[b.length-2]&255)!==255 || (b[b.length-1]&255)!==217) throw Error('CALIBRATION_INVALID_JPEG');
     var fp=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('').slice(0,16);
     if(fp!==d.fingerprint)throw Error('CALIBRATION_HASH_MISMATCH');
-    var name='Freezer-calibration-'+Utilities.formatDate(new Date(),'Asia/Manila','yyyyMMdd-HHmmss')+'.jpg';
-    var file=DriveApp.createFile(Utilities.newBlob(b,'image/jpeg',name));
+    // Update bytes in place. No fallback that could create an extra file.
+    var blob=Utilities.newBlob(b,'image/jpeg','Freezer-calibration-latest.jpg');
+    var updated;
     try{
-      if(file.getSharingAccess()!==DriveApp.Access.PRIVATE || file.getEditors().length!==0 || file.getViewers().length!==0)
-        throw Error('CALIBRATION_SHARING_NOT_PRIVATE');
+      updated=Drive.Files.update({},fileId,blob,{fields:'id,size,headRevisionId,sha256Checksum',keepRevisionForever:false});
+    }catch(e){throw Error('CALIBRATION_FILE_UPDATE_FAILED');}
+    var fullHash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('');
+    if(updated.id!==fileId || Number(updated.size)!==b.length || updated.sha256Checksum!==fullHash ||
+       typeof updated.headRevisionId!=='string')throw Error('CALIBRATION_UPDATE_UNVERIFIED');
+    // Remove only obsolete, unpinned binary revisions of this dedicated sample.
+    // Never remove the current revision, a pinned revision, or another file.
+    var obsolete=[], pageToken;
+    try{
+      do {
+        var opts={fields:'nextPageToken,revisions(id,keepForever)',pageSize:100};
+        if(pageToken)opts.pageToken=pageToken;
+        var page=Drive.Revisions.list(fileId,opts);
+        (page.revisions||[]).forEach(function(v){if(v.id!==updated.headRevisionId&&v.keepForever!==true)obsolete.push(v.id);});
+        pageToken=page.nextPageToken;
+      }while(pageToken);
+      obsolete.forEach(function(rev){Drive.Revisions.remove(fileId,rev);});
     }catch(e){
-      try{file.setTrashed(true);}catch(ignored){}
-      throw Error('CALIBRATION_PRIVACY_CHECK_FAILED');
+      console.log('CALIBRATION_REVISION_CLEANUP_INCOMPLETE');
     }
-    console.log('CALIBRATION_SAMPLE_SAVED '+file.getUrl()+' fingerprint='+fp+' freshness=UNVERIFIED');
+    console.log('CALIBRATION_SAMPLE_REPLACED '+file.getUrl()+' fingerprint='+fp+' freshness=UNVERIFIED');
   }finally{lock.releaseLock();}
 }
