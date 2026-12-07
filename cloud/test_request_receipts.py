@@ -72,3 +72,25 @@ class RequestReceiptTests(unittest.TestCase):
     def test_bad_id_rejected(self):
         for rid in ("secret",None,self.id+"a"):
             with self.assertRaises(ValueError): self.r.lookup(rid)
+
+
+    def test_opt_in_snapshot_receipt_same_bytes(self):
+        import base64,hashlib
+        frame=b"\xff\xd8snapshot\xff\xd9"
+        result={"status":"INTEGRATED_CHECK_COMPLETE","jpeg_bytes":len(frame),"fingerprint":hashlib.sha256(frame).hexdigest()[:16],"image_b64":base64.b64encode(frame).decode()}
+        fn=Mock(return_value=result)
+        code,reply=self.r.execute(self.id,dict(self.data,include_snapshot=True),fn)
+        self.assertEqual(code,200)
+        self.assertEqual(self.r.lookup(self.id),(200,reply))
+        self.assertEqual(reply["image_b64"],result["image_b64"])
+        fn.assert_called_once()
+    def test_bad_snapshot_does_not_discard_metadata(self):
+        fn=Mock(return_value={"status":"INTEGRATED_CHECK_COMPLETE","image_b64":"not jpeg"})
+        code,reply=self.r.execute(self.id,dict(self.data,include_snapshot=True),fn)
+        self.assertEqual(code,200)
+        self.assertNotIn("image_b64",reply)
+        self.assertEqual(reply["snapshot_status"],"SNAPSHOT_REJECTED")
+        self.assertEqual(reply["status"],"INTEGRATED_CHECK_COMPLETE")
+    def test_snapshot_requires_explicit_boolean(self):
+        fn=Mock(return_value={"image_b64":"private"})
+        self.assertEqual(self.r.execute(self.id,dict(self.data,include_snapshot="true"),fn)[0],409)
