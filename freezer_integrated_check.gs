@@ -34,21 +34,23 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     var previous=p.getProperty('FREEZER_ADVISORY_CLOCK_V1');
     if(!token||! /^[a-f0-9]{64}$/.test(token)||!did||! /^[0-9]{1,24}$/.test(did)||s.revision<1||!ref)
       throw Error('INTEGRATED_CONFIGURATION_REQUIRED');
+    var wantsSnapshot=!!trialRunId&&p.getProperty('FREEZER_TRIAL_SNAPSHOT_ENABLED')==='1';
+    var request={revision:s.revision,envelope:s.envelope,expected_device_id:did,alignment_reference:ref,previous_clock:previous||null};
+    if(wantsSnapshot)request.include_snapshot=true;
     var r;
     try {
       r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/integrated-check',{
         method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+token},
-        payload:JSON.stringify({revision:s.revision,envelope:s.envelope,expected_device_id:did,
-          alignment_reference:ref,previous_clock:previous||null}),
+        payload:JSON.stringify(request),
         followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
       });
     }catch(e){outcome(null,'NETWORK_ERROR'); console.log('INTEGRATED_CHECK_INCOMPLETE NETWORK_ERROR');return;}
     if(r.getResponseCode()!==200){outcome(null,'HTTP_ERROR');console.log('INTEGRATED_CHECK_INCOMPLETE HTTP_'+r.getResponseCode());return;}
     var raw=r.getContentText(),d;
-    if(raw.length>16000)throw Error('INTEGRATED_RESPONSE_LIMIT');
+    if(raw.length>(wantsSnapshot?1400000:16000))throw Error('INTEGRATED_RESPONSE_LIMIT');
     try{d=JSON.parse(raw);}catch(e){throw Error('INTEGRATED_BAD_RESPONSE');}
     if(d.revision!==s.revision||d.monitoring_enabled!==false||d.fresh_frame_verified!==false||
-       Object.prototype.hasOwnProperty.call(d,'image_b64'))throw Error('INTEGRATED_BAD_RESPONSE');
+       (!wantsSnapshot&&Object.prototype.hasOwnProperty.call(d,'image_b64')))throw Error('INTEGRATED_BAD_RESPONSE');
     var ses=d.session;
     if(ses&&['SESSION_NOT_DUE','RENEWAL_DUE','SESSION_EXPIRED'].indexOf(ses.status)>=0&&
         ses.renewal_performed===false&&Number.isFinite(ses.expires_in_seconds)&&Number.isFinite(ses.renewal_due_in_seconds))
@@ -90,6 +92,8 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     // Track advancing OCR hypotheses solely for replay testing, not accepted observations.
     if(clock&&f.status==='CLOCK_AGE_CANDIDATE_OK'&&f.verified===false&&(!previous||Date.parse(clock)>Date.parse(previous)))
       p.setProperty('FREEZER_ADVISORY_CLOCK_V1',clock);
+    // Optional visual publication runs only after the log, alert and clock state are committed.
+    if(wantsSnapshot){try{freezerPublishTrialSnapshot_(p,d);}catch(e){console.log('TRIAL_SNAPSHOT_NOT_PUBLISHED');}}
     console.log('INTEGRATED_CHECK_COMPLETE monitoring=DISABLED');
     return 'INTEGRATED_CHECK_COMPLETE';
   }finally{lock.releaseLock();}
@@ -821,4 +825,30 @@ function freezerTestRecipientList() {
       console.log('RECIPIENT_TEST_SUBMITTED recipients='+list.length+' id='+id+' inbox_delivery=UNVERIFIED');
     }catch(e){console.log('RECIPIENT_TEST_OUTCOME_UNCERTAIN id='+id+' no_automatic_retry=true');}
   }finally{lock.releaseLock();}
+}
+
+
+// Staged, opt-in same-frame image publisher. No extra camera action; never a public URL.
+// Requires the upgraded backend before enabling FREEZER_TRIAL_SNAPSHOT_ENABLED.
+function freezerPublishTrialSnapshot_(p,d){
+  if(!d||d.status!=='INTEGRATED_CHECK_COMPLETE'||typeof d.image_b64!=='string'||
+    d.image_b64.length>1360000||! /^[A-Za-z0-9+/]+={0,2}$/.test(d.image_b64)||
+    !Number.isInteger(d.jpeg_bytes)||d.jpeg_bytes<4||d.jpeg_bytes>1000000||
+    !/^[a-f0-9]{16}$/.test(d.fingerprint))throw Error('SNAPSHOT_RESPONSE_INVALID');
+  var b=Utilities.base64Decode(d.image_b64);
+  if(b.length!==d.jpeg_bytes||(b[0]&255)!==255||(b[1]&255)!==216||
+    (b[b.length-2]&255)!==255||(b[b.length-1]&255)!==217)throw Error('SNAPSHOT_JPEG_INVALID');
+  var hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('');
+  if(hash.slice(0,16)!==d.fingerprint)throw Error('SNAPSHOT_HASH_MISMATCH');
+  var id=p.getProperty('FREEZER_CALIBRATION_FILE_ID');
+  if(!id||!/^[A-Za-z0-9_-]{10,100}$/.test(id)||typeof Drive==='undefined')throw Error('SNAPSHOT_TARGET_REQUIRED');
+  var file=DriveApp.getFileById(id);
+  if(file.isTrashed()||file.getMimeType()!=='image/jpeg'||file.getName()!=='Freezer-calibration-latest.jpg'||
+    file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)
+      throw Error('SNAPSHOT_TARGET_NOT_PRIVATE');
+  var updated=Drive.Files.update({},id,Utilities.newBlob(b,'image/jpeg','Freezer-calibration-latest.jpg'),
+    {fields:'id,size,sha256Checksum,headRevisionId',keepRevisionForever:false});
+  if(updated.id!==id||Number(updated.size)!==b.length||updated.sha256Checksum!==hash)
+    throw Error('SNAPSHOT_UPDATE_UNVERIFIED');
+  console.log('TRIAL_SNAPSHOT_PUBLISHED fingerprint='+d.fingerprint+' bytes='+b.length+' validated=false');
 }
