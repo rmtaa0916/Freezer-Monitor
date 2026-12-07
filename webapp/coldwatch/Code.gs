@@ -13,16 +13,16 @@ function readDashboardData_() {
   var id=p.getProperty('DASHBOARD_SPREADSHEET_ID');
   var raw=p.getProperty('DASHBOARD_THRESHOLD');
   if(!id||!/^[A-Za-z0-9_-]{10,100}$/.test(id)||!raw||!/^[0-9]{1,2}$/.test(raw))throw Error('DASHBOARD_CONFIGURATION_REQUIRED');
-  if(typeof Sheets==='undefined')throw Error('DASHBOARD_SHEETS_SERVICE_REQUIRED');
-  var meta;
-  try{meta=Sheets.Spreadsheets.get(id,{fields:'sheets(properties(title,gridProperties(rowCount)))'});}
+  // Built-in SpreadsheetApp: no Advanced Google Sheets service is required.
+  var sheet;
+  try{sheet=SpreadsheetApp.openById(id).getSheetByName('Camera Trial - UNVALIDATED');}
   catch(e){console.log('DASHBOARD_METADATA_READ_FAILED');throw Error('DASHBOARD_METADATA_READ_FAILED');}
-  var sheet=(meta.sheets||[]).filter(function(s){return s.properties.title==='Camera Trial - UNVALIDATED';})[0];
   if(!sheet)throw Error('DASHBOARD_TRIAL_TAB_MISSING');
-  var maxRow=Math.min(1001,sheet.properties.gridProperties.rowCount);
   var values;
-  try{values=Sheets.Spreadsheets.Values.get(id,"'Camera Trial - UNVALIDATED'!A1:Q"+maxRow,{valueRenderOption:'UNFORMATTED_VALUE'}).values||[];}
-  catch(e){console.log('DASHBOARD_LOG_READ_FAILED');throw Error('DASHBOARD_LOG_READ_FAILED');}
+  try{
+    var maxRow=Math.min(1001,sheet.getLastRow(),sheet.getMaxRows());
+    values=maxRow>0?sheet.getRange(1,1,maxRow,17).getValues():[];
+  }catch(e){console.log('DASHBOARD_LOG_READ_FAILED');throw Error('DASHBOARD_LOG_READ_FAILED');}
   var expected=['Received UTC','Camera timestamp candidate','Frame age seconds','Fingerprint','Capture status','Alignment status','Alignment score','Clock status','Digit status','Visibility state','Advisory magnitude (NOT VALIDATED)','Session revision','Manual reference magnitude','Reviewer notes','Raw digit candidate (NOT VALIDATED)','Trial alert simulation','Diagnostic reason'];
   var headers=values[0];
   if(JSON.stringify(headers)!==JSON.stringify(expected))throw Error('DASHBOARD_LOG_SCHEMA_MISMATCH');
@@ -43,7 +43,7 @@ function normalizeDashboardRow_(r){
   var number=function(v,min,max){return typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:null;};
   var status=function(v){return typeof v==='string'&&/^[A-Z_]{1,64}$/.test(v)?v:'UNAVAILABLE';};
   var visibility=status(r[9]),magnitude=number(r[10],0,99);
-  var clock=typeof r[1]==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(r[1])?r[1]:null;
+  var clock=r[1] instanceof Date&&!isNaN(r[1].getTime())?Utilities.formatDate(r[1],'Asia/Manila',"yyyy-MM-dd'T'HH:mm:ssXXX"):typeof r[1]==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(r[1])?r[1]:null;
   var eventAllowed=/^(WOULD_ALERT_AT_OR_BELOW_THRESHOLD|WOULD_ALERT_BELOW_THRESHOLD|WOULD_ALERT_MONITORING_LOSS|WOULD_REPORT_MONITORING_RESTORED|WOULD_REPORT_THRESHOLD_RECOVERED|ADVISORY_EMAIL_[A-Z_]+|HEALTH_EMAIL_[A-Z_]+)$/;
   var events=typeof r[15]==='string'?r[15].split(' | ').filter(function(v){return eventAllowed.test(v);}).slice(0,10):[];
   return {time:t,clock:clock,fingerprint:typeof r[3]==='string'&&/^[a-f0-9]{16}$/.test(r[3])?r[3]:null,age:number(r[2],-10,1000000),capture:status(r[4]),alignment:status(r[5]),score:number(r[6],0,1),clockStatus:status(r[7]),digit:status(r[8]),visibility:visibility,
@@ -72,7 +72,7 @@ function testDashboardConnection(){
     var latest=d.rows.length?d.rows[d.rows.length-1]:null;
     console.log('DASHBOARD_SYNC_OK rows='+d.rows.length+' latest_utc='+(latest?new Date(latest.time).toISOString():'NONE')+' snapshot='+(d.snapshot?'AVAILABLE':'UNAVAILABLE'));
   }catch(e){
-    var allowed=['DASHBOARD_ACCESS_DENIED','DASHBOARD_CONFIGURATION_REQUIRED','DASHBOARD_SHEETS_SERVICE_REQUIRED','DASHBOARD_METADATA_READ_FAILED','DASHBOARD_TRIAL_TAB_MISSING','DASHBOARD_LOG_READ_FAILED','DASHBOARD_LOG_SCHEMA_MISMATCH'];
+    var allowed=['DASHBOARD_ACCESS_DENIED','DASHBOARD_CONFIGURATION_REQUIRED','DASHBOARD_METADATA_READ_FAILED','DASHBOARD_TRIAL_TAB_MISSING','DASHBOARD_LOG_READ_FAILED','DASHBOARD_LOG_SCHEMA_MISMATCH'];
     var code=allowed.indexOf(e.message)>=0?e.message:'DASHBOARD_UNEXPECTED_ERROR';
     console.log('DASHBOARD_SYNC_FAILED '+code);throw Error(code);
   }
