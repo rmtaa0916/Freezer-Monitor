@@ -9,10 +9,19 @@ function freezerIntegratedCheck_(writeTrial) {
   try {
     var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
     if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
+    var backoff=freezerReadCaptureBackoff_(p);
+    if(Date.now()<backoff.nextMs){
+      console.log('CAPTURE_COOLDOWN remaining_seconds='+Math.ceil((backoff.nextMs-Date.now())/1000));
+      return;
+    }
     var trial=writeTrial?freezerTrialTab_(false):null;
     if(trial&&trial.getLastRow()>=501)throw Error('TRIAL_LOG_LIMIT_REACHED');
     var outcome=function(d,reason) {
       var result=freezerRecordVisibility_(p,d,reason,Date.now());
+      var captured=!!d&&d.status==='INTEGRATED_CHECK_COMPLETE';
+      var next=freezerCaptureBackoffStep_(backoff,captured,Date.now());
+      p.setProperty('FREEZER_CAPTURE_BACKOFF_V1',JSON.stringify(next));
+      if(!captured)console.log('CAPTURE_BACKOFF failures='+next.failures+' retry_after_seconds='+Math.ceil((next.nextMs-Date.now())/1000));
       if(trial)freezerAppendTrial_(trial,d,result);
       return result;
     };
@@ -46,6 +55,8 @@ function freezerIntegratedCheck_(writeTrial) {
       var allowed=['CAPTURE_BUSY','TARGET_IDENTITY_MISMATCH','TARGET_OFFLINE','STREAM_ACTION_REJECTED','NO_HLS_ADDRESS',
         'NO_UNIQUE_HLS_ADDRESS','FRAME_DECODE_FAILED','CAPTURE_FAILED','SESSION_EXPIRED','SESSION_STATUS_UNAVAILABLE'];
       console.log('INTEGRATED_CHECK_INCOMPLETE '+(allowed.indexOf(d.status)>=0?d.status:'UNSPECIFIED'));
+      var reasons=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
+      if(reasons.indexOf(d.decoder_reason)>=0)console.log('FRAME_DECODER_DIAGNOSTIC '+d.decoder_reason);
       outcome(d,'CAPTURE_UNAVAILABLE');
       return;
     }
@@ -215,4 +226,29 @@ function freezerCheckSessionRenewal() {
     }
     throw Error('RENEWAL_REVIEW_REQUIRED');
   }finally{l.releaseLock();}
+}
+
+function freezerReadCaptureBackoff_(p) {
+  var raw=p.getProperty('FREEZER_CAPTURE_BACKOFF_V1');
+  if(!raw)return {failures:0,nextMs:0};
+  var s=JSON.parse(raw);
+  if(!Number.isInteger(s.failures)||s.failures<0||s.failures>10||!Number.isFinite(s.nextMs)||s.nextMs<0)
+    throw Error('CAPTURE_BACKOFF_STATE_INVALID');
+  return s;
+}
+function freezerCaptureBackoffStep_(s,success,now) {
+  if(success)return {failures:0,nextMs:0};
+  var n=Math.min(10,s.failures+1);
+  return {failures:n,nextMs:now+Math.min(300000,60000*Math.pow(2,n-1))};
+}
+function freezerTestCaptureBackoff() {
+  var s={failures:0,nextMs:0},now=1000000;
+  [60000,120000,240000,300000,300000].forEach(function(delay){
+    s=freezerCaptureBackoffStep_(s,false,now);
+    if(s.nextMs!==now+delay)throw Error('BACKOFF_TEST_FAILED');
+    now=s.nextMs;
+  });
+  s=freezerCaptureBackoffStep_(s,true,now);
+  if(s.failures!==0||s.nextMs!==0)throw Error('BACKOFF_RESET_FAILED');
+  console.log('CAPTURE_BACKOFF_SYNTHETIC_OK 6/6');
 }
