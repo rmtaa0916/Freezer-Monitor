@@ -271,3 +271,65 @@ Portfolio coverage lower bound 10.16%; assessed-only mean 30.48%; assessed 6/18.
 
 ## Engineering evidence
 UI-only commit b6b284775ce571b87424eac8acfa9a955926c358: shared surface/control radii, neutral theme gradient on instrument header, short transform press feedback only when motion preference permits. Seven static invariant checks passed: stylesheet-only delta, unchanged HTML/JS, balanced new braces, no infinite motion, motion preference guards, no external resources, original status rules unchanged. Computed endpoint contrast: normal text light 11.89–12.69, dark 11.67–13.68; warning light 5.81–6.20, dark 8.43–9.88; good light 5.47–5.84, dark 7.96–9.32. No browser render, keyboard, live Apps Script, performance trace, or responsive state matrix tested. Rollback: revert the UI commit on the review branch; never merge/deploy without review. Next: browser preview fixtures and systematic alert/state, mobile layout, academic human-factors research and portfolios. Do not add persistent animation without measurement.
+
+## Pass 04 — 2026-12-08, manual continuation
+
+Passes 02–03 did not persist evidence or revisions; continuity resumes from pass 01. Retrieved main blob b33fb0b862a27909e82d24573bf4e2189765488e, prior branch blob 766453f7661750d0a1af562f8a26a4adaa9ff4b4, draft PR #1. Fresh sources relative to persisted ledger (some discussed in unpersisted passes 02–03; not claimed novel to all conversations). 18 evidence items, 8 categories, multiple independent publishers. Search families: Home Assistant gauge/tile design; keyboard/focus/touch implementation; industrial alarm human factors; community examples and regression issues; portfolios and interactive demo code. Excluded inaccessible ISA article and Reddit 1fr4rp5; duplicate guideline editions, forks and duplicate snippets excluded. Academic abstract only; no external demo execution; no screenshot verification. New qualifying techniques: inset focus rings in clipping containers; named scroll-region focus; coarse pointer 44 px targets with wrapping; semantic alert border; avoid signed or ranged gauges where sign or natural range is not validated. No convergence credit (R=0).
+
+### Evidence origins
+- P04-01 | official | https://contributors.home-assistant.io/design/dashboards/gauge-card/ | Warning replaces dial for nonnumeric values; avoid arbitrary ranges
+- P04-02 | official | https://contributors.home-assistant.io/design/dashboards/tile-card/ | State-aware tiles; common features reused, limit controls
+- P04-03 | official | https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum | Sticky UI cannot completely obscure focused control; scroll padding
+- P04-04 | official | https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum | 24 CSS px AA minimum with exceptions; project uses 44 px coarse pointer target
+- P04-05 | official | https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset | Positive offset can clip; test inset and scroll container
+- P04-06 | official | https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overflow | Named scroll region and tabindex support keyboard scrolling
+- P04-07 | official | https://www.carbondesignsystem.com/building-blocks/core/patterns/status-indicators | Pair shape/text with severity colors
+- P04-08 | academic | https://aisel.aisnet.org/icis2023/hti/hti/4/ | Peer-reviewed proceedings abstract: 98 manufacturing-experienced participants; visual alarm comprehension/preferences; full paper not inspected
+- P04-09 | Reddit | https://www.reddit.com/r/homeassistant/comments/1plmdos/dashboard_redesign_with_bubble_card/ | User reports compact flexible layout across web, iPad and mobile; anecdotal
+- P04-10 | Reddit | https://www.reddit.com/r/homeassistant/comments/1max7zy/redid_my_ha_dashboard_for_2025_responsive_clean/ | Sections and navbar/Bubble Card reduce view proliferation; anecdotal
+- P04-11 | community | https://github.com/Clooos/Bubble-Card/issues/2318 | Reported clipping/shadow regression following HA version change; not independently reproduced
+- P04-12 | portfolio | https://www.synergycodes.com/portfolio/industrial-iot-dashboards-for-smart-manufacturing | Industrial sensor monitoring, overview and drill-down mockups; case-study self-report
+- P04-13 | portfolio | https://contra.com/p/sBc7g3LF-designed-a-high-fidelity-io-t-dashboard | HVAC sensor hierarchy and scalable design system; concept/self-report
+- P04-14 | demo | https://wicg.github.io/focus-visible/demo/ | Interactive keyboard vs mouse focus example; page inspected, demo not executed
+- P04-15 | demo | https://vanilla-ui-kit.github.io/segmented/examples.html | Roving tabindex alternative and reduced-motion selection thumb; documentation/code excerpts, external demo not executed
+- P04-16 | GitHub implementation | https://github.com/RedHat-UX/red-hat-design-system/blob/main/docs/foundations/interactions/focus-indicators/index.md?plain=1 | Concrete CSS inset focus example and contrast tokens
+- P04-17 | engineering blog | https://www.currycontrols.com/controls/scada-hmi/hmi-design/high-performance-hmi/ | Quiet normal state, reserved alarm color, contextual analog limits
+- P04-18 | GitHub implementation | https://github.com/Clooos/Bubble-Card | Primary customizable card collection README inspected; source-level performance not measured
+
+### Cumulative scoring changes (rubric v1, eight fixed questions/domain; depth/verification are provisional evidence judgments)
+- Home Assistant design architecture: new sources P04-01, P04-02, P04-09, P04-10, P04-11, P04-18. Q5 d2: P04-11 reports version regression (not reproduced); Q3 retained d3. Cumulative answered 5/8, depth sum 11/32, corroborated 3/5.
+- Micro-interactions/state transitions: new sources P04-02, P04-05, P04-14, P04-15, P04-16. Q3 d2: static inset ring vs animated selection thumb P04-15/16; Q6 d3: focus and reduced motion P04-05/15/16; Q8 d3: verified fixture applies inset focus to current segment and table. Cumulative answered 5/8, depth sum 13/32, corroborated 3/5.
+- Bento/responsive layout: new sources P04-02, P04-09, P04-10, P04-12. Q1 d2: hierarchy and feature grouping P04-02/12; Q3 d2: sections and popups P04-09/10. Cumulative answered 2/8, depth sum 4/32, corroborated 1/2.
+- Temperature gauges/visualization: new sources P04-01, P04-17. Q2 d2: meaningful range/limits P04-01/17; Q5 d2: hide gauge for nonnumeric P04-01. Cumulative answered 2/8, depth sum 4/32, corroborated 1/2.
+- Color/adaptive themes: new sources P04-07, P04-16, P04-17. Q1 d2: reserve severity colors P04-07/17; Q6 d2: text/shape alongside color P04-07; Q5 d3: contrast for light/dark focus rings P04-16 and computed contrast experiment. Cumulative answered 3/8, depth sum 7/32, corroborated 2/3.
+- Mobile/tablet optimization: new sources P04-04, P04-09, P04-10. Q2 d2: coarse pointer target and wrapping CSS fixture; Q6 d3: AA threshold vs 44px project target P04-04 plus fixture; Q8 d3: 4-width fixture, not full app. Cumulative answered 3/8, depth sum 8/32, corroborated 1/3.
+- Accessibility/reduced motion: new sources P04-03, P04-04, P04-05, P04-06, P04-07, P04-14, P04-15, P04-16. Q6 d3: focusable named region, inset focus P04-05/06/16; Q7 d3: actual Tab traversal and contrast fixture P04-14/16; Q8 d3: exact patch applies to controls and scroll regions; Q5 remains d2. Cumulative answered 7/8, depth sum 19/32, corroborated 5/7.
+- Critical alerts/error-state UX: new sources P04-07, P04-08, P04-17. Q2 d2: actionable textual alarms P04-07/08; Q3 d2: textual plus colored boundary P04-07/17; Q6 d3: redundant status encoding and computed border contrast P04-07 plus fixture. Cumulative answered 3/8, depth sum 7/32, corroborated 2/3.
+- Reddit/open-source community techniques: new sources P04-09, P04-10, P04-11, P04-18. Q1 d2: primary community threads P04-09/10; Q5 d2: version-sensitive CSS issue P04-11; Q8 d2: adapt compact grouping without importing framework P04-09/10/18. Cumulative answered 3/8, depth sum 6/32, corroborated 1/3.
+- Scientific/industrial monitoring UX: new sources P04-07, P04-08, P04-12, P04-13, P04-17. Q2 d2: overview and drill-down P04-12/13; Q4 d2: quiet normal/strong abnormal distinction P04-07/17; Q6 d2: alarm text and severity cues P04-07/08. Cumulative answered 3/8, depth sum 6/32, corroborated 2/3.
+
+| Domain | Previous % | Current % | Delta pp | Target | Sources | C | D | V | R | Maturity % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Home Assistant design architecture|40.13|47.5|7.37|95|13|0.625|0.344|0.600|0|50|
+|CSS animations/transitions|39.75|39.75|0|95|6|0.500|0.313|0.750|0|50|
+|Micro-interactions/state transitions|22.38|43.75|21.37|95|8|0.625|0.406|0.600|0|75|
+|Futuristic visual design|—|UNASSESSED|—|90|—|—|—|—|—|—|
+|Glassmorphism/lighting/depth|—|UNASSESSED|—|90|—|—|—|—|—|—|
+|Bento/responsive layout|—|22.75|—|95|4|0.250|0.125|0.500|0|25|
+|Temperature gauges/visualization|—|20.75|—|95|2|0.250|0.125|0.500|0|25|
+|Interactive charts/telemetry|—|UNASSESSED|—|95|—|—|—|—|—|—|
+|Camera monitoring UI|—|UNASSESSED|—|95|—|—|—|—|—|—|
+|Typography/hierarchy|—|UNASSESSED|—|90|—|—|—|—|—|—|
+|Color/adaptive themes|—|30.08|—|90|3|0.375|0.219|0.667|0|50|
+|Mobile/tablet optimization|—|24.04|—|95|3|0.375|0.250|0.333|0|75|
+|Rendering performance/efficiency|24.42|24.42|0|95|4|0.375|0.219|0.333|0|25|
+|Accessibility/reduced motion|33.75|61.04|27.29|95|13|0.875|0.594|0.714|0|75|
+|Critical alerts/error-state UX|—|30.08|—|100|3|0.375|0.219|0.667|0|50|
+|Google Apps Script compatibility|22.42|22.42|0|100|2|0.375|0.219|0.333|0|25|
+|Reddit/open-source community techniques|—|23.79|—|90|4|0.375|0.188|0.333|0|25|
+|Scientific/industrial monitoring UX|—|31.46|—|95|5|0.375|0.188|0.667|0|25|
+
+Portfolio lower bound 23.43%; assessed mean 32.45%; 13/18 domains. E=min(1,sources/20). New assessments have no numerical previous delta. Rolling persisted 2 passes, 34 origins: official 13 (38.2%); GitHub implementation 4 (11.8%); engineering blog 6 (17.6%); Reddit 3 (8.8%); community 2 (5.9%); portfolio 2 (5.9%); academic 1 (2.9%); demo 3 (8.8%). Underrepresented code, academic and live-demo categories remain priorities.
+
+### Engineering and validation
+Commit 61f11841b5c717dcf80b11551c47343103227fdd: CSS-only alert boundaries, inset keyboard focus for segmented controls and scroll table, 44x44px minimum touch targets on coarse pointers, wrapping camera controls. Exact patch tested in a locally reconstructed isolated HTML/CSS fixture using Chromium 144.0.7559.96 and Playwright, synthetic content only, 360/768/1024/1440 CSS px × light/dark × fine/coarse pointer (16 cases, reduced motion enabled). Each passed document-width overflow, keyboard Tab focus/inset offset for first segment and table, warning border width/color; touch cases passed target dimensions. tinycss2 top-level parse passed. Full repository file could not be downloaded into sandbox (DNS unavailable), so fixture is not full-page browser proof. GitHub-side exact removal invariant and main HTML/script parity passed. Calculated focus contrast 4.46–8.71:1 on relevant backgrounds; warning/error 5.44–8.42:1. No live data, camera image, state simulation against actual JS, Android hardware, p95 frames, long tasks, or production Apps Script validation. Maturity 75 only for tested focus/touch aspects, not full domain compliance. No backend changes. Rollback: revert UI commit on review branch. Next: test full actual dashboard via approved local workflow with synthetic state matrix; inspect gauge semantics without assigning sign/units, validate camera freshness UI and mobile sticky header. Research gaps: actual frontend source code, human factors full text, and demos executed locally. No merge/deploy.
