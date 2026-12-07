@@ -77,3 +77,21 @@ function testDashboardConnection(){
     console.log('DASHBOARD_SYNC_FAILED '+code);throw Error(code);
   }
 }
+
+// Manual read-only diagnostic; use the configured ID without embedding private IDs in GitHub.
+function diagnoseSpreadsheetAccess() {
+  authorizeViewer_();
+  var id=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_SPREADSHEET_ID')||'').trim();
+  if(!/^[A-Za-z0-9_-]{10,100}$/.test(id))throw Error('DASHBOARD_SPREADSHEET_ID_INVALID');
+  console.log('SPREADSHEET_ID_CONFIGURED=true length='+id.length);
+  console.log('SPREADSHEET_ID_SUFFIX='+id.slice(-6));
+  console.log('OPENING_SPREADSHEET');
+  // Deliberately allow Google's original exception to reach the private execution log.
+  var ss=SpreadsheetApp.openById(id);
+  console.log('SPREADSHEET_CONNECTED');
+  console.log('NAME='+ss.getName());
+  var sheet=ss.getSheetByName('Camera Trial - UNVALIDATED');
+  console.log('TAB_FOUND='+!!sheet);
+  if(!sheet)throw Error('DASHBOARD_TRIAL_TAB_MISSING');
+  console.log('LOG_ROWS='+Math.max(0,sheet.getLastRow()-1));
+}
