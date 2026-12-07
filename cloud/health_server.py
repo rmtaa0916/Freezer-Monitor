@@ -1,9 +1,18 @@
-"""Public health-only staging service. No camera, secret, or session endpoints."""
+"""Health and authenticated synthetic-session staging service. No camera endpoint."""
 import json
 import os
+import re
 import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version, PackageNotFoundError
+from staging_transport import PATH, MAX_BODY, authorized, check_session
+
+def staging_config():
+    token=os.environ.get("FREEZER_STAGING_API_TOKEN","")
+    key=os.environ.get("FREEZER_STAGING_VAULT_KEY","")
+    if not re.fullmatch(r"[0-9a-f]{64}",token) or not re.fullmatch(r"[0-9a-f]{64}",key) or token==key:
+        return None
+    return token, bytes.fromhex(key)
 
 def health():
     try:
@@ -15,22 +24,55 @@ def health():
             "cli_version": cli_version,
             "camera_authorized": False,
             "monitoring_enabled": False,
-            "fresh_frame_verified": False}
+            "fresh_frame_verified": False,
+            "synthetic_transport_configured": staging_config() is not None}
 
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path not in ("/", "/health"):
-            self.send_error(404)
-            return
-        result = health()
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(10)
+    def respond(self, code, result):
         data = json.dumps(result, separators=(",", ":")).encode()
-        self.send_response(200 if result["status"] == "STAGING_READY" else 503)
+        self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(data)
+    def do_GET(self):
+        if self.path not in ("/", "/health"):
+            self.respond(404, {"status":"NOT_FOUND"})
+            return
+        result = health()
+        self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
+    def do_POST(self):
+        if self.path != PATH:
+            self.respond(404,{"status":"NOT_FOUND"})
+            return
+        config=staging_config()
+        if config is None:
+            self.respond(503,{"status":"STAGING_NOT_CONFIGURED"})
+            return
+        token,key=config
+        if not authorized(self.headers.get("Authorization"),token):
+            self.respond(401,{"status":"UNAUTHORIZED"})
+            return
+        if self.headers.get("Transfer-Encoding") or self.headers.get_content_type()!="application/json":
+            self.respond(400,{"status":"INVALID_REQUEST"})
+            return
+        try:
+            size=int(self.headers.get("Content-Length",""))
+            if not 1<=size<=MAX_BODY:
+                raise ValueError()
+            body=self.rfile.read(size)
+            if len(body)!=size:
+                raise ValueError()
+            result=check_session(body,key)
+        except (ValueError,OSError):
+            self.respond(400,{"status":"STAGING_SESSION_REJECTED"})
+            return
+        self.respond(200,result)
     def log_message(self, fmt, *args):
         pass
 
