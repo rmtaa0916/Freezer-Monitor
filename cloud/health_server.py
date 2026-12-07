@@ -8,10 +8,12 @@ from importlib.metadata import version, PackageNotFoundError
 from staging_transport import PATH, MAX_BODY, authorized, check_session
 from cloud_oauth_bootstrap import begin_login, finish_login
 from live_camera_check import check_camera
+from live_frame_check import check_frame
 
 LOGIN_BEGIN = '/v1/cloud-login/begin'
 LOGIN_FINISH = '/v1/cloud-login/finish'
 CAMERA_CHECK = '/v1/camera/check'
+FRAME_CHECK = '/v1/camera/frame-check'
 
 def login_enabled():
     return os.environ.get('FREEZER_CLOUD_LOGIN_ENABLED') == '1'
@@ -57,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path in (LOGIN_BEGIN, LOGIN_FINISH) and not login_enabled():
@@ -87,7 +89,9 @@ class Handler(BaseHTTPRequestHandler):
                 data=json.loads(body)
                 if not isinstance(data,dict):
                     raise ValueError()
-                if self.path == CAMERA_CHECK:
+                if self.path == FRAME_CHECK:
+                    result=check_frame(data,key)
+                elif self.path == CAMERA_CHECK:
                     result=check_camera(data,key)
                 elif self.path == LOGIN_BEGIN:
                     if data != {"intent":"authorize-own-xiaomi-camera"}:
@@ -98,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError()
         except (ValueError,OSError):
-            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
+            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
             return
         self.respond(200,result)
     def log_message(self, fmt, *args):
