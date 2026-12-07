@@ -172,3 +172,47 @@ function freezerTestVisibilityRecovery() {
   if(!step(sample(6),t+968000).usable)throw Error('TEST_PROLONGED_RECOVERY_SECOND');
   console.log('VISIBILITY_RECOVERY_SYNTHETIC_OK 10/10');
 }
+
+
+// Due-only renewal is server-gated. Journal the attempt before dispatch;
+// an unknown outcome blocks retries across Apps Script and Render restarts.
+function freezerCheckSessionRenewal() {
+  var l=LockService.getScriptLock();
+  if(!l.tryLock(10000))throw Error('MONITOR_BUSY');
+  try {
+    var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
+    var token=p.getProperty('FREEZER_STAGING_API_TOKEN');
+    if(!token||! /^[a-f0-9]{64}$/.test(token)||s.revision<1)throw Error('RENEWAL_CONFIGURATION_REQUIRED');
+    if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
+    var rid=Utilities.getUuid();
+    p.setProperty('FREEZER_RENEWAL_INTENT_V1',JSON.stringify({request_id:rid,revision:s.revision,started:Date.now()}));
+    var r;
+    try{
+      r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/session/renew-if-due',{
+        method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+token},
+        payload:JSON.stringify({revision:s.revision,envelope:s.envelope,request_id:rid}),
+        followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true});
+    }catch(e){throw Error('RENEWAL_OUTCOME_UNCERTAIN');}
+    if(r.getResponseCode()!==200)throw Error('RENEWAL_OUTCOME_UNCERTAIN');
+    var d,raw=r.getContentText();
+    if(raw.length>10000)throw Error('RENEWAL_OUTCOME_UNCERTAIN');
+    try{d=JSON.parse(raw);}catch(e){throw Error('RENEWAL_OUTCOME_UNCERTAIN');}
+    if(d.request_id!==rid||d.monitoring_enabled!==false)throw Error('RENEWAL_OUTCOME_UNCERTAIN');
+    if(d.status==='SESSION_RENEWED'&&d.renewal_performed===true&&d.revision===s.revision+1){
+      // Keep the journal until the new envelope is confirmed stored.
+      var next=freezerVaultNext_(s.envelope,s.revision,d.envelope);
+      p.setProperty('FREEZER_SESSION_ENVELOPE_V1',next);
+      if(p.getProperty('FREEZER_SESSION_ENVELOPE_V1')!==next)throw Error('RENEWAL_COMMIT_UNVERIFIED');
+      p.deleteProperty('FREEZER_RENEWAL_INTENT_V1');
+      console.log('SESSION_RENEWED revision='+d.revision);
+      return;
+    }
+    if(d.revision===s.revision&&d.renewal_performed===false&&
+       ['RENEWAL_NOT_DUE','RENEWAL_APPROVAL_REQUIRED'].indexOf(d.status)>=0){
+      p.deleteProperty('FREEZER_RENEWAL_INTENT_V1');
+      console.log(d.status+(Number.isFinite(d.renewal_due_in_seconds)?' renewal_due_in_seconds='+d.renewal_due_in_seconds:''));
+      return;
+    }
+    throw Error('RENEWAL_REVIEW_REQUIRED');
+  }finally{l.releaseLock();}
+}
