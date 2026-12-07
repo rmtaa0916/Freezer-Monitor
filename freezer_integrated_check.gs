@@ -140,9 +140,11 @@ function freezerVisibilityStep_(state,sample,now) {
     return {state:s,qualified:false,usable:false,lossSeconds:Math.floor((now-s.lossSince)/1000)};
   }
   s.lastClockMs=sample.clockMs;s.lastFingerprint=sample.fingerprint;
+  // A single fresh, unique, qualified observation restores advisory visibility.
+  // Preserve the existing state schema and capped streak for compatibility.
   s.streak=Math.min(2,s.streak+1);
-  s.phase=s.streak>=2?'AVAILABLE_ADVISORY':'RECOVERING';
-  if(s.streak>=2)s.lossSince=null;
+  s.phase='AVAILABLE_ADVISORY';
+  s.lossSince=null;
   return {state:s,qualified:true,usable:s.phase==='AVAILABLE_ADVISORY',
     lossSeconds:s.lossSince===null?0:Math.floor((now-s.lossSince)/1000)};
 }
@@ -240,17 +242,21 @@ function freezerTestVisibilityRecovery() {
   var t=1000000,s=null;
   var sample=function(k){return {qualified:true,clockMs:t+k,fingerprint:('000000000000000'+k).slice(-16)};};
   var step=function(x,ms){var r=freezerVisibilityStep_(s,x,ms);s=r.state;return r;};
-  if(step(sample(1),t).usable)throw Error('TEST_FIRST_SAMPLE');
+  if(!step(sample(1),t).usable)throw Error('TEST_FIRST_SAMPLE');
   if(!step(sample(2),t+1000).usable)throw Error('TEST_NORMAL');
   if(step(null,t+2000).state.phase!=='TEMPORARILY_UNAVAILABLE')throw Error('TEST_OCCLUSION');
   if(step(null,t+62000).usable)throw Error('TEST_ONE_MINUTE_OCCLUSION');
-  if(step(sample(3),t+63000).state.phase!=='RECOVERING')throw Error('TEST_REOPEN_FIRST');
+  if(step(sample(3),t+63000).state.phase!=='AVAILABLE_ADVISORY')throw Error('TEST_REOPEN_FIRST');
   if(!step(sample(4),t+64000).usable)throw Error('TEST_REOPEN_SECOND');
   if(step(sample(4),t+65000).usable)throw Error('TEST_REPLAY');
   if(step(null,t+966000).state.phase!=='PERSISTENT_UNAVAILABLE')throw Error('TEST_PROLONGED_LOSS');
-  if(step(sample(5),t+967000).usable)throw Error('TEST_PROLONGED_RECOVERY_FIRST');
+  if(!step(sample(5),t+967000).usable)throw Error('TEST_PROLONGED_RECOVERY_FIRST');
   if(!step(sample(6),t+968000).usable)throw Error('TEST_PROLONGED_RECOVERY_SECOND');
-  console.log('VISIBILITY_RECOVERY_SYNTHETIC_OK 10/10');
+  if(step({qualified:false,clockMs:t+7,fingerprint:'0000000000000007'},t+969000).usable)throw Error('TEST_UNQUALIFIED');
+  if(step({qualified:true,clockMs:t+6,fingerprint:'0000000000000008'},t+970000).usable)throw Error('TEST_NONADVANCING_CLOCK');
+  if(step({qualified:true,clockMs:t+9,fingerprint:'0000000000000006'},t+971000).usable)throw Error('TEST_REPEATED_FINGERPRINT');
+  if(!step(sample(10),t+972000).usable)throw Error('TEST_IMMEDIATE_RESTORATION');
+  console.log('VISIBILITY_RECOVERY_SYNTHETIC_OK 14/14');
 }
 
 
