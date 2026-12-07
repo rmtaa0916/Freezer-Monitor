@@ -11,6 +11,9 @@ from live_camera_check import check_camera
 from live_frame_check import check_frame
 from calibration_capture import calibration_sample, enroll_alignment, integrated_check
 from session_renewal import renew_if_due
+from request_receipts import RequestReceipts
+
+RECEIPTS = RequestReceipts()
 
 LOGIN_BEGIN = '/v1/cloud-login/begin'
 LOGIN_FINISH = '/v1/cloud-login/finish'
@@ -19,6 +22,7 @@ FRAME_CHECK = '/v1/camera/frame-check'
 CALIBRATION = '/v1/camera/calibration'
 ALIGNMENT_REFERENCE = '/v1/camera/alignment-reference'
 INTEGRATED_CHECK = '/v1/camera/integrated-check'
+INTEGRATED_RECEIPT = '/v1/camera/integrated-receipt'
 SESSION_RENEWAL = '/v1/session/renew-if-due'
 
 def login_enabled():
@@ -57,7 +61,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError,TimeoutError):
+            # Receipt is already committed; do not dispatch again or log sensitive body.
+            return
     def do_GET(self):
         if self.path not in ("/", "/health"):
             self.respond(404, {"status":"NOT_FOUND"})
@@ -65,13 +73,13 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, SESSION_RENEWAL):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path in (LOGIN_BEGIN, LOGIN_FINISH) and not login_enabled():
             self.respond(404,{"status":"NOT_FOUND"})
             return
-        if self.path in (CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK) and os.environ.get('FREEZER_CALIBRATION_ENABLED') != '1':
+        if self.path in (CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT) and os.environ.get('FREEZER_CALIBRATION_ENABLED') != '1':
             self.respond(404,{"status":"NOT_FOUND"})
             return
         config=staging_config()
@@ -101,7 +109,18 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError()
                 if self.path == SESSION_RENEWAL:
                     result=renew_if_due(data,key,allow_refresh=os.environ.get('FREEZER_SESSION_RENEWAL_ENABLED')=='1')
+                elif self.path == INTEGRATED_RECEIPT:
+                    if set(data)!={'request_id'}:
+                        raise ValueError('REQUEST_LOOKUP_INVALID')
+                    code,result=RECEIPTS.lookup(data['request_id'])
+                    self.respond(code,result)
+                    return
                 elif self.path == INTEGRATED_CHECK:
+                    rid=self.headers.get('X-Freezer-Request-Id')
+                    if rid is not None:
+                        code,result=RECEIPTS.execute(rid,data,lambda:integrated_check(data,key))
+                        self.respond(code,result)
+                        return
                     result=integrated_check(data,key)
                 elif self.path == ALIGNMENT_REFERENCE:
                     result=enroll_alignment(data)
@@ -120,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError()
         except (ValueError,OSError):
-            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
+            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
             return
         self.respond(200,result)
     def log_message(self, fmt, *args):
