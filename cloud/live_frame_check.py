@@ -56,7 +56,7 @@ def trusted_hls(result):
         raise ValueError("NO_UNIQUE_HLS_ADDRESS")
     return candidates.pop()
 
-def extract_frame(url,runner=subprocess.run):
+def extract_jpeg(url,runner=subprocess.run):
     # Only provider-issued HTTPS HLS. No arbitrary URL from HTTP request.
     args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
           "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
@@ -69,6 +69,10 @@ def extract_frame(url,runner=subprocess.run):
     frame=r.stdout
     if r.returncode!=0 or not 4<=len(frame)<=1000000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
         raise ValueError("FRAME_DECODE_FAILED")
+    return frame
+
+def extract_frame(url,runner=subprocess.run):
+    frame=extract_jpeg(url,runner)
     return {"jpeg_bytes":len(frame),"fingerprint":hashlib.sha256(frame).hexdigest()[:16]}
 
 def capture(payload,did,decoder=extract_frame):
