@@ -67,6 +67,12 @@ function freezerCaptureCalibrationSample() {
     }catch(e){
       console.log('CALIBRATION_REVISION_CLEANUP_INCOMPLETE');
     }
+    if(d.diagnostics && d.diagnostics.status==='CALIBRATION_ONLY') {
+      var a=d.diagnostics;
+      var clock=typeof a.clock_candidate==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate) ? a.clock_candidate : 'UNREADABLE';
+      if(a.left && a.right && Number.isFinite(a.left.near_white_percent) && Number.isFinite(a.right.near_white_percent))
+        console.log('DISPLAY_DIAGNOSTICS camera_clock_candidate='+clock+' left_near_white_pct='+a.left.near_white_percent+' right_near_white_pct='+a.right.near_white_percent+' reading=UNVALIDATED');
+    }
     console.log('CALIBRATION_SAMPLE_REPLACED '+file.getUrl()+' fingerprint='+fp+' freshness=UNVERIFIED');
   }finally{lock.releaseLock();}
 }
