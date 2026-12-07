@@ -38,3 +38,16 @@ class RenewalTests(unittest.TestCase):
         refresh=Mock()
         self.assertEqual(renew_if_due(self.data,b"x"*32,refresh,now=1700)["status"],"REAUTHORIZATION_REVIEW_REQUIRED")
         refresh.assert_not_called()
+
+    def test_disabled_rotation(self):
+        refresh=Mock()
+        r=renew_if_due(self.data,self.key,refresh,now=1700,allow_refresh=False)
+        self.assertEqual(r["status"],"RENEWAL_APPROVAL_REQUIRED")
+        refresh.assert_not_called()
+    def test_replay_rejected(self):
+        refresh=Mock(side_effect=RuntimeError("synthetic failure"))
+        first=renew_if_due(self.data,self.key,refresh,now=1700)
+        second=renew_if_due(self.data,self.key,refresh,now=1700)
+        self.assertEqual(first["status"],"RENEWAL_OUTCOME_UNCERTAIN")
+        self.assertEqual(second["status"],"RENEWAL_OUTCOME_UNCERTAIN")
+        refresh.assert_called_once()
