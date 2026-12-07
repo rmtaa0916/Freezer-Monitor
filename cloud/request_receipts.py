@@ -1,8 +1,10 @@
-"""Bounded, metadata-only receipts for ambiguous integrated-check responses.
+"""Bounded, private opt-in snapshot and metadata receipts for ambiguous integrated-check responses.
 
 Lookup NEVER dispatches a capture, even after process restart or cache loss.
 This cache is process-local; it is not a durable exactly-once ledger.
 """
+import base64
+import binascii
 import hashlib
 import json
 import re
@@ -65,10 +67,31 @@ class RequestReceipts:
         print("INTEGRATED_REQUEST_START id="+rid,flush=True)
         try:
             result=operation()
-            if not isinstance(result,dict) or "image_b64" in result:
+            if not isinstance(result,dict):
                 raise ValueError("RECEIPT_RESULT_REJECTED")
             result=dict(result,request_id=rid)
-            if len(json.dumps(result,separators=(",",":")).encode())>16000:
+            # Preserve the original metadata contract. An explicitly requested
+            # snapshot may be retained only as a bounded verified JPEG.
+            metadata=dict(result)
+            if "image_b64" in metadata:
+                if data.get("include_snapshot") is not True:
+                    raise ValueError("RECEIPT_RESULT_REJECTED")
+                image=metadata.pop("image_b64")
+                try:
+                    if not isinstance(image,str) or len(image)>1333336:
+                        raise ValueError()
+                    jpeg=base64.b64decode(image,validate=True)
+                    if (result.get("status")!="INTEGRATED_CHECK_COMPLETE" or
+                        not 4<=len(jpeg)<=1000000 or len(jpeg)!=result.get("jpeg_bytes") or
+                        not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9") or
+                        hashlib.sha256(jpeg).hexdigest()[:16]!=result.get("fingerprint")):
+                        raise ValueError()
+                except (ValueError,binascii.Error):
+                    # Never discard valid telemetry merely because publication failed.
+                    result.pop("image_b64",None)
+                    result["snapshot_status"]="SNAPSHOT_REJECTED"
+                    metadata["snapshot_status"]="SNAPSHOT_REJECTED"
+            if len(json.dumps(metadata,separators=(",",":")).encode())>16000:
                 raise ValueError("RECEIPT_RESULT_LIMIT")
         except Exception:
             with self.lock:
