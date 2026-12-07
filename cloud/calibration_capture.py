@@ -79,14 +79,19 @@ def diagnose(jpeg,reference):
     return {"status":"DIAGNOSTICS_UNAVAILABLE","reason":reason,"reading":None,"fresh_frame_verified":False}
 
 def integrated_check(data,key):
-    if not isinstance(data,dict) or set(data)!={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}:
+    required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
+    if not isinstance(data,dict) or set(data) not in (required,required|{"include_snapshot"}):
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    data=dict(data)
+    include_snapshot=data.pop("include_snapshot",False)
+    if type(include_snapshot) is not bool:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
     reference_parts(data["alignment_reference"])
     session=session_readiness(data,key)
     if session["status"] in ("SESSION_EXPIRED","SESSION_STATUS_UNAVAILABLE"):
         return {"status":session["status"],"session":session,"revision":data["revision"],
                 "monitoring_enabled":False,"fresh_frame_verified":False}
-    result=calibration_sample(data,key,include_image=False)
+    result=calibration_sample(data,key,include_image=include_snapshot)
     result["session"]=session_readiness(data,key)
     if result["status"]=="CALIBRATION_SAMPLE_READY":
         result["status"]="INTEGRATED_CHECK_COMPLETE"
