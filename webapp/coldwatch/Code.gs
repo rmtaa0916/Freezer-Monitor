@@ -60,9 +60,10 @@ function readDashboardSnapshot_(p,rows){
   var b=f.getBlob().getBytes();
   if(b.length<4||b.length>1000000||(b[0]&255)!==255||(b[1]&255)!==216||(b[b.length-2]&255)!==255||(b[b.length-1]&255)!==217)return null;
   var fp=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('').slice(0,16);
-  var matched=rows.filter(function(r){return r.fingerprint===fp&&r.clock;}).pop();
-  var captured=matched?Date.parse(matched.clock):null;
-  return {base64:Utilities.base64Encode(b),fingerprint:fp,updatedAt:f.getLastUpdated().getTime(),captureAt:Number.isFinite(captured)?captured:null,matched:!!matched&&Number.isFinite(captured)};
+  var matched=rows.filter(function(r){return r.fingerprint===fp&&r.capture==='INTEGRATED_CHECK_COMPLETE';}).pop();
+  var captured=matched&&matched.clock?Date.parse(matched.clock):null;
+  var latest=rows.length?rows[rows.length-1]:null;
+  return {base64:Utilities.base64Encode(b),fingerprint:fp,updatedAt:f.getLastUpdated().getTime(),captureAt:Number.isFinite(captured)?captured:null,matched:!!matched,loggedAt:matched?matched.time:null,latest:!!matched&&!!latest&&matched.time===latest.time&&latest.fingerprint===fp,clockOk:!!matched&&matched.clockStatus==='CLOCK_AGE_CANDIDATE_OK'};
 }
 
 // Run manually in the dashboard project editor. No sheet or camera writes.
