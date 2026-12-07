@@ -17,7 +17,8 @@ class DisplayDiagnosticsTests(unittest.TestCase):
         r=inspect_gray(self.clock("20261208005123"))
         self.assertIsNone(r["reading"])
         self.assertFalse(r["fresh_frame_verified"])
-        self.assertEqual(r["left"]["width"],9)
+        self.assertEqual(r["alignment"]["status"],"ALIGNMENT_REFERENCE_REQUIRED")
+        self.assertNotIn("left",r)
     def test_wrong_dimensions(self):
         with self.assertRaises(ValueError):
             inspect_gray(b"small")
