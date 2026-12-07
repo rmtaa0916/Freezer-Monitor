@@ -1,5 +1,7 @@
 """Due-only token renewal, with no automatic retry after an uncertain exchange."""
 import json
+import hashlib
+from collections import OrderedDict
 import re
 import threading
 import time
@@ -10,11 +12,13 @@ from monitor_readiness import session_readiness
 from mi_home_cli.core.oauth import OAuthClient
 
 LOCK=threading.Lock()
+ATTEMPTED=OrderedDict()
+MAX_ATTEMPTS=64
 def upstream_refresh(payload):
     with OAuthClient(REGION,redirect_url=payload["redirect"],timeout=20) as client:
         return client.refresh(payload["refresh_token"])
 
-def renew_if_due(data,key,refresh=upstream_refresh,now=None):
+def renew_if_due(data,key,refresh=upstream_refresh,now=None,allow_refresh=True):
     now=int(time.time()) if now is None else now
     if not isinstance(data,dict) or set(data)!={"revision","envelope","request_id"}:
         raise ValueError("RENEWAL_REQUEST_REJECTED")
@@ -30,6 +34,8 @@ def renew_if_due(data,key,refresh=upstream_refresh,now=None):
         return {**base,"status":"RENEWAL_NOT_DUE","expires_in_seconds":status["expires_in_seconds"],"renewal_due_in_seconds":status["renewal_due_in_seconds"]}
     if status["status"]!="RENEWAL_DUE":
         return {**base,"status":"REAUTHORIZATION_REVIEW_REQUIRED"}
+    if not allow_refresh:
+        return {**base,"status":"RENEWAL_APPROVAL_REQUIRED"}
     try:
         p=json.loads(unseal(data["envelope"],key,SESSION_SCOPE,rev))
         if not all(isinstance(p.get(k),str) and p[k] for k in ("access_token","refresh_token","device_id","redirect")):
@@ -42,6 +48,13 @@ def renew_if_due(data,key,refresh=upstream_refresh,now=None):
     if not LOCK.acquire(blocking=False):
         return {**base,"status":"RENEWAL_BUSY"}
     try:
+        # In-process replay guard; caller journal is required across restarts.
+        fingerprint=hashlib.sha256(data['envelope'].encode()).hexdigest()
+        if fingerprint in ATTEMPTED:
+            return {**base,'status':'RENEWAL_OUTCOME_UNCERTAIN'}
+        ATTEMPTED[fingerprint]=True
+        while len(ATTEMPTED)>MAX_ATTEMPTS:
+            ATTEMPTED.popitem(last=False)
         token=refresh(p)
         if not all(isinstance(x,str) and x for x in (token.access_token,token.refresh_token)):
             raise ValueError()
