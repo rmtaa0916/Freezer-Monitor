@@ -339,7 +339,7 @@ function freezerReadTrialControl_(p) {
   if(x.v!==1||x.active!==true||!Number.isFinite(x.started)||!Number.isFinite(x.ends)||
     x.ends-x.started!==259200000||!Number.isFinite(x.nextAllowed)||
     !Number.isInteger(x.threshold)||x.threshold<0||x.threshold>99||
-    (x.email!==undefined&&x.email!==null&&!freezerValidTrialEmail_(x.email))||
+    (x.email!==undefined&&x.email!==null&&!freezerParseTrialRecipients_(x.email))||
     typeof x.spreadsheetId!=='string'||! /^[A-Za-z0-9_-]{10,100}$/.test(x.spreadsheetId)||
     (x.lease!==null&&(!x.lease||typeof x.lease.id!=='string'||!Number.isFinite(x.lease.until))))
     throw Error('TRIAL_CONTROL_INVALID');
@@ -381,7 +381,7 @@ function freezerStartTrial() {
     if(thresholdRaw!==null&&! /^\d{1,2}$/.test(thresholdRaw)||!Number.isInteger(threshold)||threshold<0||threshold>99)
       throw Error('TRIAL_THRESHOLD_INVALID');
     var email=freezerTrialEmailConfig_(p);
-    if(email&&MailApp.getRemainingDailyQuota()<1)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    if(email&&MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(email).length)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
     var tab=freezerTrialTab_(true);
     if(tab.getLastRow()>136)throw Error('TRIAL_LOG_INSUFFICIENT_CAPACITY');
     freezerDeleteTrialTriggers_();
@@ -406,7 +406,7 @@ function freezerTrialStatus() {
   if(!cfg){console.log('TRIAL_INACTIVE');return;}
   console.log('TRIAL_ACTIVE ends_utc='+new Date(cfg.ends).toISOString()+' threshold='+cfg.threshold+
     ' remaining_minutes='+Math.max(0,Math.ceil((cfg.ends-Date.now())/60000))+
-    ' advisory_email='+(cfg.email?'ENABLED':'DISABLED')+' renewal_review_pending='+!!p.getProperty('FREEZER_RENEWAL_INTENT_V1')+' production_monitoring=DISABLED');
+    ' advisory_email='+(cfg.email?'ENABLED':'DISABLED')+' recipients='+(cfg.email?freezerParseTrialRecipients_(cfg.email).length:0)+' renewal_review_pending='+!!p.getProperty('FREEZER_RENEWAL_INTENT_V1')+' production_monitoring=DISABLED');
 }
 function freezerRecordTrialGap_(p,tab,reason) {
   var cfg=freezerReadTrialControl_(p);
@@ -521,8 +521,9 @@ function freezerValidTrialEmail_(v) {
 function freezerTrialEmailConfig_(p) {
   var email=p.getProperty('FREEZER_TRIAL_ALERT_EMAIL');
   if(email===null)return null;
-  if(!freezerValidTrialEmail_(email))throw Error('TRIAL_ALERT_EMAIL_INVALID');
-  return email;
+  var recipients=freezerParseTrialRecipients_(email);
+  if(!recipients)throw Error('TRIAL_ALERT_EMAIL_INVALID');
+  return recipients.join(',');
 }
 // Run only to enable or update email for an already-active trial.
 // Retains the trial schedule, expiry, camera reference and logged observations.
@@ -531,11 +532,11 @@ function freezerEnableTrialEmail() {
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
   try{
     var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
-    if(!cfg)throw Error('TRIAL_INACTIVE_USE_START');
+    if(!cfg||Date.now()>=cfg.ends)throw Error('TRIAL_INACTIVE_USE_START');
     if(cfg.lease&&Date.now()<cfg.lease.until)throw Error('TRIAL_TICK_BUSY');
     var email=freezerTrialEmailConfig_(p),raw=p.getProperty('FREEZER_TRIAL_THRESHOLD');
     if(!email||raw===null||!/^\d{1,2}$/.test(raw))throw Error('TRIAL_EMAIL_OR_THRESHOLD_REQUIRED');
-    if(MailApp.getRemainingDailyQuota()<1)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(email).length)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
     var changed=cfg.email!==email||cfg.threshold!==Number(raw);
     cfg.email=email;cfg.threshold=Number(raw);
     if(changed){
@@ -543,21 +544,21 @@ function freezerEnableTrialEmail() {
       if(state){var a=JSON.parse(state);a.low=false;a.lowStreak=0;p.setProperty('FREEZER_TRIAL_ALERT_V1',JSON.stringify(a));}
     }
     p.setProperty('FREEZER_TRIAL_CONTROL_V1',JSON.stringify(cfg));
-    console.log('TRIAL_ADVISORY_EMAIL_ENABLED inclusive_threshold='+cfg.threshold+' production_monitoring=DISABLED');
+    console.log('TRIAL_ADVISORY_EMAIL_ENABLED inclusive_threshold='+cfg.threshold+' recipients='+freezerParseTrialRecipients_(cfg.email).length+' production_monitoring=DISABLED');
   }finally{lock.releaseLock();}
 }
 function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,metrics) {
-  if(!freezerValidTrialEmail_(cfg.email)||!Number.isInteger(value)||value<0||value>cfg.threshold||
+  if(!freezerParseTrialRecipients_(cfg.email)||!Number.isInteger(value)||value<0||value>cfg.threshold||
      !/^[a-f0-9]{16}$/.test(fp)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(clock))
     return 'ADVISORY_EMAIL_NOT_SENT_INVALID_INPUT';
   // No resend after an ambiguous send. Record the intent before MailApp call.
   var journal={fingerprint:fp,started:Date.now(),status:'DISPATCH_INTENT'};
   try{
-    if(MailApp.getRemainingDailyQuota()<1)return 'ADVISORY_EMAIL_NOT_SENT_QUOTA';
+    if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(cfg.email).length)return 'ADVISORY_EMAIL_NOT_SENT_QUOTA';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
     var msg=freezerEmailContent_('temperature',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,value:value,
       clock:clock,score:metrics&&metrics.score,age:metrics&&metrics.age});
-    MailApp.sendEmail({to:cfg.email,subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+    MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'}));
     journal.status='MAILAPP_ACCEPTED';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
     return 'ADVISORY_EMAIL_SUBMITTED';
@@ -609,7 +610,7 @@ function freezerTestAdvisoryEmail() {
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
   try{
     var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
-    if(!cfg||Date.now()>=cfg.ends||!freezerValidTrialEmail_(cfg.email))
+    if(!cfg||Date.now()>=cfg.ends||!freezerParseTrialRecipients_(cfg.email))
       throw Error('ACTIVE_TRIAL_EMAIL_REQUIRED');
     if(cfg.lease&&Date.now()<cfg.lease.until)throw Error('TRIAL_TICK_BUSY');
     var raw=p.getProperty('FREEZER_TRIAL_TEST_EMAIL_V1'),prior=raw?JSON.parse(raw):null;
@@ -617,15 +618,15 @@ function freezerTestAdvisoryEmail() {
       console.log('TRIAL_TEST_EMAIL_ALREADY_ATTEMPTED id='+prior.id+' state='+prior.status);
       return;
     }
-    if(MailApp.getRemainingDailyQuota()<1)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(cfg.email).length)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
     var id=Utilities.getUuid().slice(0,8),j={trialStarted:cfg.started,id:id,status:'DISPATCH_INTENT',started:Date.now()};
     p.setProperty('FREEZER_TRIAL_TEST_EMAIL_V1',JSON.stringify(j));
     try{
-      MailApp.sendEmail({to:cfg.email,subject:'Freezer camera TEST — '+id,
+      MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:'Freezer camera TEST — '+id,
         body:'TEST ONLY — no temperature excursion detected or simulated.\n\n'+
           'This message tests the configured notification route of the experimental freezer camera trial.\n'+
           'Advisory threshold: displayed magnitude '+cfg.threshold+' or lower.\n'+
-          'Test ID: '+id+'\n\nNo actual temperature reading is included. Continue official freezer monitoring.'});
+          'Test ID: '+id+'\n\nNo actual temperature reading is included. Continue official freezer monitoring.'}));
       j.status='MAILAPP_ACCEPTED';p.setProperty('FREEZER_TRIAL_TEST_EMAIL_V1',JSON.stringify(j));
       console.log('TRIAL_TEST_EMAIL_SUBMITTED id='+id+' inbox_delivery=UNVERIFIED');
     }catch(e){
@@ -691,16 +692,16 @@ function freezerTestHtmlAdvisoryEmail() {
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
   try{
     var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
-    if(!cfg||Date.now()>=cfg.ends||!freezerValidTrialEmail_(cfg.email))throw Error('ACTIVE_TRIAL_EMAIL_REQUIRED');
+    if(!cfg||Date.now()>=cfg.ends||!freezerParseTrialRecipients_(cfg.email))throw Error('ACTIVE_TRIAL_EMAIL_REQUIRED');
     if(cfg.lease&&Date.now()<cfg.lease.until)throw Error('TRIAL_TICK_BUSY');
     var key='FREEZER_TRIAL_HTML_TEST_V1',raw=p.getProperty(key),old=raw?JSON.parse(raw):null;
     if(old&&old.trialStarted===cfg.started){console.log('HTML_TEST_ALREADY_ATTEMPTED id='+old.id+' state='+old.status);return;}
-    if(MailApp.getRemainingDailyQuota()<1)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(cfg.email).length)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
     var id=Utilities.getUuid().slice(0,8),j={trialStarted:cfg.started,id:id,status:'DISPATCH_INTENT',started:Date.now()};
     var msg=freezerEmailContent_('test',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,id:id});
     p.setProperty(key,JSON.stringify(j));
     try{
-      MailApp.sendEmail({to:cfg.email,subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+      MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'}));
       j.status='MAILAPP_ACCEPTED';p.setProperty(key,JSON.stringify(j));
       console.log('TRIAL_HTML_TEST_SUBMITTED id='+id+' inbox_delivery=UNVERIFIED');
     }catch(e){console.log('TRIAL_HTML_TEST_OUTCOME_UNCERTAIN id='+id);}
@@ -738,14 +739,14 @@ function freezerTrialReview_(rows,threshold){
 // Optional health notifications are independent of the 79 temperature rule.
 // Explicit opt-in required via the private project property.
 function freezerSendTrialHealthEmail_(p,cfg,kind,clock) {
-  if(['loss','restored'].indexOf(kind)<0||!freezerValidTrialEmail_(cfg.email))
+  if(['loss','restored'].indexOf(kind)<0||!freezerParseTrialRecipients_(cfg.email))
     return 'HEALTH_EMAIL_INPUT_REJECTED';
   var key='FREEZER_TRIAL_HEALTH_EMAIL_JOURNAL_V1',journal={kind:kind,started:Date.now(),status:'DISPATCH_INTENT'};
   try{
-    if(MailApp.getRemainingDailyQuota()<1)return 'HEALTH_EMAIL_QUOTA_UNAVAILABLE';
+    if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(cfg.email).length)return 'HEALTH_EMAIL_QUOTA_UNAVAILABLE';
     var msg=freezerEmailContent_(kind,{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,clock:clock});
     p.setProperty(key,JSON.stringify(journal));
-    MailApp.sendEmail({to:cfg.email,subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+    MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'}));
     journal.status='MAILAPP_ACCEPTED';p.setProperty(key,JSON.stringify(journal));
     return 'HEALTH_EMAIL_SUBMITTED';
   }catch(e){return 'HEALTH_EMAIL_OUTCOME_UNCERTAIN';}
@@ -767,4 +768,57 @@ function freezerTrialReviewStatus() {
   var due=p.getProperty('FREEZER_RENEWAL_DUE_V1');
   if(due){var d=JSON.parse(due);console.log('TRIAL_RENEWAL_DUE revision='+d.revision+' due_utc='+new Date(d.dueMs).toISOString());}
   freezerTrialRuntimeStatus();
+}
+
+
+function freezerParseTrialRecipients_(v) {
+  if(typeof v!=='string'||v.length>3000)return null;
+  var parts=v.split(/[,;]/),out=[],seen={};
+  if(parts.length>20)return null;
+  for(var i=0;i<parts.length;i++){
+    var address=parts[i].trim();
+    if(!freezerValidTrialEmail_(address))return null;
+    var key=address.toLowerCase();
+    if(!Object.prototype.hasOwnProperty.call(seen,key)){seen[key]=true;out.push(address);}
+  }
+  return out.length>=1&&out.length<=10?out:null;
+}
+function freezerTrialMailOptions_(addresses) {
+  var list=freezerParseTrialRecipients_(addresses);
+  if(!list)throw Error('TRIAL_ALERT_EMAIL_INVALID');
+  var options={to:list[0]};
+  if(list.length>1)options.bcc=list.slice(1).join(',');
+  return options;
+}
+
+// Explicit test for the currently configured recipient group, once per group
+// per trial. BCC keeps additional addresses private. No temperature is faked.
+function freezerTestRecipientList() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
+  try {
+    var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+    if(!cfg||Date.now()>=cfg.ends||!freezerParseTrialRecipients_(cfg.email))
+      throw Error('ACTIVE_TRIAL_EMAIL_REQUIRED');
+    if(cfg.lease&&Date.now()<cfg.lease.until)throw Error('TRIAL_TICK_BUSY');
+    var list=freezerParseTrialRecipients_(cfg.email);
+    var key='FREEZER_TRIAL_RECIPIENT_TESTS_V1';
+    var raw=p.getProperty(key),j=raw?JSON.parse(raw):null;
+    if(!j||j.trialStarted!==cfg.started)j={trialStarted:cfg.started,attempts:{}};
+    var hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,list.map(function(x){return x.toLowerCase();}).sort().join(','))
+      .map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
+    if(j.attempts[hash]){console.log('RECIPIENT_TEST_ALREADY_ATTEMPTED recipients='+list.length+' state='+j.attempts[hash].status);return;}
+    if(Object.keys(j.attempts).length>=10)throw Error('RECIPIENT_TEST_LIMIT_REACHED');
+    if(MailApp.getRemainingDailyQuota()<list.length)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
+    var id=Utilities.getUuid().slice(0,8);
+    var msg=freezerEmailContent_('test',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,id:id});
+    j.attempts[hash]={id:id,status:'DISPATCH_INTENT'};
+    p.setProperty(key,JSON.stringify(j));
+    try{
+      MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'}));
+      j.attempts[hash].status='MAILAPP_ACCEPTED';
+      p.setProperty(key,JSON.stringify(j));
+      console.log('RECIPIENT_TEST_SUBMITTED recipients='+list.length+' id='+id+' inbox_delivery=UNVERIFIED');
+    }catch(e){console.log('RECIPIENT_TEST_OUTCOME_UNCERTAIN id='+id+' no_automatic_retry=true');}
+  }finally{lock.releaseLock();}
 }
