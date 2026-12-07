@@ -55,7 +55,8 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     var delivery=freezerTransportReceipt_(rid,
       function(){return transport('integrated-check',request,rid);},
       function(){return transport('integrated-receipt',{request_id:rid},null);},
-      function(ms){Utilities.sleep(ms);},function(){return Date.now();});
+      function(ms){Utilities.sleep(ms);},function(){return Date.now();},
+      function(stage,detail){console.log('TRIAL_TRANSPORT_DIAGNOSTIC id='+rid+' stage='+stage+' detail='+detail);});
     if(!delivery.data){
       console.log('TRIAL_TRANSPORT_UNRESOLVED id='+rid+' reason='+delivery.reason);
       outcome(null,delivery.reason);return delivery.reason;
@@ -909,24 +910,55 @@ function freezerTrialSchedulerAudit(){
 
 
 // Exactly one capture dispatch; subsequent calls only query the receipt endpoint.
-function freezerTransportReceipt_(id,send,lookup,wait,now){
-  var began=now(),r=null,attempts=0;
-  var read=function(fn){try{return fn();}catch(e){return null;}};
+function freezerTransportExceptionKind_(e){
+  // Only bounded classifications, never exception text (which may contain a URL).
+  var m=String(e&&e.message||'').toLowerCase();
+  if(/quota|too many times|service invoked too many/.test(m))return 'FETCH_QUOTA';
+  if(/timed? out|timeout|deadline/.test(m))return 'FETCH_TIMEOUT';
+  if(/dns|resolve|name resolution/.test(m))return 'FETCH_DNS';
+  if(/certificate|ssl|tls/.test(m))return 'FETCH_TLS';
+  if(/connection|network|address unavailable|socket/.test(m))return 'FETCH_CONNECTION';
+  return 'FETCH_EXCEPTION';
+}
+function freezerTransportReceipt_(id,send,lookup,wait,now,trace){
+  var began=now(),r=null,attempts=0,last='NO_RESPONSE',initial='NO_RESPONSE';
+  var emit=function(stage,detail){if(trace)trace(stage,detail);};
   var complete=function(x){return x&&x.code===200&&x.data&&x.data.request_id===id;};
-  r=read(send);
+  var describe=function(x){
+    if(!x)return 'NO_RESPONSE';
+    if(x.error)return x.error;
+    if(!Number.isInteger(x.code)||x.code<100||x.code>599)return 'INVALID_HTTP_STATUS';
+    if(x.code===200&&!complete(x))return x.data?'RESPONSE_ID_MISMATCH':'INVALID_RESPONSE';
+    var states=['REQUEST_RUNNING','REQUEST_UNKNOWN','REQUEST_FAILED','REQUEST_CONFLICT','REQUEST_EXPIRED','RECEIPT_CAPACITY','UNAUTHORIZED','STAGING_NOT_CONFIGURED','NOT_FOUND','REQUEST_LOOKUP_REJECTED','INTEGRATED_CHECK_REJECTED'];
+    var state=x.data&&states.indexOf(x.data.status)>=0?x.data.status:'';
+    return 'HTTP_'+x.code+(state?'_'+state:'');
+  };
+  var read=function(fn,stage){
+    var x;
+    try{x=fn();}catch(e){x={error:freezerTransportExceptionKind_(e)};}
+    last=describe(x);emit(stage,last);return x;
+  };
+  var retryable=function(x,lookupPhase){
+    return !x||!!x.error||(lookupPhase?[200,202,404,408,429,500,502,503,504]:[200,202,408,429,500,502,503,504]).indexOf(x.code)>=0;
+  };
+  r=read(send,'DISPATCH');initial=last;
   if(complete(r))return {data:r.data,recovered:false,reason:null};
-  if(r&&[202,200,408,500,502,503,504].indexOf(r.code)<0)return {data:null,reason:'HTTP_ERROR'};
-  for(var i=0;i<2;i++){
-    var delay=i===0?2000:5000;
-    if(now()-began+delay>90000)break;
+  if(!retryable(r,false))return {data:null,reason:'TRANSPORT_'+last};
+  // Never repeat the capture POST. Poll only the original request ID.
+  // Four bounded polls (2,5,10,20 seconds); do not start a poll after 90s.
+  var delays=[2000,5000,10000,20000];
+  for(var i=0;i<delays.length;i++){
+    var delay=delays[i];
+    if(now()-began+delay>=90000)break;
     wait(delay);
-    if(now()-began>90000)break;
+    if(now()-began>=90000)break;
     attempts++;
-    r=read(lookup);
+    r=read(lookup,'RECEIPT_'+attempts);
     if(complete(r))return {data:r.data,recovered:true,reason:null};
-    if(r&&[200,202,404,408,500,502,503,504].indexOf(r.code)<0)break;
+    if(!retryable(r,true))return {data:null,reason:'TRANSPORT_'+last};
   }
-  return {data:null,reason:attempts?'NETWORK_RECEIPT_UNRESOLVED':'NETWORK_RECOVERY_BUDGET_EXHAUSTED'};
+  emit('RECOVERY_END','initial='+initial+' last='+last+' attempts='+attempts);
+  return {data:null,reason:attempts?'NETWORK_RECEIPT_'+last:'NETWORK_RECOVERY_BUDGET_EXHAUSTED'};
 }
 function freezerRecheckReceiptFreshness_(d,now){
   var f=d.freshness;
