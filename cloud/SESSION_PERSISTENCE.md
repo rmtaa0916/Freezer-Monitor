@@ -1,0 +1,7 @@
+# Session persistence — staging only
+
+Implemented: AES-256-GCM with random nonce, associated data binding the deployment scope and revision, bounded envelopes, and locked compare-and-swap storage in Apps Script. The Python tests use invented bytes only. The Apps Script test is pure and does not write properties.
+
+Design: keep the encryption key in Render's private environment; store only encrypted session envelopes in restricted Apps Script Script Properties. Apps Script should initiate authenticated HTTPS requests, hold a single-flight lock for capture/refresh, and persist an updated envelope before accepting a reading. Use a distinct transport authentication secret. Never put either secret or a real session in source, logs, chat, a public URL, or Bridge receipts.
+
+Remaining integration gates: verify the exact upstream session schema and supported login/renewal flow, implement authenticated private transport and atomic session renewal/recovery, establish operator-controlled cloud authorization without exposing credentials, check upstream behavior when a refresh response is lost or a token rotates, verify actual restart recovery, expiry and revocation, then test fresh camera images. A lost rotating-token update may require reauthorization; no guarantee of perpetual login. No public login or credential export endpoint, no scheduled triggers and no camera access are added by this change. The current health service remains health-only.
