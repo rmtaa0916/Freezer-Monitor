@@ -56,12 +56,16 @@ def trusted_hls(result):
         raise ValueError("NO_UNIQUE_HLS_ADDRESS")
     return candidates.pop()
 
-def extract_jpeg(url,runner=subprocess.run):
+def extract_jpeg(url,runner=subprocess.run,calibration=False):
     # Only provider-issued HTTPS HLS. No arbitrary URL from HTTP request.
     args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
           "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
           "-threads","1","-i",url,"-an","-sn","-dn","-frames:v","1",
-          "-vf","scale=640:-2","-threads","1","-f","image2pipe","-vcodec","mjpeg","pipe:1"]
+          "-vf", "scale=min(iw\\,1920):-2" if calibration else "scale=640:-2",
+          "-threads","1","-f","image2pipe","-vcodec","mjpeg"]
+    if calibration:
+        args.extend(["-q:v","2"])
+    args.append("pipe:1")
     try:
         r=runner(args,capture_output=True,timeout=30,check=False)
     except (OSError,subprocess.TimeoutExpired):
@@ -70,6 +74,9 @@ def extract_jpeg(url,runner=subprocess.run):
     if r.returncode!=0 or not 4<=len(frame)<=1000000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
         raise ValueError("FRAME_DECODE_FAILED")
     return frame
+
+def extract_calibration_jpeg(url):
+    return extract_jpeg(url,calibration=True)
 
 def extract_frame(url,runner=subprocess.run):
     frame=extract_jpeg(url,runner)
