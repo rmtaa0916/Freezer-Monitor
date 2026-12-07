@@ -81,3 +81,103 @@ class CalibrationCaptureTests(unittest.TestCase):
         self.assertNotIn("image_b64",r)
         self.assertFalse(r["freshness"]["verified"])
         self.assertFalse(r["session"]["renewal_performed"])
+
+
+class IntegratedRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.report={}
+        self.decoder=Mock()
+        self.pause=Mock()
+        self.clock=Mock(return_value=0)
+        self.payload={"private":"synthetic-only"}
+        self.frame=b"\xff\xd8test\xff\xd9"
+
+    def invoke(self,fn):
+        from calibration_capture import capture_with_404_retry
+        return capture_with_404_retry(self.payload,"123",self.decoder,self.report,
+                                      capture_fn=fn,pause=self.pause,monotonic=self.clock)
+
+    def test_first_success_no_extra_action(self):
+        fn=Mock(return_value=self.frame)
+        self.assertEqual(self.invoke(fn),self.frame)
+        fn.assert_called_once_with(self.payload,"123",decoder=self.decoder)
+        self.pause.assert_not_called()
+        self.assertEqual(self.report,{"attempts":1,"status":"FIRST_ATTEMPT_SUCCEEDED"})
+
+    def test_transient_404_fresh_capture_once(self):
+        from live_frame_check import FrameDecodeError
+        fn=Mock(side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),self.frame])
+        self.assertEqual(self.invoke(fn),self.frame)
+        self.assertEqual(fn.call_count,2)
+        self.pause.assert_called_once_with(3)
+        self.assertEqual(self.report,{"attempts":2,"status":"RETRY_SUCCEEDED"})
+
+    def test_repeated_404_stops(self):
+        from live_frame_check import FrameDecodeError
+        fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
+        with self.assertRaises(FrameDecodeError): self.invoke(fn)
+        self.assertEqual(fn.call_count,2)
+        self.assertEqual(self.report,{"attempts":2,"status":"RETRY_FAILED"})
+
+    def test_other_errors_never_retried(self):
+        from live_frame_check import FrameDecodeError
+        for reason in ("UPSTREAM_ACCESS_REJECTED","UPSTREAM_RATE_LIMIT","DECODER_TIMEOUT","UPSTREAM_TIMEOUT","PROTOCOL_BLOCKED"):
+            with self.subTest(reason=reason):
+                self.report.clear()
+                fn=Mock(side_effect=FrameDecodeError(reason))
+                with self.assertRaises(FrameDecodeError): self.invoke(fn)
+                self.assertEqual(fn.call_count,1)
+                self.assertEqual(self.report,{"attempts":1,"status":"FIRST_ATTEMPT_FAILED"})
+        self.pause.assert_not_called()
+
+    def test_identity_and_unknown_failures_never_retried(self):
+        for exc in (ValueError("TARGET_IDENTITY_MISMATCH"),RuntimeError("synthetic")):
+            fn=Mock(side_effect=exc)
+            with self.assertRaises(type(exc)): self.invoke(fn)
+            self.assertEqual(fn.call_count,1)
+        self.pause.assert_not_called()
+
+    def test_budget_prevents_second_capture(self):
+        from live_frame_check import FrameDecodeError
+        self.clock.side_effect=[0,19]
+        fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
+        with self.assertRaises(FrameDecodeError): self.invoke(fn)
+        self.assertEqual(fn.call_count,1)
+        self.pause.assert_not_called()
+        self.assertEqual(self.report,{"attempts":1,"status":"RETRY_BUDGET_EXHAUSTED"})
+
+    def test_budget_rechecked_after_wait(self):
+        from live_frame_check import FrameDecodeError
+        self.clock.side_effect=[0,2,21]
+        fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
+        with self.assertRaises(FrameDecodeError): self.invoke(fn)
+        self.assertEqual(fn.call_count,1)
+        self.pause.assert_called_once_with(3)
+
+    def test_second_error_not_masked(self):
+        from live_frame_check import FrameDecodeError
+        fn=Mock(side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),FrameDecodeError("UPSTREAM_RATE_LIMIT")])
+        with self.assertRaises(FrameDecodeError) as err: self.invoke(fn)
+        self.assertEqual(err.exception.reason,"UPSTREAM_RATE_LIMIT")
+        self.assertEqual(fn.call_count,2)
+
+    def test_integrated_retry_within_capture_lock(self):
+        from live_frame_check import FrameDecodeError, CAPTURE_LOCK
+        key=b"k"*32
+        data={"revision":1,"expected_device_id":"123",
+              "envelope":seal(json.dumps({"region":"sg","obtained_at":int(time.time()),"expires_in":3600}).encode(),key,SESSION_SCOPE,1)}
+        gray=np.random.default_rng(123).integers(0,256,WIDTH*HEIGHT,dtype=np.uint8).tobytes()
+        data.update(alignment_reference=make_reference(gray),previous_clock=None)
+        attempts=[]
+        def probe(*args,**kwargs):
+            self.assertTrue(CAPTURE_LOCK.locked())
+            attempts.append(1)
+            if len(attempts)==1: raise FrameDecodeError("UPSTREAM_NOT_FOUND")
+            return self.frame
+        with patch("calibration_capture.capture",side_effect=probe),patch("calibration_capture.time.sleep"),patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
+            r=integrated_check(data,key)
+        self.assertEqual(r["status"],"INTEGRATED_CHECK_COMPLETE")
+        self.assertEqual(r["capture_retry"],{"attempts":2,"status":"RETRY_SUCCEEDED"})
+        self.assertNotIn("image_b64",r)
+        self.assertEqual(len(attempts),2)
+        self.assertFalse(CAPTURE_LOCK.locked())
