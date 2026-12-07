@@ -16,11 +16,14 @@ function freezerCaptureCalibrationSample() {
        file.getMimeType()!=='image/jpeg' || file.getSharingAccess()!==DriveApp.Access.PRIVATE ||
        file.getEditors().length!==0 || file.getViewers().length!==0)
       throw Error('CALIBRATION_TARGET_NOT_PRIVATE_JPEG');
+    var reference=p.getProperty('FREEZER_PANEL_ALIGNMENT_V1');
+    var request={revision:s.revision,envelope:s.envelope,expected_device_id:did};
+    if(reference)request.alignment_reference=reference;
     var r;
     try {
       r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/calibration',{
         method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+token},
-        payload:JSON.stringify({revision:s.revision,envelope:s.envelope,expected_device_id:did}),
+        payload:JSON.stringify(request),
         followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
       });
     } catch(e) {throw Error('CALIBRATION_NETWORK_ERROR');}
@@ -69,10 +72,54 @@ function freezerCaptureCalibrationSample() {
     }
     if(d.diagnostics && d.diagnostics.status==='CALIBRATION_ONLY') {
       var a=d.diagnostics;
+      var t=a.alignment;
+      if(t && t.status==='ALIGNMENT_OK') {
+        if([t.dx,t.dy,t.scale,t.angle,t.score,t.margin].every(Number.isFinite))
+          console.log('ALIGNMENT_OK dx='+t.dx+' dy='+t.dy+' scale='+t.scale+' angle='+t.angle+' score='+t.score+' margin='+t.margin);
+      } else if(t && ['ALIGNMENT_FAILED','ALIGNMENT_REFERENCE_REQUIRED'].indexOf(t.status)>=0) console.log(t.status);
+      else console.log('ALIGNMENT_UNVERIFIED');
       var clock=typeof a.clock_candidate==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate) ? a.clock_candidate : 'UNREADABLE';
       if(a.left && a.right && Number.isFinite(a.left.near_white_percent) && Number.isFinite(a.right.near_white_percent))
         console.log('DISPLAY_DIAGNOSTICS camera_clock_candidate='+clock+' left_near_white_pct='+a.left.near_white_percent+' right_near_white_pct='+a.right.near_white_percent+' reading=UNVALIDATED');
     }
     console.log('CALIBRATION_SAMPLE_REPLACED '+file.getUrl()+' fingerprint='+fp+' freshness=UNVERIFIED');
+  }finally{lock.releaseLock();}
+}
+
+// Explicit enrollment from the existing, visually confirmed reference JPEG.
+// Stores only a compact sparse reference in private Script Properties.
+// Never silently replaces an enrolled reference or creates a Drive file.
+function freezerInitializePanelAlignment() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('CALIBRATION_BUSY');
+  try {
+    var p=PropertiesService.getScriptProperties();
+    if(p.getProperty('FREEZER_PANEL_ALIGNMENT_V1'))throw Error('ALIGNMENT_REFERENCE_ALREADY_ENROLLED');
+    var fileId=p.getProperty('FREEZER_CALIBRATION_FILE_ID'),token=p.getProperty('FREEZER_STAGING_API_TOKEN');
+    if(!fileId||!token||! /^[a-f0-9]{64}$/.test(token))throw Error('CALIBRATION_CONFIGURATION_REQUIRED');
+    var file=DriveApp.getFileById(fileId);
+    if(file.isTrashed()||file.getName()!=='Freezer-calibration-latest.jpg'||file.getMimeType()!=='image/jpeg'||
+       file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length)
+      throw Error('CALIBRATION_TARGET_NOT_PRIVATE_JPEG');
+    var b=file.getBlob().getBytes();
+    if(b.length<4||b.length>262144)throw Error('REFERENCE_SIZE_INVALID');
+    var fp=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('').slice(0,16);
+    var r;
+    try {
+      r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/alignment-reference',{
+        method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+token},
+        payload:JSON.stringify({image_b64:Utilities.base64Encode(b),fingerprint:fp}),
+        followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
+      });
+    }catch(e){throw Error('ALIGNMENT_ENROLLMENT_NETWORK_ERROR');}
+    if(r.getResponseCode()!==200)throw Error('ALIGNMENT_ENROLLMENT_HTTP_'+r.getResponseCode());
+    var raw=r.getContentText(),d;
+    if(raw.length>4000)throw Error('ALIGNMENT_RESPONSE_LIMIT');
+    try{d=JSON.parse(raw);}catch(e){throw Error('ALIGNMENT_BAD_RESPONSE');}
+    if(d.status!=='ALIGNMENT_REFERENCE_READY'||d.version!==1||d.fingerprint!==fp||d.monitoring_enabled!==false||
+      typeof d.reference!=='string'||d.reference.length!==1872||! /^[A-Za-z0-9+/]+={0,2}$/.test(d.reference))
+      throw Error('ALIGNMENT_BAD_RESPONSE');
+    p.setProperty('FREEZER_PANEL_ALIGNMENT_V1',d.reference);
+    console.log('ALIGNMENT_REFERENCE_ENROLLED fingerprint='+fp);
   }finally{lock.releaseLock();}
 }
