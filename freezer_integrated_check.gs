@@ -207,6 +207,8 @@ function freezerInitializeTrialLog() {
 function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
   d=d||{};var a=d.diagnostics||{},t=a.alignment||{},q=a.recognition||{},f=d.freshness||{};
   var safe=function(v){return typeof v==='string'&&/^[A-Z_]{1,64}$/.test(v)?v:'UNAVAILABLE';};
+  // Diagnostic codes may contain numeric HTTP statuses; keep other fields strict.
+  var safeReason=function(v){return typeof v==='string'&&/^[A-Z][A-Z0-9_]{0,63}$/.test(v)?v:'UNAVAILABLE';};
   var clock=typeof a.clock_candidate==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(a.clock_candidate)?a.clock_candidate:'';
   var fp=typeof d.fingerprint==='string'&&/^[a-f0-9]{16}$/.test(d.fingerprint)?d.fingerprint:'';
   if(tab.getLastRow()>=1001)throw Error('TRIAL_LOG_LIMIT_REACHED');
@@ -221,7 +223,7 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
     safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
     result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
     Number.isInteger(d.revision)?d.revision:'','','',rawCandidate,
-    alert?alert.events.join(' | '):'',safe(freezerTrialDiagnosticReason_(d,reason))]);
+    alert?alert.events.join(' | '):'',safeReason(freezerTrialDiagnosticReason_(d,reason))]);
   if(alert){
     // Persist excursion state before any mail dispatch, so a crash never causes
     // an automatic duplicate. A recorded dispatch intent is not delivery proof.
@@ -913,7 +915,10 @@ function freezerTrialSchedulerAudit(){
 function freezerTransportExceptionKind_(e){
   // Only bounded classifications, never exception text (which may contain a URL).
   var m=String(e&&e.message||'').toLowerCase();
-  if(/quota|too many times|service invoked too many/.test(m))return 'FETCH_QUOTA';
+  if(/quota|too many times|service invoked too many|limit exceeded|bandwidth limit/.test(m))return 'FETCH_QUOTA';
+  if(/permission|not authorized|authorization is required|insufficient scope|access denied/.test(m))return 'FETCH_PERMISSION';
+  if(/unexpected error|internal error|backend error/.test(m))return 'FETCH_INTERNAL';
+  if(/invalid argument|invalid url|malformed url/.test(m))return 'FETCH_INVALID_ARGUMENT';
   if(/timed? out|timeout|deadline/.test(m))return 'FETCH_TIMEOUT';
   if(/dns|resolve|name resolution/.test(m))return 'FETCH_DNS';
   if(/certificate|ssl|tls/.test(m))return 'FETCH_TLS';
@@ -1019,4 +1024,43 @@ function freezerSnapshotStatus(){
   var tab=freezerTrialTab_(false);
   var n=tab.getLastRow();
   if(n>1){var row=tab.getRange(n,1,1,5).getValues()[0];console.log('LATEST_LOG_FINGERPRINT_MATCH='+ (row[3]===fp)+' capture='+row[4]);}
+}
+
+
+// Read-only transport diagnostic. Safe during an active trial: no capture,
+// no session renewal, no spreadsheet writes and no changes to the lease.
+function freezerTransportProbe(){
+  var base='https://freezer-monitor-staging.onrender.com';
+  var p=PropertiesService.getScriptProperties();
+  var token=p.getProperty('FREEZER_STAGING_API_TOKEN');
+  var rid=String(Date.now())+'-'+Utilities.getUuid().toLowerCase();
+  var jobs=[
+    {name:'HEALTH_GET',path:'/health',method:'get',expected:200},
+    {name:'RECEIPT_UNAUTH_POST',path:'/v1/camera/integrated-receipt',method:'post',expected:401}
+  ];
+  if(/^[a-f0-9]{64}$/.test(token||'')){
+    jobs.push({name:'RECEIPT_AUTH_POST',path:'/v1/camera/integrated-receipt',method:'post',expected:404,auth:true});
+  }else console.log('TRANSPORT_PROBE AUTH_TOKEN_NOT_CONFIGURED');
+  jobs.forEach(function(j){
+    var began=Date.now();
+    var o={method:j.method,followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true};
+    if(j.method==='post'){o.contentType='application/json';o.payload=JSON.stringify({request_id:rid});}
+    if(j.auth)o.headers={Authorization:'Bearer '+token};
+    try{
+      var r=UrlFetchApp.fetch(base+j.path,o),code=r.getResponseCode();
+      var data=null;try{var body=r.getContentText();if(body.length<=2048)data=JSON.parse(body);}catch(e){}
+      var status=data&&['STAGING_READY','DEPENDENCY_MISSING','UNAUTHORIZED','REQUEST_UNKNOWN','NOT_FOUND','STAGING_NOT_CONFIGURED'].indexOf(data.status)>=0?data.status:'UNRECOGNIZED';
+      console.log('TRANSPORT_PROBE '+j.name+' http='+code+' expected='+j.expected+' status='+status+' elapsed_ms='+(Date.now()-began));
+    }catch(e){
+      var label=freezerTransportExceptionKind_(e);
+      console.log('TRANSPORT_PROBE '+j.name+' error='+label+' elapsed_ms='+(Date.now()-began));
+      // For the two unauthenticated probes only, retain the exception in the
+      // private execution log, with URL and identifier redaction. No body,
+      // headers, token or authenticated error text is logged.
+      if(!j.auth){
+        var m=String(e&&e.message||e||'').replace(/https?:\/\/[^\s]+/gi,'[URL]').replace(/[A-Za-z0-9_+\/=.-]{24,}/g,'[REDACTED]').replace(/[\r\n\t]/g,' ').slice(0,220);
+        console.log('TRANSPORT_PROBE_EXCEPTION '+j.name+' '+m);
+      }
+    }
+  });
 }
