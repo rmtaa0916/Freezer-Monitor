@@ -1,0 +1,48 @@
+import json
+import os
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch,Mock
+from session_vault import seal
+from cloud_oauth_bootstrap import SESSION_SCOPE
+from live_frame_check import trusted_hls,extract_frame,check_frame,capture,CAPTURE_LOCK,TARGET_MODEL,TARGET_NAME
+
+URL="https://example.livestreaming.io.mi.com/test.m3u8"
+class FrameCheckTests(unittest.TestCase):
+    def setUp(self):
+        self.key=os.urandom(32)
+        self.payload={"region":"sg","device_id":"synthetic","redirect":"synthetic","access_token":"dummy","refresh_token":"dummy","obtained_at":1000,"expires_in":100}
+        self.data={"revision":1,"envelope":seal(json.dumps(self.payload).encode(),self.key,SESSION_SCOPE,1),"expected_device_id":"123"}
+    def test_provider_url(self):
+        self.assertEqual(trusted_hls({"code":0,"out":[URL]}),URL)
+        for url in ("http://example.livestreaming.io.mi.com/test.m3u8","https://livestreaming.io.mi.com.evil.test/test.m3u8","https://x@livestreaming.io.mi.com/test.m3u8"):
+            with self.assertRaises(ValueError): trusted_hls({"code":0,"out":[url]})
+        with self.assertRaises(ValueError): trusted_hls({"code":1,"out":[URL]})
+    def test_decode(self):
+        run=Mock(return_value=SimpleNamespace(returncode=0,stdout=b"\xff\xd8test\xff\xd9"))
+        r=extract_frame(URL,run)
+        self.assertEqual(r["jpeg_bytes"],8)
+        self.assertEqual(len(r["fingerprint"]),16)
+        self.assertEqual(run.call_args.kwargs["timeout"],30)
+    def test_decode_failure(self):
+        with self.assertRaises(ValueError):
+            extract_frame(URL,Mock(return_value=SimpleNamespace(returncode=0,stdout=b"bad")))
+    def test_result_sanitized(self):
+        result=check_frame(self.data,self.key,lambda p,d:{"jpeg_bytes":123,"fingerprint":"a"*16},now=1001)
+        self.assertEqual(result["status"],"JPEG_DECODED")
+        self.assertFalse(result["fresh_frame_verified"])
+        self.assertNotIn("dummy",json.dumps(result))
+    def test_pin_required(self):
+        with self.assertRaises(ValueError):
+            check_frame(dict(self.data,expected_device_id="wrong"),self.key,now=1001)
+    def test_wrong_camera(self):
+        with patch("live_frame_check.CaptureSession"),patch("live_frame_check.CloudApi") as api,patch("live_frame_check.candidate_inventory",return_value=({"456":{"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}},{"456"})):
+            with self.assertRaisesRegex(ValueError,"TARGET_IDENTITY_MISMATCH"):
+                capture(self.payload,"123")
+            api.return_value.call_action.assert_not_called()
+    def test_concurrent(self):
+        CAPTURE_LOCK.acquire()
+        try:
+            self.assertEqual(check_frame(self.data,self.key,now=1001)["status"],"CAPTURE_BUSY")
+        finally:
+            CAPTURE_LOCK.release()
