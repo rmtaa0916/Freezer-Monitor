@@ -114,7 +114,13 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
       p.setProperty('FREEZER_ADVISORY_CLOCK_V1',clock);
     // Publish only the same frame after telemetry, alerts and clock state are committed.
     // A snapshot failure must never reverse or repeat the completed capture.
-    if(wantsSnapshot){try{freezerPublishTrialSnapshot_(p,d);}catch(e){console.log('TRIAL_SNAPSHOT_NOT_PUBLISHED');}}
+    if(wantsSnapshot){
+      try{freezerPublishTrialSnapshot_(p,d);}
+      catch(e){
+        var known=['SNAPSHOT_RESPONSE_INVALID','SNAPSHOT_JPEG_INVALID','SNAPSHOT_HASH_MISMATCH','SNAPSHOT_TARGET_REQUIRED','SNAPSHOT_TARGET_NOT_PRIVATE','SNAPSHOT_UPDATE_UNVERIFIED'];
+        console.log('TRIAL_SNAPSHOT_NOT_PUBLISHED reason='+(known.indexOf(e.message)>=0?e.message:'SNAPSHOT_DRIVE_WRITE_FAILED'));
+      }
+    }else if(trialRunId)console.log('TRIAL_SNAPSHOT_SKIPPED reason=DISABLED_OR_TARGET_MISSING');
     console.log('INTEGRATED_CHECK_COMPLETE monitoring=DISABLED');
     return 'INTEGRATED_CHECK_COMPLETE';
   }finally{lock.releaseLock();}
@@ -963,4 +969,22 @@ function freezerPublishTrialSnapshot_(p,d){
     (page.revisions||[]).filter(function(v){return v.id!==updated.headRevisionId&&v.keepForever!==true;})
       .slice(0,2).forEach(function(v){Drive.Revisions.remove(id,v.id);});
   }catch(e){console.log('TRIAL_SNAPSHOT_CLEANUP_DEFERRED');}
+}
+
+// Read-only diagnostic. Does not start a capture or alter the existing trial.
+function freezerSnapshotStatus(){
+  var p=PropertiesService.getScriptProperties();
+  var id=p.getProperty('FREEZER_CALIBRATION_FILE_ID')||'';
+  console.log('SNAPSHOT_ENABLED='+(p.getProperty('FREEZER_TRIAL_SNAPSHOT_ENABLED')!=='0'));
+  console.log('SNAPSHOT_TARGET_CONFIGURED='+/^[A-Za-z0-9_-]{10,100}$/.test(id));
+  console.log('SNAPSHOT_DRIVE_SERVICE_AVAILABLE='+(typeof Drive!=='undefined'));
+  if(!/^[A-Za-z0-9_-]{10,100}$/.test(id))return;
+  var file=DriveApp.getFileById(id);
+  console.log('SNAPSHOT_TARGET_VALID='+(!file.isTrashed()&&file.getMimeType()==='image/jpeg'&&file.getName()==='Freezer-calibration-latest.jpg'&&file.getSharingAccess()===DriveApp.Access.PRIVATE&&!file.getEditors().length&&!file.getViewers().length));
+  var b=file.getBlob().getBytes();
+  var fp=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('').slice(0,16);
+  console.log('SNAPSHOT_UPDATED_UTC='+file.getLastUpdated().toISOString()+' fingerprint='+fp);
+  var tab=freezerTrialTab_(false);
+  var n=tab.getLastRow();
+  if(n>1){var row=tab.getRange(n,1,1,5).getValues()[0];console.log('LATEST_LOG_FINGERPRINT_MATCH='+ (row[3]===fp)+' capture='+row[4]);}
 }
