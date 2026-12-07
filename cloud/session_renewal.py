@@ -62,7 +62,8 @@ def renew_if_due(data,key,refresh=upstream_refresh,now=None,allow_refresh=True):
             raise ValueError()
         new={**p,"access_token":token.access_token,"refresh_token":token.refresh_token,"obtained_at":token.obtained_at,"expires_in":token.expires_in}
         envelope=seal(json.dumps(new,separators=(",",":")).encode(),key,SESSION_SCOPE,rev+1)
-        return {**base,"status":"SESSION_RENEWED","revision":rev+1,"envelope":envelope,"renewal_performed":True}
+        return {**base,"status":"SESSION_RENEWED","revision":rev+1,"envelope":envelope,"renewal_performed":True,
+                "expires_in_seconds":token.expires_in,"renewal_due_in_seconds":int(token.expires_in*.7)}
     except Exception:
         # Upstream may have rotated credentials despite an incomplete response.
         return {**base,"status":"RENEWAL_OUTCOME_UNCERTAIN"}
