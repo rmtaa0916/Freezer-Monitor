@@ -1,7 +1,7 @@
 /** Dedicated READ-ONLY dashboard project. Do not add to the capture project. */
 function doGet() {
   authorizeViewer_();
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Freezer Monitor | Live Console')
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Freezer Monitoring')
     .addMetaTag('viewport','width=device-width, initial-scale=1');
 }
 function getFreezerDashboard() {
