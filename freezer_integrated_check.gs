@@ -42,13 +42,16 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
           alignment_reference:ref,previous_clock:previous||null}),
         followRedirects:false,validateHttpsCertificates:true,muteHttpExceptions:true
       });
-    }catch(e){outcome(null,'NETWORK_ERROR'); console.log('INTEGRATED_CHECK_INCOMPLETE NETWORK_ERROR');return;}
-    if(r.getResponseCode()!==200){outcome(null,'HTTP_ERROR');console.log('INTEGRATED_CHECK_INCOMPLETE HTTP_'+r.getResponseCode());return;}
+    }catch(e){outcome(null,'NETWORK_ERROR'); console.log('INTEGRATED_CHECK_INCOMPLETE NETWORK_ERROR');return 'NETWORK_ERROR';}
+    if(r.getResponseCode()!==200){outcome(null,'HTTP_ERROR');console.log('INTEGRATED_CHECK_INCOMPLETE HTTP_'+r.getResponseCode());return 'HTTP_ERROR';}
     var raw=r.getContentText(),d;
     if(raw.length>16000)throw Error('INTEGRATED_RESPONSE_LIMIT');
     try{d=JSON.parse(raw);}catch(e){throw Error('INTEGRATED_BAD_RESPONSE');}
     if(d.revision!==s.revision||d.monitoring_enabled!==false||d.fresh_frame_verified!==false||
        Object.prototype.hasOwnProperty.call(d,'image_b64'))throw Error('INTEGRATED_BAD_RESPONSE');
+    var rr=d.capture_retry;
+    if(rr&&[0,1,2].indexOf(rr.attempts)>=0&&['NOT_ATTEMPTED','FIRST_ATTEMPT_FAILED','FIRST_ATTEMPT_SUCCEEDED','RETRY_SUCCEEDED','RETRY_FAILED','RETRY_BUDGET_EXHAUSTED'].indexOf(rr.status)>=0)
+      console.log('TRIAL_CAPTURE_RETRY status='+rr.status+' attempts='+rr.attempts);
     var ses=d.session;
     if(ses&&['SESSION_NOT_DUE','RENEWAL_DUE','SESSION_EXPIRED'].indexOf(ses.status)>=0&&
         ses.renewal_performed===false&&Number.isFinite(ses.expires_in_seconds)&&Number.isFinite(ses.renewal_due_in_seconds))
@@ -64,7 +67,7 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
       var reasons=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
       if(reasons.indexOf(d.decoder_reason)>=0)console.log('FRAME_DECODER_DIAGNOSTIC '+d.decoder_reason);
       outcome(d,'CAPTURE_UNAVAILABLE');
-      return;
+      return 'CAPTURE_UNAVAILABLE';
     }
     if(d.purpose!=='advisory_only')throw Error('INTEGRATED_BAD_RESPONSE');
     var a=d.diagnostics||{},t=a.alignment||{},q=a.recognition||{},f=d.freshness||{};
@@ -187,7 +190,7 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
     safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
     result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
     Number.isInteger(d.revision)?d.revision:'','','',rawCandidate,
-    alert?alert.events.join(' | '):'',safe(reason||'NO_ERROR')]);
+    alert?alert.events.join(' | '):'',safe(freezerTrialDiagnosticReason_(d,reason))]);
   if(alert){
     // Persist excursion state before any mail dispatch, so a crash never causes
     // an automatic duplicate. A recorded dispatch intent is not delivery proof.
@@ -416,9 +419,16 @@ function freezerRecordTrialGap_(p,tab,reason) {
   freezerAppendTrial_(tab,null,result,p,cfg.lease.id,reason);
 }
 function freezerScheduledTrialTick() {
-  var began=Date.now(),p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
-  try{return freezerScheduledTrialTickCore_();}
-  finally{
+  var began=Date.now(),p=PropertiesService.getScriptProperties(),cfg=null,result='TICK_EXCEPTION';
+  var id=Utilities.getUuid().slice(0,8);
+  console.log('TRIAL_TICK_START id='+id+' utc='+new Date(began).toISOString());
+  try{
+    cfg=freezerReadTrialControl_(p);
+    result=freezerScheduledTrialTickCore_()||'TICK_RETURN_UNSPECIFIED';
+    return result;
+  }finally{
+    var finished=Date.now();
+    console.log('TRIAL_TICK_END id='+id+' status='+result+' elapsed_ms='+(finished-began));
     if(cfg){
       var lock=LockService.getScriptLock();
       if(lock.tryLock(1000)){
@@ -426,8 +436,11 @@ function freezerScheduledTrialTick() {
           var raw=p.getProperty('FREEZER_TRIAL_RUNTIME_V1'),state=raw?JSON.parse(raw):null;
           var current=freezerReadTrialControl_(p);
           if(!current||current.started===cfg.started){
-            var next=freezerRuntimeStep_(state,cfg.started,began,Date.now());
+            var next=freezerRuntimeStep_(state,cfg.started,began,finished);
             p.setProperty('FREEZER_TRIAL_RUNTIME_V1',JSON.stringify(next));
+            var journal=p.getProperty('FREEZER_TRIAL_TICK_AUDIT_V1');
+            var audit=freezerTickAuditStep_(journal?JSON.parse(journal):null,cfg.started,began,finished,result);
+            p.setProperty('FREEZER_TRIAL_TICK_AUDIT_V1',JSON.stringify(audit));
           }
         }catch(e){console.log('TRIAL_RUNTIME_TELEMETRY_UNAVAILABLE');}
         finally{lock.releaseLock();}
@@ -437,15 +450,15 @@ function freezerScheduledTrialTick() {
 }
 function freezerScheduledTrialTickCore_() {
   var lock=LockService.getScriptLock(),id=null;
-  if(!lock.tryLock(1000)){console.log('TRIAL_TICK_BUSY');return;}
+  if(!lock.tryLock(1000)){console.log('TRIAL_TICK_BUSY');return 'LOCK_BUSY';}
   var p=PropertiesService.getScriptProperties();
   try{
     var cfg=freezerReadTrialControl_(p),now=Date.now(),decision=freezerTrialTickDecision_(cfg,now);
-    if(decision==='INACTIVE'){freezerDeleteTrialTriggers_();return;}
-    if(decision==='EXPIRED'){freezerStopTrialLocked_(p,'TIME_LIMIT');return;}
-    if(decision!=='RUN'){console.log('TRIAL_TICK_'+decision);return;}
+    if(decision==='INACTIVE'){freezerDeleteTrialTriggers_();return 'INACTIVE';}
+    if(decision==='EXPIRED'){freezerStopTrialLocked_(p,'TIME_LIMIT');return 'EXPIRED';}
+    if(decision!=='RUN'){console.log('TRIAL_TICK_'+decision);return decision;}
     var tab=freezerTrialTab_(false);
-    if(tab.getLastRow()>=1001){freezerStopTrialLocked_(p,'ROW_LIMIT');return;}
+    if(tab.getLastRow()>=1001){freezerStopTrialLocked_(p,'ROW_LIMIT');return 'ROW_LIMIT';}
     id=Utilities.getUuid();
     // Apps Script normally limits one execution to 6 minutes. Reserve 7.
     cfg.lease={id:id,until:now+420000};cfg.nextAllowed=now+240000;
@@ -461,7 +474,7 @@ function freezerScheduledTrialTickCore_() {
       if(renewal==='RENEWAL_APPROVAL_REQUIRED')throw Error('RENEWAL_APPROVAL_REQUIRED');
       if(renewal!=='RENEWAL_NOT_DUE'&&renewal!=='SESSION_RENEWED')throw Error('RENEWAL_REVIEW_REQUIRED');
     }
-    freezerIntegratedCheck_(true,id);
+    return freezerIntegratedCheck_(true,id);
   }catch(e){
     var known=['RENEWAL_REVIEW_REQUIRED','RENEWAL_OUTCOME_UNCERTAIN','RENEWAL_APPROVAL_REQUIRED','TRIAL_LEASE_REJECTED','TRIAL_LOG_LIMIT_REACHED'];
     var reason=known.indexOf(e.message)>=0?e.message:'TRIAL_EXECUTION_ERROR';
@@ -475,7 +488,8 @@ function freezerScheduledTrialTickCore_() {
           else freezerRecordTrialGap_(p,log,reason);
         }
       }finally{lock.releaseLock();}
-    }
+    }else console.log('TRIAL_FAILURE_ROW_NOT_WRITTEN_LOCK_BUSY');
+    return reason;
   }finally{
     if(lock.tryLock(10000)){
       try{
@@ -485,7 +499,7 @@ function freezerScheduledTrialTickCore_() {
           else{current.lease=null;p.setProperty('FREEZER_TRIAL_CONTROL_V1',JSON.stringify(current));}
         }
       }finally{lock.releaseLock();}
-    }
+    }else console.log('TRIAL_LEASE_CLEANUP_DEFERRED');
   }
 }
 function freezerTestTrialScheduler() {
@@ -821,4 +835,39 @@ function freezerTestRecipientList() {
       console.log('RECIPIENT_TEST_SUBMITTED recipients='+list.length+' id='+id+' inbox_delivery=UNVERIFIED');
     }catch(e){console.log('RECIPIENT_TEST_OUTCOME_UNCERTAIN id='+id+' no_automatic_retry=true');}
   }finally{lock.releaseLock();}
+}
+
+
+function freezerTrialDiagnosticReason_(d,reason){
+  var retry=d&&d.capture_retry,decoder=d&&d.decoder_reason;
+  var allowed=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
+  var known=allowed.indexOf(decoder)>=0;
+  if(retry&&retry.attempts===2&&retry.status==='RETRY_SUCCEEDED'&&d.status==='INTEGRATED_CHECK_COMPLETE')return 'RETRY_SUCCEEDED_AFTER_NOT_FOUND';
+  if(retry&&retry.attempts===2&&retry.status==='RETRY_FAILED')return known?'RETRY_FAILED_'+decoder:'RETRY_FAILED';
+  if(retry&&retry.attempts===1&&retry.status==='RETRY_BUDGET_EXHAUSTED')return 'RETRY_BUDGET_EXHAUSTED';
+  return known?decoder:reason||'NO_ERROR';
+}
+function freezerTickAuditStep_(old,trialStarted,started,finished,outcome){
+  if(![trialStarted,started,finished].every(Number.isFinite)||started<trialStarted||finished<started||typeof outcome!=='string'||! /^[A-Z_]{1,64}$/.test(outcome))throw Error('TICK_AUDIT_SAMPLE_INVALID');
+  var rows=old&&old.v===1&&old.trialStarted===trialStarted&&Array.isArray(old.rows)?old.rows.slice():[];
+  rows.push({started:started,finished:finished,outcome:outcome});
+  rows.sort(function(a,b){return a.started-b.started;});
+  return {v:1,trialStarted:trialStarted,rows:rows.slice(-30)};
+}
+
+// Read-only, bounded audit of completed trigger invocations. Missing time
+// intervals are evidence of a gap, not proof that Google skipped a trigger.
+function freezerTrialSchedulerAudit(){
+  var p=PropertiesService.getScriptProperties(),raw=p.getProperty('FREEZER_TRIAL_TICK_AUDIT_V1');
+  if(!raw){console.log('TRIAL_TICK_AUDIT_NO_SAMPLES');return;}
+  var s=JSON.parse(raw),cfg=freezerReadTrialControl_(p);
+  if(cfg&&s.trialStarted!==cfg.started){console.log('TRIAL_TICK_AUDIT_NO_SAMPLES');return;}
+  var prev=null;
+  (s.rows||[]).forEach(function(x){
+    var gap=prev===null?null:Math.round((x.started-prev)/1000);
+    console.log('TRIAL_TICK_AUDIT utc='+new Date(x.started).toISOString()+' status='+x.outcome+
+      ' elapsed_seconds='+Math.round((x.finished-x.started)/1000)+' start_gap_seconds='+(gap===null?'UNKNOWN':gap)+
+      ' gap_review='+(gap!==null&&gap>450?'REQUIRED':'NO'));
+    prev=x.started;
+  });
 }
