@@ -37,7 +37,7 @@ def probe(device_id, runner=subprocess.run):
     if not re.fullmatch(r"[0-9]+", device_id):
         return "INVALID_DEVICE_ID"
     try:
-        result = runner(["mi", "--channel", "cloud", "-o", "json", "action", device_id, "start-hls-stream", "--in", "1"],
+        result = runner(["mi", "--channel", "cloud", "-o", "json", "action", device_id, "7.1", "--in", "2"],
                         capture_output=True, text=True, timeout=35, check=False)
     except FileNotFoundError:
         return "CLI_NOT_INSTALLED"
