@@ -81,3 +81,22 @@ class CalibrationCaptureTests(unittest.TestCase):
         self.assertNotIn("image_b64",r)
         self.assertFalse(r["freshness"]["verified"])
         self.assertFalse(r["session"]["renewal_performed"])
+
+
+    def test_integrated_snapshot_opt_in_preserves_single_capture(self):
+        gray=np.random.default_rng(123).integers(0,256,WIDTH*HEIGHT,dtype=np.uint8).tobytes()
+        ref=make_reference(gray)
+        with patch("calibration_capture.calibration_sample",return_value={
+              "status":"CALIBRATION_SAMPLE_READY","monitoring_enabled":False,"fresh_frame_verified":False,
+              "revision":1,"image_b64":"test-fixture","diagnostics":{"reading":None}}) as call:
+            r=integrated_check(dict(self.data,alignment_reference=ref,previous_clock=None,include_snapshot=True),self.key)
+        self.assertEqual(r["status"],"INTEGRATED_CHECK_COMPLETE")
+        self.assertTrue(call.call_args.kwargs["include_image"])
+        self.assertNotIn("include_snapshot",call.call_args.args[0])
+        self.assertEqual(r["image_b64"],"test-fixture")
+        self.assertFalse(r["monitoring_enabled"])
+        self.assertEqual(call.call_count,1)
+
+    def test_integrated_snapshot_rejects_non_boolean(self):
+        with self.assertRaises(ValueError):
+            integrated_check(dict(self.data,alignment_reference="",previous_clock=None,include_snapshot="true"),self.key)
