@@ -9,7 +9,7 @@ import numpy as np
 from panel_alignment import make_reference, WIDTH, HEIGHT
 from session_vault import seal
 from cloud_oauth_bootstrap import SESSION_SCOPE
-from calibration_capture import calibration_sample, enroll_alignment, diagnose
+from calibration_capture import calibration_sample, enroll_alignment, diagnose, integrated_check
 
 class CalibrationCaptureTests(unittest.TestCase):
     def setUp(self):
@@ -61,3 +61,23 @@ class CalibrationCaptureTests(unittest.TestCase):
         self.assertEqual(r["diagnostics"]["alignment"]["status"],"ALIGNMENT_OK")
         self.assertFalse(r["monitoring_enabled"])
         self.assertNotIn("reference",r)
+
+    def test_integrated_check_does_not_export_image(self):
+        gray=np.random.default_rng(123).integers(0,256,WIDTH*HEIGHT,dtype=np.uint8).tobytes()
+        ref=make_reference(gray)
+        with patch("calibration_capture.calibration_sample",return_value={
+              "status":"CALIBRATION_SAMPLE_READY","monitoring_enabled":False,"fresh_frame_verified":False,
+              "revision":1,"diagnostics":{"reading":None}}) as call:
+            r=integrated_check(dict(self.data,alignment_reference=ref,previous_clock=None),self.key)
+        self.assertEqual(r["status"],"INTEGRATED_CHECK_COMPLETE")
+        self.assertFalse(call.call_args.kwargs["include_image"])
+        self.assertNotIn("image_b64",r)
+        self.assertFalse(r["monitoring_enabled"])
+    def test_calibration_metadata_only(self):
+        frame=b"\xff\xd8mock\xff\xd9"
+        with patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
+            r=calibration_sample(self.data,self.key,Mock(return_value=frame),include_image=False)
+        self.assertEqual(r["status"],"CALIBRATION_SAMPLE_READY")
+        self.assertNotIn("image_b64",r)
+        self.assertFalse(r["freshness"]["verified"])
+        self.assertFalse(r["session"]["renewal_performed"])
