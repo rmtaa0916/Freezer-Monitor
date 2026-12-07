@@ -1,1 +1,2 @@
 mi-home-cli==0.1.3
+imageio-ffmpeg==0.8.1
