@@ -28,7 +28,7 @@ function readDashboardData_() {
   if(JSON.stringify(headers)!==JSON.stringify(expected))throw Error('DASHBOARD_LOG_SCHEMA_MISMATCH');
   // Bounded read, no writes. The active trial is capped at 1,000 data rows.
   var rows=values.slice(1).map(normalizeDashboardRow_).filter(function(r){return r!==null;}).sort(function(a,b){return a.time-b.time;});
-  var snapshot=null;try{if(isDashboardOwner_())snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
+  var snapshot=null;try{snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
   return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:values.length>=1001};
 }
 function isDashboardOwner_(){
@@ -44,11 +44,10 @@ function authorizeViewer_(){
   var owner=(p.getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();
   var mode=(p.getProperty('DASHBOARD_ACCESS_MODE')||'OWNER_ONLY').trim();
   if(mode==='OWNER_ONLY'){authorizeOwner_();return;}
-  // In GOOGLE_ACCOUNTS mode the deployed webapp MUST use access ANYONE (signed-in),
-  // never ANYONE_ANONYMOUS. Google authenticates the viewer at the deployment boundary.
-  // Active user email can be blank when running as the deployer.
+  // Explicit public read-only mode: anonymous viewers have no active email.
+  // Only the configured deployment owner may execute the underlying reads.
   var effective=(Session.getEffectiveUser().getEmail()||'').trim().toLowerCase();
-  if(mode!=='GOOGLE_ACCOUNTS'||!owner||effective!==owner)throw Error('Dashboard access denied.');
+  if(mode!=='PUBLIC'||!owner||effective!==owner)throw Error('Dashboard access denied.');
 }
 function normalizeDashboardRow_(r){
   var t=typeof r[0]==='string'?Date.parse(r[0]):r[0] instanceof Date?r[0].getTime():NaN;
@@ -63,7 +62,7 @@ function normalizeDashboardRow_(r){
     value:visibility==='AVAILABLE_ADVISORY'&&Number.isInteger(magnitude)?magnitude:null,revision:number(r[11],1,2147483647),events:events,reason:status(r[16])};
 }
 
-// Optional owner-only snapshot, read from one pre-existing private JPEG.
+// Optional dashboard snapshot, read from one pre-existing private JPEG.
 function readDashboardSnapshot_(p,rows){
   var id=p.getProperty('DASHBOARD_SNAPSHOT_FILE_ID');
   if(!id||!/^[A-Za-z0-9_-]{10,100}$/.test(id))return null;
