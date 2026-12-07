@@ -1,13 +1,13 @@
 """Manual private calibration capture. No permanent server storage or public image URL."""
 import base64
 import hashlib
-from live_frame_check import check_frame, capture, extract_jpeg
+from live_frame_check import check_frame, capture, extract_calibration_jpeg
 
 def calibration_sample(data,key,frame_capture=capture):
     sample=None
     def probe(payload,did):
         nonlocal sample
-        sample=frame_capture(payload,did,decoder=extract_jpeg)
+        sample=frame_capture(payload,did,decoder=extract_calibration_jpeg)
         if not isinstance(sample,bytes) or not 4<=len(sample)<=1000000 or not sample.startswith(b"\xff\xd8") or not sample.endswith(b"\xff\xd9"):
             raise ValueError("FRAME_DECODE_FAILED")
         return {"jpeg_bytes":len(sample),"fingerprint":hashlib.sha256(sample).hexdigest()[:16]}
