@@ -181,3 +181,32 @@ class IntegratedRetryTests(unittest.TestCase):
         self.assertNotIn("image_b64",r)
         self.assertEqual(len(attempts),2)
         self.assertFalse(CAPTURE_LOCK.locked())
+
+
+class IntegratedSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.key=b"k"*32
+        self.frame=b"\xff\xd8snapshot\xff\xd9"
+        gray=np.random.default_rng(123).integers(0,256,WIDTH*HEIGHT,dtype=np.uint8).tobytes()
+        self.data={"revision":1,"expected_device_id":"123",
+                   "envelope":seal(json.dumps({"region":"sg","obtained_at":int(time.time()),"expires_in":3600}).encode(),self.key,SESSION_SCOPE,1),
+                   "alignment_reference":make_reference(gray),"previous_clock":None}
+    def test_opt_in_same_frame(self):
+        with patch("calibration_capture.capture",return_value=self.frame) as fn,patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
+            result=integrated_check(dict(self.data,include_snapshot=True),self.key)
+        self.assertEqual(result["status"],"INTEGRATED_CHECK_COMPLETE")
+        self.assertEqual(base64.b64decode(result["image_b64"]),self.frame)
+        self.assertEqual(result["fingerprint"],hashlib.sha256(self.frame).hexdigest()[:16])
+        fn.assert_called_once()
+    def test_snapshot_flag_strict(self):
+        with patch("calibration_capture.capture") as fn:
+            with self.assertRaises(ValueError):
+                integrated_check(dict(self.data,include_snapshot="true"),self.key)
+        fn.assert_not_called()
+    def test_retry_snapshot_is_second_frame(self):
+        from live_frame_check import FrameDecodeError
+        with patch("calibration_capture.capture",side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),self.frame]) as fn,patch("calibration_capture.time.sleep"),patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
+            result=integrated_check(dict(self.data,include_snapshot=True),self.key)
+        self.assertEqual(base64.b64decode(result["image_b64"]),self.frame)
+        self.assertEqual(result["capture_retry"]["status"],"RETRY_SUCCEEDED")
+        self.assertEqual(fn.call_count,2)
