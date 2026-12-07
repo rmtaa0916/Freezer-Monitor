@@ -32,7 +32,7 @@ def discover(payload):
         api=CloudApi(session)
         return discover_candidates(api)
 
-def discover_candidates(api):
+def candidate_inventory(api):
     # Xiaomi may expose a camera through a shared home or direct device share.
     # Do not require a particular home label. No device IDs or home names leave
     # this read-only probe; a unique model/name match is only a candidate.
@@ -43,14 +43,23 @@ def discover_candidates(api):
         for room in home.get("rooms") or []:
             dids.update(room.get("dids") or [])
     if len(dids)>150:
-        return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
+        raise ValueError("DEVICE_SCOPE_LIMIT")
     devices=api.fetch_device_details(sorted(dids)) if dids else {}
     shared=api.fetch_shared_devices()
     if len(shared)>150 or len(set(devices)|set(shared))>150:
         return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
     for did,device in shared.items():
         devices.setdefault(did,device)
-    return select_target(devices,dids|set(shared))
+    return devices,dids|set(shared)
+
+def discover_candidates(api):
+    try:
+        devices,dids=candidate_inventory(api)
+    except ValueError as e:
+        if str(e)=="DEVICE_SCOPE_LIMIT":
+            return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
+        raise
+    return select_target(devices,dids)
 
 def select_target(devices,dids):
     matches=[d for did,d in devices.items() if did in dids and d.get("model")==TARGET_MODEL and d.get("name")==TARGET_NAME]
