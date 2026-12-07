@@ -1,11 +1,12 @@
 import json
 import os
 import unittest
+import subprocess
 from types import SimpleNamespace
 from unittest.mock import patch,Mock
 from session_vault import seal
 from cloud_oauth_bootstrap import SESSION_SCOPE
-from live_frame_check import trusted_hls,extract_frame,extract_jpeg,check_frame,capture,CAPTURE_LOCK,TARGET_MODEL,TARGET_NAME
+from live_frame_check import trusted_hls,extract_frame,extract_jpeg,check_frame,capture,CAPTURE_LOCK,TARGET_MODEL,TARGET_NAME,FrameDecodeError,decoder_reason
 
 URL="https://example.livestreaming.io.mi.com/test.m3u8"
 class FrameCheckTests(unittest.TestCase):
@@ -54,3 +55,22 @@ class FrameCheckTests(unittest.TestCase):
         self.assertEqual(args[args.index("-vf")+1],r"scale=min(iw\,1920):-2")
         self.assertEqual(args[args.index("-q:v")+1],"2")
         self.assertEqual(run.call_args.kwargs["timeout"],30)
+
+    def test_decoder_failure_classification(self):
+        self.assertEqual(decoder_reason(b'HTTP error 403 Forbidden private synthetic URL'),"UPSTREAM_ACCESS_REJECTED")
+        self.assertEqual(decoder_reason(b'HTTP error 404 Not Found'),"UPSTREAM_NOT_FOUND")
+        self.assertEqual(decoder_reason(b'HTTP error 429 Too Many Requests'),"UPSTREAM_RATE_LIMIT")
+        self.assertEqual(decoder_reason(b'private unrecognized text'),"FFMPEG_NONZERO_EXIT")
+    def test_decoder_timeout(self):
+        with self.assertRaises(FrameDecodeError) as err:
+            extract_jpeg(URL,Mock(side_effect=subprocess.TimeoutExpired("private synthetic command",30)))
+        self.assertEqual(err.exception.reason,"DECODER_TIMEOUT")
+    def test_decoder_empty_output(self):
+        with self.assertRaises(FrameDecodeError) as err:
+            extract_jpeg(URL,Mock(return_value=SimpleNamespace(returncode=0,stdout=b"")))
+        self.assertEqual(err.exception.reason,"EMPTY_FRAME")
+    def test_safe_reason_reaches_caller(self):
+        result=check_frame(self.data,self.key,Mock(side_effect=FrameDecodeError("UPSTREAM_ACCESS_REJECTED")),now=1001)
+        self.assertEqual(result["status"],"FRAME_DECODE_FAILED")
+        self.assertEqual(result["decoder_reason"],"UPSTREAM_ACCESS_REJECTED")
+        self.assertFalse(result["fresh_frame_verified"])
