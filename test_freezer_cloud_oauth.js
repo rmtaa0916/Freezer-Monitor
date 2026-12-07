@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const c=vm.createContext({}); vm.runInContext(fs.readFileSync(__dirname+'/freezer_cloud_oauth.gs','utf8'),c);
+const config={baseUrl:'https://sg.ha.api.io.mi.com',clientId:'100',deviceId:'200'}, token='SYNTHETIC_TEST_TOKEN';
+const request=c.freezerCloudActionRequest(config,token,1);
+let tests=0; const eq=(a,b)=>{assert.equal(a,b);tests++};const throws=f=>{assert.throws(f);tests++};
+eq(request.options.method,'post');eq(request.options.followRedirects,false);eq(request.options.validateHttpsCertificates,true);eq(JSON.parse(request.options.payload).params.siid,7);eq(JSON.parse(request.options.payload).params.in[0],1);
+throws(()=>c.freezerCloudActionRequest({...config,baseUrl:'http://sg.ha.api.io.mi.com'},token,1));throws(()=>c.freezerCloudActionRequest({...config,baseUrl:'https://ha.api.io.mi.com.example.org'},token,1));throws(()=>c.freezerCloudActionRequest(config,'bad\nheader',1));throws(()=>c.freezerCloudActionRequest(config,token,9));
+const response=(status,body,headers={})=>({getResponseCode:()=>status,getContentText:()=>body,getAllHeaders:()=>headers});
+const run=(status,body,headers)=>c.freezerCloudProbe(config,token,1,()=>response(status,body,headers));
+const valid=JSON.stringify({code:0,result:{code:0,out:['https://livestreaming.io.mi.com/test.m3u8?synthetic=1',12345]}});
+eq(run(200,valid).status,'STREAM_ADDRESS_RECEIVED');eq(run(200,valid).freshFrameVerified,false);eq(JSON.stringify(run(200,valid)).includes('m3u8'),false);
+eq(run(429,'',{'Retry-After':'120'}).retryAfter,'120');eq(run(503,'').status,'BACKOFF');eq(run(401,'').status,'AUTHORIZATION_REQUIRED');eq(run(403,'').status,'AUTHORIZATION_REQUIRED');eq(run(404,'').status,'HTTP_FAILURE');eq(run(200,'not json').status,'INVALID_RESPONSE');eq(run(200,'null').status,'ACTION_REJECTED');eq(run(200,'{"code":0,"result":{"code":-1}}').status,'ACTION_REJECTED');eq(run(200,'{"code":0,"result":{"code":0}}').status,'NO_STREAM');eq(run(200,valid.replace('livestreaming.io.mi.com','livestreaming.io.mi.com.example.org')).status,'NO_UNIQUE_TRUSTED_STREAM');eq(c.freezerCloudProbe(config,token,1,()=>{throw Error('synthetic')}).status,'TRANSPORT_FAILURE');console.log(`${tests} checks passed; zero real network calls`);
