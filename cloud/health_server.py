@@ -6,6 +6,13 @@ import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version, PackageNotFoundError
 from staging_transport import PATH, MAX_BODY, authorized, check_session
+from cloud_oauth_bootstrap import begin_login, finish_login
+
+LOGIN_BEGIN = '/v1/cloud-login/begin'
+LOGIN_FINISH = '/v1/cloud-login/finish'
+
+def login_enabled():
+    return os.environ.get('FREEZER_CLOUD_LOGIN_ENABLED') == '1'
 
 def staging_config():
     token=os.environ.get("FREEZER_STAGING_API_TOKEN","")
@@ -25,7 +32,8 @@ def health():
             "camera_authorized": False,
             "monitoring_enabled": False,
             "fresh_frame_verified": False,
-            "synthetic_transport_configured": staging_config() is not None}
+            "synthetic_transport_configured": staging_config() is not None,
+            "cloud_login_enabled": login_enabled() and staging_config() is not None}
 
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
@@ -47,7 +55,10 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path != PATH:
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH):
+            self.respond(404,{"status":"NOT_FOUND"})
+            return
+        if self.path != PATH and not login_enabled():
             self.respond(404,{"status":"NOT_FOUND"})
             return
         config=staging_config()
@@ -68,9 +79,22 @@ class Handler(BaseHTTPRequestHandler):
             body=self.rfile.read(size)
             if len(body)!=size:
                 raise ValueError()
-            result=check_session(body,key)
+            if self.path == PATH:
+                result=check_session(body,key)
+            else:
+                data=json.loads(body)
+                if not isinstance(data,dict):
+                    raise ValueError()
+                if self.path == LOGIN_BEGIN:
+                    if data != {"intent":"authorize-own-xiaomi-camera"}:
+                        raise ValueError()
+                    result=begin_login(key)
+                elif set(data)=={"pending","callback"}:
+                    result=finish_login(data["pending"],data["callback"],key)
+                else:
+                    raise ValueError()
         except (ValueError,OSError):
-            self.respond(400,{"status":"STAGING_SESSION_REJECTED"})
+            self.respond(400,{"status":"STAGING_SESSION_REJECTED" if self.path == PATH else "CLOUD_LOGIN_REJECTED"})
             return
         self.respond(200,result)
     def log_message(self, fmt, *args):
