@@ -1,0 +1,60 @@
+{
+  "sourceCommit": "694064fb8c1180f4061c3ad553877514d0ed03fb",
+  "synthetic": true,
+  "result": "NOT_VERIFIED",
+  "checks": [],
+  "browser": "Chrome/158.0.8127.107",
+  "artifactSha256": "501e2c6810aa733a6f8d74854bf6147c72fef2747a5cbdd515bb57df04731501",
+  "initial": {
+    "demo": true,
+    "hidden": false,
+    "state": "ready",
+    "reading": "\u221281\u00b0C",
+    "workspace": "overview",
+    "probe": {
+      "raf": 0,
+      "timer": 1
+    },
+    "viewport": [
+      721,
+      789
+    ],
+    "canvas": {
+      "width": 1394,
+      "height": 568,
+      "cssWidth": 697,
+      "cssHeight": 284
+    },
+    "perf": {
+      "renderedFrames": 0,
+      "frameCount": 0,
+      "idleGapsExcluded": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "p99Ms": null,
+      "renderCpuP95Ms": null,
+      "renderCpuSamples": 0,
+      "displayUpdates": 1,
+      "quality": "high",
+      "pixelRatio": 2,
+      "triangles": 0,
+      "drawCalls": 0,
+      "textures": 0,
+      "textureMemoryBytesEstimate": 688128,
+      "startupMs": 90.19999998807907,
+      "lastNavigationMs": null,
+      "contextLosses": 0,
+      "recoveryQualityApplied": false,
+      "longTaskCount": 2,
+      "longTaskMaxMs": 131,
+      "devicePixelRatio": 2.2015652656555176,
+      "deviceMemoryGb": 8
+    },
+    "lost": false
+  },
+  "error": "No completed visible native frame",
+  "targetClosed": true,
+  "forwardRemoved": true,
+  "foregroundUnchanged": true,
+  "runtimeDiagnostics": []
+}

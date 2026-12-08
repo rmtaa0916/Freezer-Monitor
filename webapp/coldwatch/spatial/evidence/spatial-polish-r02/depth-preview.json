@@ -1,0 +1,43 @@
+{
+  "mode": "CPU projection diagnostic, same current geometry and camera rig for old/new viewing poses; not native GPU quality",
+  "syntheticReading": "−82°C",
+  "sourceSha256": "a80817e39be7db2f182703eb479e859d5e23a0628e1eafe4c6388c9a3b3a5660",
+  "views": [
+    {
+      "name": "before",
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 33,
+      "triangles": 4776,
+      "visiblePixels": 87396,
+      "navyPixels": 20348,
+      "whitePixels": 43893,
+      "depthWrites": 202547,
+      "file": "before.png",
+      "bytes": 28815,
+      "sha256": "15e1baf78ca5ac632319603548b2010b431b180d4f09df65ef4dd84befdbe3a7"
+    },
+    {
+      "name": "after",
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 33,
+      "triangles": 4776,
+      "visiblePixels": 163305,
+      "navyPixels": 32764,
+      "whitePixels": 85352,
+      "depthWrites": 391555,
+      "file": "after.png",
+      "bytes": 30490,
+      "sha256": "c2bea97b6c74a9145c000a76ea0a545850737a3d8a31e4a014ccad440ac5f498"
+    }
+  ],
+  "errors": [],
+  "external": []
+}
