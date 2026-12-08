@@ -3,6 +3,8 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { wrapDeployment } from './deployment-shell.mjs';
+import { injectTriage } from './triage-shell.mjs';
+import { injectAmbient } from './ambient-shell.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -15,13 +17,18 @@ const source = await readFile(resolve(root, 'base/Index.html'), 'utf8');
 const bundlePath = resolve(dist, 'bundle/coldwatch-spatial.js');
 const compiledBundle = await readFile(bundlePath, 'utf8');
 const css = await readFile(resolve(dist, 'bundle/coldwatch-spatial.css'), 'utf8');
+const preserveEngine = process.argv.includes('--preserve-engine');
+const existing = preserveEngine ? await readFile(resolve(webapp, 'Index.html'), 'utf8') : null;
+let bundle = compiledBundle;
+if (!preserveEngine) {
 const threeLicense = await readFile(resolve(root, 'node_modules/three/LICENSE'), 'utf8');
 const gsapSource = await readFile(resolve(root, 'node_modules/gsap/dist/gsap.min.js'), 'utf8');
 const gsapLicenseNotice = gsapSource.match(/^\/\*!([\s\S]*?)\*\//)?.[0];
 if (!gsapLicenseNotice || !threeLicense.includes('The MIT License')) throw new Error('Expected bundled dependency license notices are missing');
 const licensedBundle = `/*! Bundled Three.js license notice\n${threeLicense}\n*/\n${gsapLicenseNotice}\n${compiledBundle}`;
 await writeFile(bundlePath, licensedBundle);
-const bundle = licensedBundle;
+bundle = licensedBundle;
+}
 
 function makePage({ demo }) {
   let html = source;
@@ -46,12 +53,17 @@ function makePage({ demo }) {
   // are not expanded as String.replace substitution tokens.
   const inlineBundle = bundle.replace(/<\/script/gi, '<\\/script');
   html = html.replace('</body>', () => `<script>${inlineBundle}</script></body>`);
-  return demo ? html : wrapDeployment(html);
+  return injectAmbient(injectTriage(demo ? html : wrapDeployment(html)));
 }
 
 await mkdir(resolve(dist, 'apps-script'), { recursive: true });
 const demoPage = makePage({ demo: true });
 const productionPage = makePage({ demo: false });
+if (preserveEngine) {
+  const payload = x => x.match(/<div id="cw-engine-payload"[^>]*>[\s\S]*?<\/div>/)?.[0];
+  if (!payload(existing) || payload(existing) !== payload(productionPage)) throw new Error('Protected main engine differs; refusing generated writes');
+}
+
 await writeFile(resolve(dist, 'Coldwatch-Spatial.html'), demoPage);
 await writeFile(resolve(dist, 'apps-script/Index.html'), productionPage);
 await writeFile(resolve(webapp, 'Index.html'), productionPage);
