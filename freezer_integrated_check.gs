@@ -214,12 +214,18 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
   if(tab.getLastRow()>=1001)throw Error('TRIAL_LOG_LIMIT_REACHED');
   var cfg=trialRunId?freezerRequireTrialAccess_(p,trialRunId):null;
   var rawCandidate=result.qualified&&q.validated===false&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'';
-  var alert=null;
+  var alert=null,now=Date.now();
   if(cfg){
-    var old=p.getProperty('FREEZER_TRIAL_ALERT_V1');
-    alert=freezerTrialAlertStep_(old?JSON.parse(old):null,result.usable?rawCandidate:null,Date.now(),cfg.threshold,cfg.started);
+    var old=p.getProperty('FREEZER_TRIAL_ALERT_V1'),state=old?JSON.parse(old):null,priorGood=null;
+    // Reconcile stale health state with recent committed observations, before
+    // appending the current row. Keep temperature excursion state independent.
+    try{priorGood=freezerRecentTrialGood_(tab,cfg.started,now);}
+    catch(e){console.log('TRIAL_HEALTH_HISTORY_READ_FAILED');}
+    var reconciled=freezerReconcileTrialHealth_(state,priorGood,cfg.started,now);
+    if(reconciled.changed)console.log('TRIAL_HEALTH_STATE_RECONCILED last_good_utc='+new Date(reconciled.state.lastGood).toISOString());
+    alert=freezerTrialAlertStep_(reconciled.state,result.usable?rawCandidate:null,now,cfg.threshold,cfg.started);
   }
-  tab.appendRow([new Date().toISOString(),clock,Number.isFinite(f.age_seconds)?f.age_seconds:'',fp,safe(d.status),
+  tab.appendRow([new Date(now).toISOString(),clock,Number.isFinite(f.age_seconds)?f.age_seconds:'',fp,safe(d.status),
     safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
     result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
     Number.isInteger(d.revision)?d.revision:'','','',rawCandidate,
@@ -235,8 +241,7 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
       tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
     }
     if(cfg.email&&p.getProperty('FREEZER_TRIAL_HEALTH_EMAIL')==='1'){
-      var healthKind=events.indexOf('WOULD_ALERT_MONITORING_LOSS')>=0?'loss':
-        events.indexOf('WOULD_REPORT_MONITORING_RESTORED')>=0?'restored':null;
+      var healthKind=freezerTrialHealthKind_(events,result.usable&&Number.isInteger(rawCandidate));
       if(healthKind){
         events.push(freezerSendTrialHealthEmail_(p,cfg,healthKind,clock));
         tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
@@ -342,6 +347,45 @@ function freezerTestCaptureBackoff() {
 }
 
 
+// Only previously committed, usable, fresh, fingerprinted observations count.
+// A bounded tail covers the 15-minute window many times over at a 5-minute cadence.
+function freezerLatestTrialGood_(rows,started,now){
+  var latest=null;
+  rows.forEach(function(r){
+    var when=typeof r[0]==='string'?Date.parse(r[0]):r[0] instanceof Date?r[0].getTime():NaN;
+    var clock=typeof r[1]==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(r[1])?Date.parse(r[1]):NaN;
+    var magnitude=r[10];
+    if(!Number.isFinite(when)||when<started||when>now||!Number.isFinite(clock)||
+       clock>when+10000||when-clock>120000||
+       typeof r[3]!=='string'||!/^[a-f0-9]{16}$/.test(r[3])||
+       r[4]!=='INTEGRATED_CHECK_COMPLETE'||r[5]!=='ALIGNMENT_OK'||
+       r[7]!=='CLOCK_AGE_CANDIDATE_OK'||r[8]!=='ADVISORY_CANDIDATE'||
+       r[9]!=='AVAILABLE_ADVISORY'||!Number.isInteger(magnitude)||magnitude<0||magnitude>99)return;
+    if(latest===null||when>latest)latest=when;
+  });
+  return latest;
+}
+function freezerRecentTrialGood_(tab,started,now){
+  var last=tab.getLastRow(),count=Math.min(24,Math.max(0,last-1));
+  return count?freezerLatestTrialGood_(tab.getRange(last-count+1,1,count,11).getValues(),started,now):null;
+}
+function freezerReconcileTrialHealth_(state,priorGood,started,now){
+  var s=state?Object.assign({},state):{lastGood:started,loss:false,low:false,lowStreak:0};
+  // Do not overwrite a newer committed state or change temperature-alert latches.
+  if(Number.isFinite(priorGood)&&priorGood>=started&&priorGood<=now&&
+      Number.isFinite(s.lastGood)&&priorGood>s.lastGood){
+    s.lastGood=priorGood;
+    // A later successful historical observation already ended this old loss.
+    s.loss=false;
+    return {state:s,changed:true};
+  }
+  return {state:s,changed:false};
+}
+function freezerTrialHealthKind_(events,good){
+  // Defensive dispatch guard: never send a loss email for a usable observation.
+  if(good)return events.indexOf('WOULD_REPORT_MONITORING_RESTORED')>=0?'restored':null;
+  return events.indexOf('WOULD_ALERT_MONITORING_LOSS')>=0?'loss':null;
+}
 function freezerTrialAlertStep_(state, candidate, now, threshold, started) {
   if(!Number.isInteger(threshold)||threshold<0||threshold>99||!Number.isFinite(now)||!Number.isFinite(started)||now<started)
     throw Error('TRIAL_ALERT_CONFIG_INVALID');
@@ -349,8 +393,13 @@ function freezerTrialAlertStep_(state, candidate, now, threshold, started) {
   if(!Number.isFinite(s.lastGood)||s.lastGood>now||typeof s.loss!=='boolean'||typeof s.low!=='boolean'||!Number.isInteger(s.lowStreak)||s.lowStreak<0||s.lowStreak>2)
     throw Error('TRIAL_ALERT_STATE_INVALID');
   var events=[],good=Number.isInteger(candidate)&&candidate>=0&&candidate<=99;
-  if(now-s.lastGood>=900000&&!s.loss){s.loss=true;events.push('WOULD_ALERT_MONITORING_LOSS');}
-  if(!good){s.lowStreak=0;return {state:s,events:events};}
+  // Only an unavailable current observation can start a loss incident.
+  // A successful current observation must never generate loss and recovery together.
+  if(!good){
+    if(now-s.lastGood>=900000&&!s.loss){s.loss=true;events.push('WOULD_ALERT_MONITORING_LOSS');}
+    s.lowStreak=0;
+    return {state:s,events:events};
+  }
   if(s.loss){events.push('WOULD_REPORT_MONITORING_RESTORED');s.loss=false;}
   s.lastGood=now;
   if(candidate<=threshold){
@@ -564,6 +613,68 @@ function freezerTestTrialScheduler() {
   console.log('TRIAL_SCHEDULER_POLICY_SYNTHETIC_OK '+n+'/15');
 }
 
+
+// Regression suite: synthetic observations only; no capture, spreadsheet writes, or email.
+function freezerTestMonitoringLossPolicy(){
+  var t=Date.parse('2026-12-08T05:00:00Z'),n=0;
+  var assert=function(v){if(!v)throw Error('MONITORING_LOSS_TEST_FAILED_'+n);n++;};
+  var loss='WOULD_ALERT_MONITORING_LOSS',restored='WOULD_REPORT_MONITORING_RESTORED',
+      temp='WOULD_ALERT_AT_OR_BELOW_THRESHOLD',normal='WOULD_REPORT_THRESHOLD_RECOVERED';
+  var row=function(min,mag){
+    var at=new Date(t+min*60000);
+    var local=new Date(at.getTime()+28800000).toISOString().slice(0,19)+'+08:00';
+    return [at.toISOString(),local,0,'0123456789abcdef','INTEGRATED_CHECK_COMPLETE','ALIGNMENT_OK',.9,
+      'CLOCK_AGE_CANDIDATE_OK','ADVISORY_CANDIDATE','AVAILABLE_ADVISORY',mag];
+  };
+  var now=t+46*60000,rows=[row(26,80),row(31,80),row(36,82),row(41,81)];
+  var stale={lastGood:t+26*60000,loss:false,low:false,lowStreak:0};
+  var prior=freezerLatestTrialGood_(rows,t,now);
+  assert(prior===t+41*60000);
+  var fixed=freezerReconcileTrialHealth_(stale,prior,t,now);
+  assert(fixed.changed&&fixed.state.lastGood===prior&&!fixed.state.loss);
+  assert(stale.lastGood===t+26*60000);
+  var r=freezerTrialAlertStep_(fixed.state,80,now,80,t);
+  assert(r.events.length===1&&r.events[0]===temp);
+  r=freezerTrialAlertStep_(stale,80,now,80,t);
+  assert(r.events.length===1&&r.events[0]===temp&&!r.state.loss);
+  r=freezerTrialAlertStep_(fixed.state,null,now,80,t);
+  assert(r.events.length===0&&!r.state.loss);
+  r=freezerTrialAlertStep_(r.state,null,prior+899999,80,t);
+  assert(r.events.length===0);
+  r=freezerTrialAlertStep_(r.state,null,prior+900000,80,t);
+  assert(r.events.length===1&&r.events[0]===loss&&r.state.loss);
+  r=freezerTrialAlertStep_(r.state,null,prior+1200000,80,t);
+  assert(r.events.length===0&&r.state.loss);
+  r=freezerTrialAlertStep_(r.state,80,prior+1500000,80,t);
+  assert(r.events.length===2&&r.events[0]===restored&&r.events[1]===temp&&!r.state.loss);
+  r=freezerTrialAlertStep_(r.state,80,prior+1800000,80,t);
+  assert(r.events.length===0);
+  r=freezerTrialAlertStep_(r.state,81,prior+2100000,80,t);
+  assert(r.events.length===1&&r.events[0]===normal);
+  var oldLoss={lastGood:t+26*60000,loss:true,low:true,lowStreak:1};
+  var fixedLoss=freezerReconcileTrialHealth_(oldLoss,prior,t,now);
+  assert(!fixedLoss.state.loss&&fixedLoss.state.low&&fixedLoss.state.lowStreak===1);
+  assert(!freezerReconcileTrialHealth_(oldLoss,null,t,now).changed);
+  assert(!freezerReconcileTrialHealth_(oldLoss,t+25*60000,t,now).changed);
+  assert(freezerReconcileTrialHealth_(null,prior,t,now).state.lastGood===prior);
+  assert(freezerTrialHealthKind_([loss,restored],true)==='restored');
+  assert(freezerTrialHealthKind_([loss],true)===null);
+  assert(freezerTrialHealthKind_([restored],false)===null);
+  assert(freezerTrialHealthKind_([loss],false)==='loss');
+  var bad=row(45,80);bad[7]='CLOCK_STALE';
+  var missing=row(45,80);missing[9]='TEMPORARILY_UNAVAILABLE';
+  var noDigits=row(45,null);
+  var wrongFrame=row(45,80);wrongFrame[3]='';
+  assert(freezerLatestTrialGood_(rows.concat([bad,missing,noDigits,wrongFrame,row(47,80)]),t,now)===prior);
+  assert(freezerLatestTrialGood_([row(-1,80)],t,now)===null);
+  var staleClock=row(45,80);staleClock[1]=row(41,80)[1];
+  assert(freezerLatestTrialGood_(rows.concat([staleClock]),t,now)===prior);
+  assert(freezerRecentTrialGood_({getLastRow:function(){return 1;}},t,now)===null);
+  var bounded=freezerRecentTrialGood_({getLastRow:function(){return 140;},
+    getRange:function(start,col,count,width){assert(start===117&&col===1&&count===24&&width===11);return {getValues:function(){return rows;}};}},t,now);
+  assert(bounded===prior);
+  console.log('TRIAL_MONITORING_LOSS_SYNTHETIC_OK '+n+'/26');
+}
 
 // Configure only in private Script Properties, never commit recipient addresses.
 function freezerValidTrialEmail_(v) {
