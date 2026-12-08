@@ -11,6 +11,7 @@ const before=process.env.CW_BASELINE_HTML;if(!before)throw Error('CW_BASELINE_HT
 const exe=[process.env.CHROMIUM_PATH,'/usr/bin/chromium','/usr/bin/chromium-browser'].find(p=>p&&existsSync(p));if(!exe)throw Error('Chromium unavailable');
 const sources={before:await readFile(before,'utf8'),after:await readFile(resolve(root,'../Index.html'),'utf8')};
 const fixture=`<script>
+(function(){
 const t=Date.now(),fp='a'.repeat(16);
 const old={time:t-600000,value:null,visibility:'TEMPORARILY_UNAVAILABLE',capture:'FRAME_DECODE_FAILED',events:['WOULD_ALERT_MONITORING_LOSS'],reason:'SYNTHETIC_LOSS',fingerprint:null};
 const latest={time:t,value:82,visibility:'AVAILABLE_ADVISORY',capture:'INTEGRATED_CHECK_COMPLETE',events:['WOULD_REPORT_MONITORING_RESTORED'],reason:'SYNTHETIC_RECOVERY',fingerprint:fp,clockStatus:'CLOCK_AGE_CANDIDATE_OK',age:2};
@@ -18,6 +19,7 @@ const data={version:1,generatedAt:t,threshold:79,intervalMinutes:5,source:'synth
 window.__cwTestReads=0;
 function run(ok,fail){return{withSuccessHandler:f=>run(f,fail),withFailureHandler:f=>run(ok,f),getFreezerDashboard(){window.__cwTestReads++;queueMicrotask(()=>ok(data))}}}
 window.google={script:{run:run()}};
+})();
 </script>`;
 await mkdir(evidence,{recursive:true});
 const report={synthetic:true,viewports:[],screenshots:[],graphics:'unverified',checks:0};
