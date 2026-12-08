@@ -138,7 +138,11 @@ try {
   const appErrors = [];
   appPage.on('pageerror', error => appErrors.push(error.message));
   await appPage.goto(pathToFileURL(resolve(root, 'dist/apps-script/Index.html')).href, { waitUntil: 'domcontentloaded' });
-  await appPage.waitForFunction(() => window.__COLDWATCH_SPATIAL__ && document.querySelector('#cw-value').textContent === '82');
+  await appPage.waitForFunction(() => document.querySelector('#value').textContent === '82');
+  if (!(await appPage.locator('#value').isVisible()) || await appPage.evaluate(() => !!window.__COLDWATCH_SPATIAL__)) throw new Error('Production must start in the independent 2D monitor');
+  await appPage.locator('#cw-launch-spatial').click();
+  await appPage.waitForFunction(() => !!window.__COLDWATCH_SPATIAL__);
+  await appPage.waitForFunction(() => document.querySelector('#cw-value').textContent === '82');
   const contract = await appPage.evaluate(() => ({ syntheticBootFlag: !!window.__COLDWATCH_DEMO__, value: document.querySelector('#cw-value').textContent, threshold: document.querySelector('#cw-panel-content').innerText.includes('83 or lower'), rows: window.__COLDWATCH_SPATIAL__.getQuality().name, points: document.querySelectorAll('.cw-chart circle[data-row-index]').length }));
   if (contract.syntheticBootFlag || contract.value !== '82' || !contract.threshold || contract.points !== 2) throw new Error(`Apps Script bridge fixture did not preserve dashboard semantics: ${JSON.stringify(contract)}`);
   await appPage.evaluate(() => {
@@ -150,8 +154,8 @@ try {
     window.dispatchEvent(new CustomEvent('cw:dashboard', { detail: { data, failed: false, health: { name: 'Check freezer', tone: 'bad', detail: 'Configured setting reached.', current: true } } }));
   });
   if (await appPage.locator('#cw-value').textContent() !== '84') throw new Error('Recovery update did not show the exact advisory digits');
-  await appPage.locator('[data-workspace="inspect"]').click();
-  if (!(await appPage.getByText('No saved image', { exact: true }).isVisible())) throw new Error('Missing snapshot state was not shown in Inspect');
+  await appPage.evaluate(() => window.__COLDWATCH_SPATIAL__.navigate('inspect'));
+  if (await appPage.locator('#cw-spatial').isVisible() && !(await appPage.getByText('No saved image', { exact: true }).isVisible())) throw new Error('Missing snapshot state was not shown in Inspect');
   if (appErrors.length) throw new Error(`Apps Script fixture browser errors: ${appErrors.join(' | ')}`);
   await appContext.close();
 

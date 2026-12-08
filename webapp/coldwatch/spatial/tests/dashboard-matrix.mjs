@@ -36,7 +36,8 @@ try {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await page.setContent(fixture, { waitUntil: 'domcontentloaded' });
     await textEquals(page.locator('#health'), 'Available', 'initial health');
-    await page.locator('#cw-2d').click();
+    if (!(await page.locator('#value').isVisible())) throw new Error('Production monitor must be visible before 3D initialization');
+    if (await page.evaluate(() => !!window.__COLDWATCH_SPATIAL__)) throw new Error('Production GPU initialized before user request');
     if (theme === 'dark') await page.locator('#theme').click();
     if (await page.locator('html').getAttribute('data-theme') !== theme) throw new Error(`theme did not switch to ${theme}`);
     for (const [state, [health, value, tone]] of Object.entries(expected)) {

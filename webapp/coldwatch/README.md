@@ -4,7 +4,7 @@ The dashboard is a separate **read-only** Apps Script project. It is not the cap
 
 ## Preview
 
-The private local preview is intentionally excluded from this public repository. `Index.html` is the deployable spatial application; it contains no embedded private photo, credentials or recipient addresses. To regenerate it, run `npm ci` and `npm run build` in `webapp/coldwatch/spatial`. The maintained legacy dashboard shell is in `spatial/base/Index.html`; do not edit the generated `Index.html` by hand.
+The private local preview is intentionally excluded from this public repository. `Index.html` is the deployable application, with the lightweight monitor shown first and the spatial view available through **3D spatial view**; it contains no embedded private photo, credentials or recipient addresses. To regenerate it, run `npm ci` and `npm run build` in `webapp/coldwatch/spatial`. The maintained legacy dashboard shell is in `spatial/base/Index.html`; do not edit the generated `Index.html` by hand.
 
 ## Deploy or update the dashboard project
 
@@ -25,3 +25,7 @@ The private local preview is intentionally excluded from this public repository.
 The main branch now includes same-frame publication, compatible with request receipt recovery and the bounded Xiaomi 404 retry. Update the original monitoring project's freezer_integrated_check.gs after deploying the compatible backend. Scheduled captures request the JPEG when FREEZER_CALIBRATION_FILE_ID is configured, unless FREEZER_TRIAL_SNAPSHOT_ENABLED=0. The same private JPEG is overwritten only after telemetry and alerts are committed. The dashboard's DASHBOARD_SNAPSHOT_FILE_ID must refer to that same file. Confirm TRIAL_SNAPSHOT_PUBLISHED and a matching latest log fingerprint. The dashboard labels older, unmatched and freshness-unconfirmed frames instead of presenting them as current. No extra camera capture or trigger is created. Continuous video is not implemented.
 
 This is an experimental system. Do not replace the independent laboratory alarm or monitoring system with it. Public dashboard data and any displayed camera snapshot can be copied or redistributed by visitors. Review image content and institutional policy before enabling public access.
+
+## Apps Script rendering compatibility
+
+Production starts with the independent 2D monitor. WebGL initializes only when the viewer selects **3D spatial view**. If WebGL 2 is unsupported, startup fails or the graphics context is lost, the monitor stays available or returns automatically. Reopen spatial view after graphics recovery. All licensed dependencies remain inline; no CDN or extra permission is required. The offline spatial demo keeps its original startup. The full engine remains in the HTML; download size is not reduced. Actual Apps Script deployment and physical-device testing are still required.
