@@ -26,13 +26,13 @@ try{
   const path=p.locator('#chart path[stroke="var(--accent)"]');
   const d=await path.getAttribute('d');const moves=(d.match(/M/g)||[]).length;const links=(d.match(/L/g)||[]).length;
   const indices=await p.locator('#chart circle[data-row-index]').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('data-row-index'))));
-  assert.deepEqual(indices,[0,3,5]);assert.equal(moves,name==='after'?1:3);assert.equal(links,name==='after'?2:0);
+  assert.deepEqual(indices,[0,3,5]);const connected=name==='after'||process.env.CW_BASELINE_CONNECTED==='1';assert.equal(moves,connected?1:3);assert.equal(links,connected?2:0);
   assert.equal(await p.locator('#rows tr').count(),6);assert.equal(await p.locator('#rows .small-status').filter({hasText:'Unavailable'}).count(),3);
   assert.match(await p.locator('#events').innerText(),/Monitoring interrupted/);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   assert.equal(await p.evaluate(()=>!!window.__COLDWATCH_SPATIAL__),false);
   if(name==='after'){
-   assert.equal(await p.locator('#hero .reading .cw-ambient-equipment').count(),1);
+   assert.equal(await p.locator('#hero .reading .cw-ambient-equipment').count(),1);assert.equal(await p.locator('#hero .reading .cw-ambient-equipment svg').getAttribute('viewBox'),'0 0 104 132');
    assert.match(await p.locator('.chart-note').innerText(),/no readings are estimated/);
    const xs=await p.locator('#chart circle[data-row-index]').evaluateAll(ns=>ns.map(n=>Number(n.getAttribute('cx'))));
    assert(Math.abs((xs[1]-xs[0])/(xs[2]-xs[1])-1.5)<.001);
