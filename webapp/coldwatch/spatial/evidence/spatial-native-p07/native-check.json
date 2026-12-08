@@ -1,0 +1,11 @@
+{
+  "synthetic": true,
+  "sourceCommit": "0a5dbbaaef3d66da5022f15dc77f3eee6a26357b",
+  "result": "NOT_VERIFIED",
+  "checks": [],
+  "fixtureSha256": "da98101c1c8b9ee9d251544e73b22211277736a1e46fe0f45efa97ec76063110",
+  "browser": "Chrome/158.0.8127.107",
+  "reason": "Connection to remote host was lost.",
+  "cleanup_warning": "Remote end closed connection without response",
+  "foregroundUnchanged": false
+}
