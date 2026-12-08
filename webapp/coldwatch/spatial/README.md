@@ -26,13 +26,14 @@ Build outputs:
 
 The browser suite exercises the Xiaomi Pad 8 Pro target at 1600 × 1068 and 1068 × 1600 CSS pixels with DPR 2, and the Infinix GT 50 Pro target at 612 × 1360 CSS pixels with DPR 2. This corresponds to their stated physical resolutions; Android Chrome has not yet been tested on either device.
 
-The apps-script artifact is 758,944 bytes (about 759 KB; 212,273 bytes gzip) in the current build. Three.js and GSAP are bundled into the HTML with their license notices; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
+The apps-script artifact is 760,151 bytes (about 760 KB; 212,742 bytes gzip) in the current build. Three.js and GSAP are bundled into the HTML with their license notices; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
 
 ## Architecture
 
 - `src/data/adapter.js` maps the existing response and health state into display state. It preserves source rows and threshold and does not manufacture a reading or decide whether to send an alert.
 - `src/app.js` owns the Three.js scene, procedural equipment geometry, spatial HUD, five workspaces, camera navigation, hotspots, chart, replay and visibility-aware rendering.
 - `src/navigation/workspaces.js` defines the five camera destinations.
+- `src/hud/hotspot-layout.js` places hotspot labels outside HUD panels and other labels when space permits.
 - `src/performance/quality.js` caps pixel ratio based on viewport size and available-device memory hints; `src/performance/context-recovery.js` defines the reduced-quality retry and fallback policy.
 - `src/styles.css` defines the spatial shell, tablet/mobile layout, accessibility and the 2D transition.
 - `scripts/package-build.mjs` injects the bundled CSS and JavaScript into the current `webapp/coldwatch/Index.html` shell. It preserves the shell’s monitoring code and places synthetic-mode bootstrap before that code only in the offline artifact.

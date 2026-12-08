@@ -4,6 +4,7 @@ import { adaptDashboard, validObservation } from '../src/data/adapter.js';
 import { WORKSPACES } from '../src/navigation/workspaces.js';
 import { chooseQuality } from '../src/performance/quality.js';
 import { contextRecoveryDecision } from '../src/performance/context-recovery.js';
+import { chooseHotspotPosition } from '../src/hud/hotspot-layout.js';
 
 test('dashboard adapter preserves runtime threshold and row data without inventing units/signs', () => {
   const rows = [
@@ -57,4 +58,17 @@ test('WebGL restoration retries at reduced quality and stops after repeated loss
   assert.deepEqual(contextRecoveryDecision(1), { action: 'retry', pixelRatio: 1, shadows: false });
   assert.deepEqual(contextRecoveryDecision(2), { action: 'retry', pixelRatio: 1, shadows: false });
   assert.deepEqual(contextRecoveryDecision(3), { action: 'fallback', pixelRatio: 1, shadows: false });
+});
+
+test('hotspot labels avoid HUD panels, one another and the stage edges', () => {
+  const hudRects = [{ left: 216, top: 120, right: 360, bottom: 180 }];
+  const first = chooseHotspotPosition({ x: 200, y: 150, width: 120, height: 28, stageWidth: 600, stageHeight: 400, rightSide: true, hudRects });
+  assert.notDeepEqual(first, [216, 136]);
+  const placed = [{ left: first[0], top: first[1], right: first[0] + 120, bottom: first[1] + 28 }];
+  const second = chooseHotspotPosition({ x: 200, y: 260, width: 120, height: 28, stageWidth: 600, stageHeight: 400, rightSide: true, placed });
+  assert.ok(second);
+  assert.ok(second[1] >= 82);
+  assert.ok(second[1] + 28 <= 400 - 8);
+  assert.ok(second[1] >= placed[0].bottom || second[1] + 28 <= placed[0].top);
+  assert.equal(chooseHotspotPosition({ x: 12, y: 83, width: 180, height: 30, stageWidth: 220, stageHeight: 160, rightSide: true }), null);
 });

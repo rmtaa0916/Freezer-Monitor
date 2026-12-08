@@ -28,6 +28,6 @@ Primary sources:
 
 ## Unverified research questions
 
-- Whether Apps Script's editor/deployment accepts this exact 759 KB inline HTML artifact in the connected project.
+- Whether Apps Script's editor/deployment accepts this exact 760 KB inline HTML artifact in the connected project.
 - Whether every target Android Chrome version permits stable WebGL2 rendering under the deployed HTML Service iframe.
 - Real device startup, frame interval, input latency, GPU memory and battery impact.

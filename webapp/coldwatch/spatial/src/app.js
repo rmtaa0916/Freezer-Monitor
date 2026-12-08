@@ -5,6 +5,7 @@ import { adaptDashboard, validObservation } from './data/adapter.js';
 import { WORKSPACES } from './navigation/workspaces.js';
 import { chooseQuality } from './performance/quality.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
+import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -75,6 +76,7 @@ let navigationStartedAt = null;
 const longTasks = [];
 let quality = chooseQuality();
 const raycaster = new THREE.Raycaster();
+const hotspotOcclusionRaycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const solidMeshes = [];
 const hotspotObjects = new Map();
@@ -204,12 +206,12 @@ function onResize() {
 }
 
 function renderFrame() {
-  renderHandle = 0; if (disposed || document.hidden || !renderer) return;
+  renderHandle = 0; if (disposed || document.hidden || !renderer || root.dataset.renderer !== 'ready') return;
   const now = performance.now(); if (lastFrameAt) { frameIntervals.push(now - lastFrameAt); if (frameIntervals.length > 500) frameIntervals.shift(); } lastFrameAt = now;
   const moving = controls.update(); renderer.render(scene, camera); positionHotspots();
   if (moving) invalidate();
 }
-function invalidate() { if (!disposed && !recoveryExhausted && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
@@ -253,17 +255,29 @@ function onPointerUp(event) {
 function positionHotspots() {
   if (!camera || !freezer) return;
   const rect = root.getBoundingClientRect();
+  const hudRects = ['.cw-topbar', '.cw-scene-title', '.cw-panel', '.cw-readout', '.cw-instrument-label', '.cw-axis-label', '.cw-workspaces', '.cw-view-controls', '.cw-orbit-hint']
+    .map(selector => root.querySelector(selector))
+    .filter(element => element && !element.hidden && getComputedStyle(element).display !== 'none')
+    .map(element => { const box = element.getBoundingClientRect(); return { left: box.left - rect.left, top: box.top - rect.top, right: box.right - rect.left, bottom: box.bottom - rect.top }; })
+    .filter(box => box.right > box.left && box.bottom > box.top);
+  const placed = [];
   for (const spec of hotspotSpecs) {
     const marker = hotspotObjects.get(spec.id); const world = marker.getWorldPosition(new THREE.Vector3());
     const screen = world.clone().project(camera); const x = (screen.x + 1) * .5 * rect.width; const y = (-screen.y + 1) * .5 * rect.height;
     let visible = screen.z > -1 && screen.z < 1 && x > 10 && x < rect.width - 10 && y > 10 && y < rect.height - 10;
     if (visible) {
-      const direction = world.clone().sub(camera.position).normalize(); raycaster.set(camera.position, direction); raycaster.far = camera.position.distanceTo(world) - .08;
-      visible = raycaster.intersectObjects(solidMeshes, false).length === 0;
+      const direction = world.clone().sub(camera.position).normalize(); hotspotOcclusionRaycaster.set(camera.position, direction); hotspotOcclusionRaycaster.far = camera.position.distanceTo(world) - .08;
+      visible = hotspotOcclusionRaycaster.intersectObjects(solidMeshes, false).length === 0;
     }
     let label = hotspotLabels.get(spec.id);
     if (!label) { label = document.createElement('button'); label.type = 'button'; label.className = 'cw-hotspot'; label.dataset.hotspot = spec.id; label.textContent = spec.label; label.addEventListener('click', () => showHotspot(spec.id)); $('.cw-hotspots').append(label); hotspotLabels.set(spec.id, label); }
-    label.hidden = !visible; if (visible) label.style.transform = `translate(${Math.round(x + (x > rect.width * .65 ? -125 : 16))}px, ${Math.round(y - 12)}px)`;
+    label.hidden = !visible;
+    if (!visible) continue;
+    const width = label.offsetWidth, height = label.offsetHeight;
+    const position = chooseHotspotPosition({ x, y, width, height, stageWidth: rect.width, stageHeight: rect.height, rightSide: x < rect.width * .6, hudRects, placed });
+    if (!position) { label.hidden = true; continue; }
+    const [left, top] = position; label.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    placed.push({ left, top, right: left + width, bottom: top + height });
   }
 }
 
