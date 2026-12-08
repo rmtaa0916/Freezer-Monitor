@@ -1,0 +1,21 @@
+{
+  "candidateSha256": "0ccaeb8ad77927d9abfb01b8d0bd5df1ef876470d675b11b550029051f882a95",
+  "candidateBytes": 1094491,
+  "engineSha256": "6981176c778c27377f99e982e7638ebf771f4cbb8996b3fcd79710a2722b7583",
+  "classicScriptsParsed": 3,
+  "offlineAudit": "PASS",
+  "backendUnchanged": {
+    "Code.gs": {
+      "gitBlob": "e6c0c2700175044087d9d65f44c9af7d52ac7a81",
+      "sha256": "483dc81bd804f2cd1e43086d4e171f62998a8407ae7e18016de3bd337effb3b5"
+    },
+    "appsscript.json": {
+      "gitBlob": "71933a696ffd265d7c249e83d0321f44a4206503",
+      "sha256": "01fab01b658fd36395693d727179b4739b1ce16c8a146732cd0a4205461f6681"
+    }
+  },
+  "rollbackIndexGitBlob": "7ebd4ff6a71d7f134e65281b5d28ecbaf6a3d2f4",
+  "rollbackCommit": "3615fb421d3f7cd5bc68705dcd451d549eec5582",
+  "stagingDeployment": "not performed; requires restricted authorized staging project",
+  "liveReadingsUsed": false
+}

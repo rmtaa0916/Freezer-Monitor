@@ -1,6 +1,6 @@
 # Coldwatch Spatial
 
-An experimental 3D presentation layer for the existing Coldwatch Apps Script dashboard. The WebGL scene is decorative and interactive; all operational status and history continue to come from the current dashboard response. The freezer is a procedural conceptual exterior visualization, not validated Haier CAD.
+A spatial-first experimental candidate for the existing Coldwatch Apps Script dashboard. All operational readings, health and evidence come from the existing dashboard response; WebGL is an interactive illustrative model, not an independent instrument. The freezer is a procedural conceptual exterior visualization, not validated Haier CAD.
 
 ## Build and preview
 
@@ -26,9 +26,9 @@ Build outputs:
 - `evidence/screenshots/`: browser-rendered layouts and interaction states. These are viewport simulations, not physical-device captures.
 - `evidence/performance-report.json`: headless renderer status and whether valid performance measurements were available.
 
-The browser suite exercises the Xiaomi Pad 8 Pro target at 1600 × 1068 and 1068 × 1600 CSS pixels with DPR 2, and the Infinix GT 50 Pro target at 612 × 1360 CSS pixels with DPR 2. This corresponds to their stated physical resolutions; Android Chrome has not yet been tested on either device.
+The browser suite exercises the Xiaomi Pad 8 Pro target at 1600 × 1068 and 1068 × 1600 CSS pixels with DPR 2, and the Infinix GT 50 Pro target at 612 × 1360 CSS pixels with DPR 2. This corresponds to their stated physical resolutions; Native tablet Chrome rendered and captured the earlier review build; corrected portrait-build evidence is recorded separately in the release evidence directories. Physical phone acceptance remains pending.
 
-The apps-script artifact is 760,151 bytes (about 760 KB; 212,742 bytes gzip) in the current build. Three.js and GSAP are bundled into the HTML with their license notices; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
+The Apps Script artifact is measured in dist/build-report.json; see the release package audit for its exact SHA-256 and byte count. Three.js and GSAP are bundled into the HTML with their license notices; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
 
 ## Architecture
 
@@ -40,9 +40,9 @@ The apps-script artifact is 760,151 bytes (about 760 KB; 212,742 bytes gzip) in 
 - `src/styles.css` defines the spatial shell, tablet/mobile layout, accessibility and the 2D transition.
 - `scripts/package-build.mjs` injects the bundled CSS and JavaScript into `base/Index.html`, then writes the production artifact both to `dist/apps-script/Index.html` and the canonical `webapp/coldwatch/Index.html`. This prevents the repository's normal Apps Script entry point from remaining on the conventional dashboard after a spatial build. Synthetic mode is enabled only in the offline artifact.
 
-The incoming dashboard event carries the already-derived frontend health state. The spatial scene changes its light tone from that state; no WebGL code sends alerts. The instrument face shows the exact recognized two digits only when the existing dashboard marks the newest observation current and advisory. It displays no inferred minus sign or unit. Historical unavailable rows remain gaps in the trend. Duplicate timestamps remain distinct through row-index selection.
+The incoming dashboard event carries the already-derived frontend health state. The spatial scene changes its light tone from that state; no WebGL code sends alerts. The live HUD and model face show signed Celsius only for current advisory observations; the negative sign is inferred from freezer context, not independently OCR-validated. Unavailable observations are excluded from plotted series but retained in reading history and evidence. No intermediate readings are manufactured. Historical selection retains exact observation identity or clears ambiguity.
 
-The legacy dashboard remains in the document so its current controls and code remain available. `2D MONITOR` reveals its history filters, chart, camera viewer and CSV export. If WebGL2 initialization fails or the context is lost, the panel offers the same fallback. A restored context first retries at DPR 1 with shadows disabled; after three context losses, rendering stops and the fallback remains active. On hidden tabs the spatial render loop stops; replay pauses.
+The spatial interface starts automatically in the candidate. The legacy dashboard remains an independent fallback; its hidden chart and history are not repeatedly rendered during spatial operation. `2D MONITOR` reveals its history filters, chart, camera viewer and CSV export. If WebGL2 initialization fails or the context is lost, the panel offers the same fallback. A restored context first retries at DPR 1 with shadows disabled; after three context losses, rendering stops and the fallback remains active. On hidden tabs the spatial render loop stops; replay pauses.
 
 ## Apps Script integration
 
@@ -62,7 +62,7 @@ The checked-in Apps Script manifest currently states anonymous web-app access. T
 
 The renderer uses Three.js WebGL2 and OrbitControls. It starts with a bounded device-pixel ratio, low-poly boxes/cylinders and at most a 1024² shadow map. Rendering is on demand, except while camera damping/navigation is active. The renderer exposes frame interval percentiles, draw calls, triangles, textures, estimated display-canvas texture bytes, startup/navigation time and long-task summaries through `window.__COLDWATCH_SPATIAL__.performanceSnapshot()`.
 
-The current sandboxed headless Chromium build can initialize WebGL through SwiftShader, but the context is repeatedly lost during startup and the app correctly switches to its accessible 2D fallback. Its screenshots therefore do not show a successful 3D render, and its frame timings are not valid performance evidence. Physical Android WebGL behavior and performance require the target device. Do not interpret the headless fallback screenshots as 3D render evidence.
+The current sandboxed headless Chromium build can initialize WebGL through SwiftShader, but the context is repeatedly lost during startup and the app correctly switches to its accessible 2D fallback. Its screenshots therefore do not show a successful 3D render, and its frame timings are not valid performance evidence. A previous physical Android session measured zero redraws in a two-second idle sample and active frame-interval statistics; the corrected portrait artifact requires its own acceptance evidence. These are short observations, not sustained battery or GPU completion measurements. Do not interpret the headless fallback screenshots as 3D render evidence.
 
 ## Testing
 
@@ -71,3 +71,7 @@ The current sandboxed headless Chromium build can initialize WebGL through Swift
 - `python tests/coldwatch_ui_smoke.py --spatial --chromium /usr/bin/chromium` extends the existing 144-case dashboard smoke matrix to the generated Apps Script bundle and checks that the spatial readout follows each monitoring state. It requires Python Playwright; the default command still targets the original 2D dashboard.
 
 Browser screenshots are synthetic and contain no live sheet values or private snapshots. The headless Chromium environment was not a physical Android performance test.
+
+## Release review checkpoint
+
+The candidate HTML is not deployed. See evidence/spatial-release-q05/package-audit.json for exact packaging integrity and rollback provenance. The restricted Apps Script staging deployment, live-data verification and production approval are separate gates. Do not copy anonymous access settings into staging.
