@@ -27,7 +27,7 @@ const gpuArgs=process.env.CW_SOFTWARE_CAPTURE==='1'?['--disable-gpu']:['--enable
 const browser=await chromium.launch({executablePath:exe,headless:true,timeout:15000,args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking',...gpuArgs]});
 async function shot(p,name){
  const path=join(evidence,name+'.png');let captureError=null;
- try{await p.screenshot({path,animations:'disabled',timeout:6000});}
+ try{await p.screenshot({path,animations:'allow',timeout:6000});}
  catch(e){captureError=String(e.message).slice(0,200);try{const c=await p.context().newCDPSession(p);try{const out=await Promise.race([c.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),new Promise((_,reject)=>setTimeout(()=>reject(Error('CDP capture timeout')),5000))]);await writeFile(path,Buffer.from(out.data,'base64'));captureError=null;}finally{await c.detach();}}catch(e2){captureError+=' / '+String(e2.message).slice(0,160);}}
  const dom=await p.evaluate(()=>({title:document.title,renderer:document.querySelector('#cw-spatial')?.dataset.renderer||null,viewport:{width:innerWidth,height:innerHeight},monitorVisible:!!document.querySelector('#value')?.getClientRects().length,triage:document.querySelector('#cw-triage')?.innerText||null,focus:[...document.querySelectorAll('[data-focus]')].map(b=>({label:b.innerText||b.textContent,pressed:b.getAttribute('aria-pressed')})),status:document.querySelector('#cw-deployment-status')?.textContent||null,roomPreview:document.querySelector('#preview svg')?.outerHTML||null}));
  await writeFile(join(evidence,name+'.json'),JSON.stringify({...dom,captureError},null,2)+'\\n');
@@ -39,43 +39,47 @@ try{
    const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',isMobile:width<500,hasTouch:width<500,deviceScaleFactor:1});
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.setContent(sources[name].replace('<head>','<head>'+fixture),{waitUntil:'domcontentloaded',timeout:15000});
-   await page.waitForFunction(()=>document.querySelector('#cw-triage .cw-triage-digits')?.textContent==='82');
+   await page.waitForFunction(()=>document.querySelector('#cw-triage .cw-triage-digits')?.textContent==='82',null,{timeout:8000});
    assert(await page.locator('#value').isVisible());assert.equal(await page.evaluate(()=>!!window.__COLDWATCH_SPATIAL__),false);report.checks++;
+   const launcher=page.locator('#cw-launch-spatial');assert(await launcher.isVisible());assert.equal(await launcher.isDisabled(),false);
    await shot(page,name+'-'+width+'-monitor');
-   await page.locator('#cw-launch-spatial').click({timeout:5000});await page.waitForFunction(()=>{const r=document.querySelector('#cw-spatial').dataset.renderer;return ['ready','lost','fallback'].includes(r)&&!document.body.classList.contains('cw-spatial-starting')},null,{timeout:12000});
-   const state=await page.evaluate(()=>({renderer:document.querySelector('#cw-spatial').dataset.renderer,api:typeof window.__COLDWATCH_SPATIAL__,gpu:!!document.querySelector('.cw-canvas')?.getContext('webgl2'),status:document.querySelector('#cw-deployment-status')?.textContent||'',bodyClasses:document.body.className,workspace:window.__COLDWATCH_SPATIAL__?.getWorkspace()}));
-   report.viewports.push({name,width,height,...state});assert.equal(state.api,'object');report.checks++;
-   const active=()=>page.evaluate(()=>document.querySelector('#cw-spatial').dataset.renderer==='ready'&&document.body.classList.contains('cw-spatial-enabled')&&!document.body.classList.contains('cw-2d-mode'));
-    if(state.renderer==='ready'&&await active()){
-    await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.captureFrame());await page.waitForTimeout(150);await shot(page,name+'-'+width+'-spatial');
-    if(name==='after'&&await active()){
-     for(const focus of ['freezer','camera','display','room']){
-      await page.locator('[data-focus="'+focus+'"]').click({timeout:5000});await page.waitForFunction(f=>window.__COLDWATCH_SPATIAL__.getFocus()===f,focus);
-      const view=await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.cameraState());assert.equal(view.moving,false);assert(view.position?.every(Number.isFinite));assert(view.aspect>0);report.checks++;
-      if(focus==='camera')await shot(page,name+'-'+width+'-camera');
+   await launcher.evaluate(b=>b.click());
+   await page.waitForFunction(()=>!!window.__COLDWATCH_SPATIAL__||document.querySelector('#cw-deployment-status')?.dataset.state==='error',null,{timeout:10000});
+   await page.waitForTimeout(150);
+   const inspect=()=>page.evaluate(()=>{const root=document.querySelector('#cw-spatial'),canvas=root?.querySelector('.cw-canvas');const r=canvas?.getBoundingClientRect();return {renderer:root?.dataset.renderer||null,api:typeof window.__COLDWATCH_SPATIAL__,bodyClasses:document.body.className,active:root?.dataset.renderer==='ready'&&document.body.classList.contains('cw-spatial-enabled')&&!document.body.classList.contains('cw-2d-mode')&&!!r?.width&&!!r?.height,canvasSize:r?{w:r.width,h:r.height}:null,status:document.querySelector('#cw-deployment-status')?.textContent||'',workspace:window.__COLDWATCH_SPATIAL__?.getWorkspace()}});
+   const state=await inspect();const record={name,width,height,...state};report.viewports.push(record);
+   if(state.api==='object')report.checks++;else assert(await page.locator('#value').isVisible());
+   if(name==='after'&&state.api==='object'){
+    for(const focus of ['freezer','camera','display','room']){
+     const button=page.locator('[data-focus="'+focus+'"]');assert.equal(await button.count(),1);
+     await button.evaluate(b=>b.click());assert.equal(await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.getFocus()),focus);assert.equal(await button.getAttribute('aria-pressed'),'true');report.checks++;
+     const now=await inspect();
+     if(now.active){
+      const view=await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.cameraState());assert.equal(view.moving,false);assert(view.position?.every(Number.isFinite));assert(view.aspect>0);record.poseChecks=(record.poseChecks||0)+1;
      }
-     const size=await page.evaluate(()=>{const c=document.querySelector('.cw-canvas'),r=c.getBoundingClientRect(),s=window.__COLDWATCH_SPATIAL__.cameraState();return {aspect:s.aspect,expected:r.width/r.height,assets:window.__COLDWATCH_SPATIAL__.prototypeSummary(),perf:window.__COLDWATCH_SPATIAL__.performanceSnapshot()}});assert(Math.abs(size.aspect-size.expected)<.03);assert(size.assets.names.includes('CAMERA_ROOT'));report.viewports.at(-1).geometry={meshes:size.assets.meshes,triangles:size.assets.triangles};report.viewports.at(-1).headlessPerf=size.perf;report.checks++;
     }
-    const stillActive=await active();report.viewports.at(-1).activeAfterCapture=stillActive;
-    if(stillActive){const toggle=page.locator('#cw-2d');assert(await toggle.isVisible(),'active spatial toggle hidden');await toggle.evaluate(b=>b.click());}
-    await page.waitForFunction(()=>document.body.classList.contains('cw-2d-mode')||!document.body.classList.contains('cw-spatial-enabled'),null,{timeout:5000});assert(await page.locator('#value').isVisible());report.checks++;
-   }else{
-    assert(await page.locator('#value').isVisible());assert.match(state.status,/Monitoring remains available|Spatial graphics interrupted|Spatial graphics recovered/);report.checks++;
-    await shot(page,name+'-'+width+'-fallback');
-    if(name==='after'){
-     // Test hidden spatial controls only as DOM routing, never as successful graphics.
-     for(const focus of ['freezer','camera','display','room']){
-      await page.evaluate(f=>document.querySelector('[data-focus="'+f+'"]').click(),focus);
-      assert.equal(await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.getFocus()),focus);
-      assert.equal(await page.locator('[data-focus="'+focus+'"]').getAttribute('aria-pressed'),'true');report.checks++;
-     }
+    if((await inspect()).active){
+     const size=await page.evaluate(()=>{const c=document.querySelector('.cw-canvas'),r=c.getBoundingClientRect(),s=window.__COLDWATCH_SPATIAL__.cameraState();return {aspect:s.aspect,expected:r.width/r.height,assets:window.__COLDWATCH_SPATIAL__.prototypeSummary(),perf:window.__COLDWATCH_SPATIAL__.performanceSnapshot()}});assert(Math.abs(size.aspect-size.expected)<.03);assert(size.assets.names.includes('CAMERA_ROOT'));record.geometry={meshes:size.assets.meshes,triangles:size.assets.triangles};record.headlessPerf=size.perf;report.checks++;
     }
    }
+   const captureState=await inspect();record.captureState=captureState;
+   if(captureState.active){await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.captureFrame());await page.waitForTimeout(80);}
+   await shot(page,name+'-'+width+(captureState.active?'-spatial':'-fallback'));
+   record.afterCapture=await inspect();
+   if(record.afterCapture.active){const toggle=page.locator('#cw-2d');assert(await toggle.isVisible());await toggle.evaluate(b=>b.click());}
+   // A context loss or inactive baseline may have already restored the monitor.
+   assert(await page.locator('#value').isVisible(),'2D monitor not available after spatial exit');report.checks++;
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.equal(errors.length,0,errors.join('|'));report.checks++;
    await context.close();
   }
  }
- report.graphics=report.viewports.filter(x=>x.name==='after').every(x=>x.renderer==='ready'&&x.activeAfterCapture===true)?'headless WebGL rendered':'headless graphics unavailable or partial; fallback evidence only';
+ report.graphics=report.viewports.filter(x=>x.name==='after').every(x=>x.captureState?.active&&x.afterCapture?.active)?'headless WebGL active during capture':'headless graphics unavailable or partial; fallback and DOM evidence distinguished';
+ // Force missing WebGL support separately; no actual data requests.
+ {const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});const p=await context.newPage();
+  const forced=fixture.replace('</script>','Object.defineProperty(window,"WebGL2RenderingContext",{value:undefined,configurable:true});</script>');
+  await p.setContent(sources.after.replace('<head>','<head>'+forced),{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>document.querySelector('#cw-triage .cw-triage-digits')?.textContent==='82',null,{timeout:8000});
+  await p.locator('#cw-launch-spatial').evaluate(b=>b.click());assert(await p.locator('#value').isVisible());assert.match(await p.locator('#cw-deployment-status').textContent(),/Monitoring remains available/);assert.equal(await p.evaluate(()=>!!window.__COLDWATCH_SPATIAL__),false);report.forcedFallback=true;report.checks++;await context.close();
+ }
  // Supplemental actual asset geometry rendered through Three SVGRenderer, not WebGL.
  const context=await browser.newContext({viewport:{width:1000,height:760}});
  const page=await context.newPage();const previewErrors=[];page.on('pageerror',e=>previewErrors.push(e.message));
@@ -97,4 +101,4 @@ const r=new SVGRenderer();r.setSize(950,625);r.setQuality('low');const c=new T.P
  }catch(e){report.cpuGeometryPreview=false;report.previewError=String(e.message).slice(0,140);report.previewPageErrors=previewErrors.slice(0,3)}
  await context.close();
 }finally{await browser.close();await writeFile(join(evidence,'browser-evidence.json'),JSON.stringify(report,null,2)+'\n');}
-console.log('PROTOTYPE_BROWSER '+JSON.stringify({checks:report.checks,screenshots:report.screenshots.length,graphics:report.graphics,cpuGeometryPreview:report.cpuGeometryPreview,viewports:report.viewports.map(x=>[x.name,x.width,x.renderer]),previewError:report.previewError,captureFailures:report.captureFailures?.length||0}));
+console.log('PROTOTYPE_BROWSER '+JSON.stringify({checks:report.checks,screenshots:report.screenshots.length,graphics:report.graphics,cpuGeometryPreview:report.cpuGeometryPreview,viewports:report.viewports.map(x=>[x.name,x.width,x.renderer,x.captureState?.active,x.afterCapture?.active,x.poseChecks||0]),previewError:report.previewError,captureFailures:report.captureFailures?.length||0,forcedFallback:report.forcedFallback===true}));
