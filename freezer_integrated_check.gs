@@ -710,8 +710,8 @@ function freezerEmailContent_(kind,x){
   var title=temp?'Temperature alert':test?'Notification test':loss?'Camera monitoring interrupted':'Camera monitoring restored';
   var accent=temp?'#b91c1c':loss?'#a16207':test?'#1d4ed8':'#047857';
   var pale=temp?'#fef2f2':loss?'#fffbeb':test?'#eff6ff':'#ecfdf5';
-  var big=temp?String(x.value):test?'TEST':loss?'UNAVAILABLE':'RESTORED';
-  var subtitle=temp?'Camera reading · unverified':test?'Test only — no actual alert':loss?'No usable reading for at least 15 minutes':'Usable camera readings have resumed';
+  var big=temp?'-'+x.value+'°C':test?'TEST':loss?'UNAVAILABLE':'RESTORED';
+  var subtitle=temp?'Estimated temperature from camera':test?'Test only — no actual alert':loss?'No usable reading for at least 15 minutes':'Usable camera readings have resumed';
   var message=temp?'Check the freezer immediately using the independent thermometer. Follow your laboratory’s response procedure if needed.':test?'This message confirms the notification route. No action is required.':loss?'Check the freezer using the independent thermometer, then check the camera and connection. A missing reading does not confirm a temperature excursion.':'Continue routine freezer checks using the independent thermometer.';
   var footer='Camera-based advisory only. Continue official freezer monitoring.';
   var url='https://docs.google.com/spreadsheets/d/'+x.spreadsheetId+'/edit';
@@ -722,7 +722,7 @@ function freezerEmailContent_(kind,x){
     if(month)clock=month+' '+Number(m[3])+', '+m[1]+' · '+(Number(m[4])%12||12)+':'+m[5]+':'+m[6]+' '+(Number(m[4])<12?'AM':'PM')+' PHT';
   }
   var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
-  var details=temp?metric('Alert threshold',x.threshold+' or lower')+metric('Captured at',clock):test?metric('Test reference',x.id||''):clock!=='Unavailable'?metric('Observed at',clock):'';
+  var details=temp?metric('Alert threshold','-'+x.threshold+'°C or warmer')+metric('Captured at',clock):test?metric('Test reference',x.id||''):clock!=='Unavailable'?metric('Observed at',clock):'';
   var html='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">'+
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:16px 10px">'+
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid #dbe3ed;border-radius:12px;overflow:hidden">'+
@@ -734,8 +734,8 @@ function freezerEmailContent_(kind,x){
     '<p style="font-size:15px;line-height:1.55;margin:18px 0;color:#334155">'+esc(message)+'</p>'+
     '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:13px 16px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">View monitoring log &rarr;</a></td></tr></table>'+
     '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:16px 0 0">'+esc(footer)+'</p></td></tr></table></td></tr></table></body></html>';
-  var subject=temp?'Freezer alert: '+x.value+' (threshold reached)':test?'Freezer Monitor — notification test '+(x.id||''):'Freezer Monitor — '+(loss?'camera monitoring interrupted':'camera monitoring restored');
-  var body=title+'\n\n'+(temp?'Camera reading: '+x.value+' (unverified)\nAlert threshold: '+x.threshold+' or lower\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+'\n\nMonitoring log: '+url+'\n\n'+footer;
+  var subject=temp?'Freezer alert: -'+x.value+'°C (threshold reached)':test?'Freezer Monitor — notification test '+(x.id||''):'Freezer Monitor — '+(loss?'camera monitoring interrupted':'camera monitoring restored');
+  var body=title+'\n\n'+(temp?'Estimated temperature: -'+x.value+'°C\nAlert threshold: -'+x.threshold+'°C or warmer\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+'\n\nMonitoring log: '+url+'\n\n'+footer;
   return {subject:subject,body:body,htmlBody:html};
 }
 
