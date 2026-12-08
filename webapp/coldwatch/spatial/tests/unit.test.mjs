@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { adaptDashboard, validObservation } from '../src/data/adapter.js';
 import { WORKSPACES } from '../src/navigation/workspaces.js';
 import { chooseQuality } from '../src/performance/quality.js';
+import { contextRecoveryDecision } from '../src/performance/context-recovery.js';
 
 test('dashboard adapter preserves runtime threshold and row data without inventing units/signs', () => {
   const rows = [
@@ -50,4 +51,10 @@ test('five spatial workspaces have distinct camera routes', () => {
 test('quality preset caps pixel ratio on large or memory-limited screens', () => {
   assert.deepEqual(chooseQuality({ width: 3200, height: 2136, dpr: 3, memory: 8 }), { name: 'balanced', pixelRatio: 1.3, shadows: false });
   assert.deepEqual(chooseQuality({ width: 1440, height: 900, dpr: 2, memory: 16 }), { name: 'ultra', pixelRatio: 2, shadows: true });
+});
+
+test('WebGL restoration retries at reduced quality and stops after repeated losses', () => {
+  assert.deepEqual(contextRecoveryDecision(1), { action: 'retry', pixelRatio: 1, shadows: false });
+  assert.deepEqual(contextRecoveryDecision(2), { action: 'retry', pixelRatio: 1, shadows: false });
+  assert.deepEqual(contextRecoveryDecision(3), { action: 'fallback', pixelRatio: 1, shadows: false });
 });

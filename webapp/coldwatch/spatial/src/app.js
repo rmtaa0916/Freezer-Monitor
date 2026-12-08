@@ -4,6 +4,7 @@ import { gsap } from 'gsap';
 import { adaptDashboard, validObservation } from './data/adapter.js';
 import { WORKSPACES } from './navigation/workspaces.js';
 import { chooseQuality } from './performance/quality.js';
+import { contextRecoveryDecision } from './performance/context-recovery.js';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -63,6 +64,9 @@ let replayPlaying = false;
 let selectedRow = null;
 let selectedRowIndex = null;
 let disposed = false;
+let contextLossCount = 0;
+let recoveryQualityApplied = false;
+let recoveryExhausted = false;
 let lastFrameAt = 0;
 let frameIntervals = [];
 let startupMs = null;
@@ -205,15 +209,35 @@ function renderFrame() {
   const moving = controls.update(); renderer.render(scene, camera); positionHotspots();
   if (moving) invalidate();
 }
-function invalidate() { if (!disposed && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function invalidate() { if (!disposed && !recoveryExhausted && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
     if (renderHandle) cancelAnimationFrame(renderHandle); renderHandle = 0; lastFrameAt = 0;
   } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
-function onContextLost(event) { event.preventDefault(); cancelAnimationFrame(renderHandle); renderHandle = 0; root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false; $('#cw-live-status').textContent = 'Spatial renderer paused after graphics context loss.'; }
-function onContextRestored() { root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true; invalidate(); }
+function onContextLost(event) {
+  event.preventDefault(); contextLossCount++;
+  cancelAnimationFrame(renderHandle); renderHandle = 0;
+  root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false;
+  $('#cw-live-status').textContent = 'Spatial renderer paused after graphics context loss. Monitoring readings remain available.';
+}
+function onContextRestored() {
+  const decision = contextRecoveryDecision(contextLossCount);
+  if (decision.action === 'fallback') {
+    recoveryExhausted = true;
+    root.dataset.renderer = 'fallback'; $('.cw-webgl-fallback').hidden = false;
+    $('#cw-live-status').textContent = 'Spatial rendering stopped after repeated graphics context loss. The 2D monitor remains available.';
+    return;
+  }
+  if (!recoveryQualityApplied && renderer) {
+    quality = { ...quality, name: 'recovery', pixelRatio: Math.min(quality.pixelRatio, decision.pixelRatio), shadows: decision.shadows };
+    renderer.setPixelRatio(quality.pixelRatio); renderer.shadowMap.enabled = false;
+    scene.traverse(object => { if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; } if (object.isLight) object.castShadow = false; });
+    renderer.setSize(root.clientWidth, root.clientHeight, false); recoveryQualityApplied = true;
+  }
+  root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true; invalidate();
+}
 
 let pointerStart = null;
 function onPointerDown(event) { pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
@@ -431,10 +455,10 @@ function applyState(state) {
 function clockUpdate() { $('#cw-clock').textContent = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) + ' PHT'; }
 function percentile(values, p) { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]; }
 function performanceSnapshot() {
-  const sorted = [...frameIntervals]; const result = { quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, frameCount: sorted.length, p50Ms: percentile(sorted, .5), p95Ms: percentile(sorted, .95), p99Ms: percentile(sorted, .99), triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
+  const sorted = [...frameIntervals]; const result = { quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, frameCount: sorted.length, p50Ms: percentile(sorted, .5), p95Ms: percentile(sorted, .95), p99Ms: percentile(sorted, .99), triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
   window.__COLDWATCH_SPATIAL_PERF__ = result; return result;
 }
-function captureFrame() { if (renderer && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
+function captureFrame() { if (renderer && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
 
 function use2d() { document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode'); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }

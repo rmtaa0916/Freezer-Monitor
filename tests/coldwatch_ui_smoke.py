@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline-only Coldwatch browser smoke test. Requires Python Playwright and Chromium.
 Run from repo root: python tests/coldwatch_ui_smoke.py --chromium /usr/bin/chromium
+Add --spatial to exercise the generated Apps Script presentation as well.
 No real Google account, backend, network data, or camera images are used.
 """
 import argparse
@@ -31,11 +32,13 @@ EXPECTED = {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--html', type=Path, default=Path('webapp/coldwatch/Index.html'))
+    parser.add_argument('--html', type=Path, help='HTML artifact to exercise; defaults to the existing dashboard or generated spatial artifact')
+    parser.add_argument('--spatial', action='store_true', help='Exercise the generated Apps Script-compatible spatial bundle and its existing 2D dashboard')
     parser.add_argument('--chromium', help='Path to locally installed Chromium; omit for Playwright bundled browser')
     parser.add_argument('--screenshots', type=Path, help='Optional local synthetic screenshots directory')
     args = parser.parse_args()
-    html = args.html.read_text(encoding='utf-8')
+    default_html = Path('webapp/coldwatch/spatial/dist/apps-script/Index.html') if args.spatial else Path('webapp/coldwatch/Index.html')
+    html = (args.html or default_html).read_text(encoding='utf-8')
     if '<head>' not in html:
         raise ValueError('Expected the Coldwatch HTML head')
     fixture = html.replace('<head>', '<head><script>' + MOCK + '</script>', 1)
@@ -72,6 +75,10 @@ def main():
                             expect(page.locator('#cameraImage')).to_be_hidden()
                             expect(page.locator('#cameraOverlay')).to_be_hidden()
                             expect(page.locator('#zoomCamera')).to_be_disabled()
+                            if args.spatial:
+                                expect(page.locator('#cw-value')).to_have_text(value)
+                                expect(page.locator('#cw-reading-state')).to_have_text(health)
+                                expect(page.locator('#cw-signal')).to_contain_text('CONNECTION LOST' if state == 'error' else health.upper())
                             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (width, theme, state, 'overflow')
                             assert not errors and not blocked, (errors, blocked)
                             if args.screenshots and state in ('normal','critical','unavailable'):
@@ -79,7 +86,7 @@ def main():
                                 page.screenshot(path=str(args.screenshots/f'{width}-{theme}-{motion}-{state}.png'), full_page=True, animations='disabled')
                             total += 1
                         ctx.close()
-            print(json.dumps({'browser':browser.version,'cases_passed':total,'data':'synthetic only','scope':'offline checkout HTML, mock Apps Script; not production integration'}))
+            print(json.dumps({'browser':browser.version,'cases_passed':total,'data':'synthetic only','scope':'spatial Apps Script bundle and its 2D dashboard' if args.spatial else 'offline checkout HTML, mock Apps Script; not production integration'}))
         finally:
             browser.close()
 

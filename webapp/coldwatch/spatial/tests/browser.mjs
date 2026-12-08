@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -7,6 +7,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artifact = resolve(root, 'dist/Coldwatch-Spatial.html');
 const evidence = resolve(root, 'evidence/screenshots');
 await mkdir(evidence, { recursive: true });
+const artifactSource = await readFile(artifact, 'utf8');
+for (const notice of ['The MIT License', 'GSAP 3.15.1', 'gsap.com/standard-license']) {
+  if (!artifactSource.includes(notice)) throw new Error(`Generated HTML is missing a bundled dependency notice: ${notice}`);
+}
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-webgl', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const failures = [];
 const capture = async (name, viewport, options = {}) => {
@@ -25,7 +29,7 @@ try {
   const { context, page } = await capture('desktop', { width: 1440, height: 1000 }, { dpr: 1.25 });
   const initial = await page.evaluate(() => {
     const gl = document.querySelector('.cw-canvas').getContext('webgl2');
-    return { title: document.title, workspace: window.__COLDWATCH_SPATIAL__.getWorkspace(), renderer: document.querySelector('#cw-spatial').dataset.renderer, fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, gl: !!gl, contextLost: gl?.isContextLost() ?? true, sample: document.querySelector('#cw-value').textContent, alert: document.querySelector('#cw-reading-state').textContent };
+    return { title: document.title, workspace: window.__COLDWATCH_SPATIAL__.getWorkspace(), renderer: document.querySelector('#cw-spatial').dataset.renderer, fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, gl: !!gl, contextLost: gl?.isContextLost() ?? true, contextRecovery: window.__COLDWATCH_SPATIAL__.performanceSnapshot(), sample: document.querySelector('#cw-value').textContent, alert: document.querySelector('#cw-reading-state').textContent };
   });
   if (initial.workspace !== 'overview' || initial.sample === '—') throw new Error(`Offline synthetic bootstrap failed: ${JSON.stringify(initial)}`);
   if (initial.renderer === 'ready' && initial.gl && !initial.contextLost) {
@@ -151,6 +155,40 @@ try {
   if (appErrors.length) throw new Error(`Apps Script fixture browser errors: ${appErrors.join(' | ')}`);
   await appContext.close();
 
-  console.log(JSON.stringify({ initial, webglPerformance: initial.renderer === 'ready' && initial.gl && !initial.contextLost ? { frameIntervalsBefore: before, ...after } : 'Unavailable: headless Chromium did not retain a WebGL context; accessible fallback tested', chartPoints, appsScriptFixture: contract, screenshots: ['desktop-overview', 'desktop-replay', 'desktop-2d-fallback', 'tablet-landscape', 'tablet-portrait', 'xiaomi-pad-8-pro-landscape', 'xiaomi-pad-8-pro-portrait', 'mobile', 'infinix-gt-50-pro', 'webgl-unavailable'], consoleErrors: failures }, null, 2));
+  const recoveryContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const recoveryPage = await recoveryContext.newPage();
+  const recoveryErrors = [];
+  recoveryPage.on('pageerror', error => recoveryErrors.push(error.message));
+  await recoveryPage.goto(pathToFileURL(artifact).href, { waitUntil: 'domcontentloaded' });
+  await recoveryPage.waitForFunction(() => window.__COLDWATCH_SPATIAL__);
+  const contextRecoveryTest = await recoveryPage.evaluate(() => {
+    const canvas = document.querySelector('.cw-canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) return { available: false, reason: 'WebGL context could not be initialized in this browser' };
+    const states = [];
+    for (let i = 0; i < 3; i++) {
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+      const lostState = document.querySelector('#cw-spatial').dataset.renderer;
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      states.push({ lostState, restoredState: document.querySelector('#cw-spatial').dataset.renderer });
+    }
+    return { available: true, states, performance: window.__COLDWATCH_SPATIAL__.performanceSnapshot(), fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, currentReading: document.querySelector('#cw-value').textContent };
+  });
+  if (contextRecoveryTest.available && (contextRecoveryTest.states.some(item => item.lostState !== 'lost') || contextRecoveryTest.states.at(-1).restoredState !== 'fallback' || !contextRecoveryTest.fallbackVisible || contextRecoveryTest.currentReading === '—')) throw new Error(`Repeated WebGL context-loss recovery failed: ${JSON.stringify(contextRecoveryTest)}`);
+  if (recoveryErrors.length) throw new Error(`Context recovery browser errors: ${recoveryErrors.join(' | ')}`);
+  await recoveryContext.close();
+
+  const performanceReport = {
+    generatedAt: new Date().toISOString(),
+    browser: { name: 'Chromium', version: browser.version(), headless: true, hostPlatform: process.platform, hostArchitecture: process.arch, rendererMode: 'SwiftShader software WebGL requested' },
+    scene: { initialRendererState: initial.renderer, webglContextCreated: initial.gl, contextLostAtSnapshot: initial.contextLost, lossCountAtSnapshot: initial.contextRecovery.contextLosses, fallbackVisible: initial.fallbackVisible },
+    measurements: null,
+    physicalAndroidTested: false,
+    stagingTested: false,
+    note: 'The software WebGL context was lost during headless startup; frame timing, GPU memory, and target-device performance are not reported as valid measurements.'
+  };
+  await writeFile(resolve(root, 'evidence/performance-report.json'), JSON.stringify(performanceReport, null, 2) + '\n');
+
+  console.log(JSON.stringify({ initial, webglPerformance: initial.renderer === 'ready' && initial.gl && !initial.contextLost ? { frameIntervalsBefore: before, ...after } : 'Unavailable: headless Chromium did not retain a WebGL context; accessible fallback tested', contextRecoveryTest, chartPoints, appsScriptFixture: contract, screenshots: ['desktop-overview', 'desktop-replay', 'desktop-2d-fallback', 'tablet-landscape', 'tablet-portrait', 'xiaomi-pad-8-pro-landscape', 'xiaomi-pad-8-pro-portrait', 'mobile', 'infinix-gt-50-pro', 'webgl-unavailable'], consoleErrors: failures }, null, 2));
   if (failures.length) throw new Error(`${failures.length} browser errors: ${failures.join(' | ')}`);
 } finally { await browser.close(); }

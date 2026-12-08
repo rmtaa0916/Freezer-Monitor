@@ -22,23 +22,24 @@ Build outputs:
 - `dist/apps-script/Index.html`: self-contained production presentation page with the Apps Script bridge active.
 - `dist/build-report.json`: byte sizes and build details.
 - `evidence/screenshots/`: browser-rendered layouts and interaction states. These are viewport simulations, not physical-device captures.
+- `evidence/performance-report.json`: headless renderer status and whether valid performance measurements were available.
 
 The browser suite exercises the Xiaomi Pad 8 Pro target at 1600 × 1068 and 1068 × 1600 CSS pixels with DPR 2, and the Infinix GT 50 Pro target at 612 × 1360 CSS pixels with DPR 2. This corresponds to their stated physical resolutions; Android Chrome has not yet been tested on either device.
 
-The apps-script artifact is about 756 KB in the current build. Three.js and GSAP are bundled into the HTML; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
+The apps-script artifact is 758,944 bytes (about 759 KB; 212,273 bytes gzip) in the current build. Three.js and GSAP are bundled into the HTML with their license notices; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
 
 ## Architecture
 
 - `src/data/adapter.js` maps the existing response and health state into display state. It preserves source rows and threshold and does not manufacture a reading or decide whether to send an alert.
 - `src/app.js` owns the Three.js scene, procedural equipment geometry, spatial HUD, five workspaces, camera navigation, hotspots, chart, replay and visibility-aware rendering.
 - `src/navigation/workspaces.js` defines the five camera destinations.
-- `src/performance/quality.js` caps pixel ratio based on viewport size and available-device memory hints.
+- `src/performance/quality.js` caps pixel ratio based on viewport size and available-device memory hints; `src/performance/context-recovery.js` defines the reduced-quality retry and fallback policy.
 - `src/styles.css` defines the spatial shell, tablet/mobile layout, accessibility and the 2D transition.
 - `scripts/package-build.mjs` injects the bundled CSS and JavaScript into the current `webapp/coldwatch/Index.html` shell. It preserves the shell’s monitoring code and places synthetic-mode bootstrap before that code only in the offline artifact.
 
 The incoming dashboard event carries the already-derived frontend health state. The spatial scene changes its light tone from that state; no WebGL code sends alerts. The instrument face shows the exact recognized two digits only when the existing dashboard marks the newest observation current and advisory. It displays no inferred minus sign or unit. Historical unavailable rows remain gaps in the trend. Duplicate timestamps remain distinct through row-index selection.
 
-The legacy dashboard remains in the document so its current controls and code remain available. `2D MONITOR` reveals its history filters, chart, camera viewer and CSV export. If WebGL2 initialization fails or the context is lost, the panel offers the same fallback. On hidden tabs the spatial render loop stops; replay pauses.
+The legacy dashboard remains in the document so its current controls and code remain available. `2D MONITOR` reveals its history filters, chart, camera viewer and CSV export. If WebGL2 initialization fails or the context is lost, the panel offers the same fallback. A restored context first retries at DPR 1 with shadows disabled; after three context losses, rendering stops and the fallback remains active. On hidden tabs the spatial render loop stops; replay pauses.
 
 ## Apps Script integration
 
@@ -62,8 +63,8 @@ The current sandboxed headless Chromium build can initialize WebGL through Swift
 
 ## Testing
 
-- `npm test`: adapter contracts, dynamic threshold/state preservation, unavailable and repeated-time rows, workspace routes and quality caps.
-- `npm run test:browser`: loads the built synthetic HTML, traverses all five workspaces, selects hotspots/history, runs replay controls, checks desktop/tablet/mobile overflow, opens the 2D view and independently simulates unsupported WebGL.
-- `../tests/coldwatch_ui_smoke.py` remains unchanged; run it in an environment with its Playwright Python dependency to exercise existing dashboard cases.
+- `npm test`: adapter contracts, dynamic threshold/state preservation, unavailable and repeated-time rows, workspace routes, quality caps and WebGL recovery policy.
+- `npm run test:browser`: loads the built synthetic HTML, traverses all five workspaces, selects hotspots/history, runs replay controls, checks desktop/tablet/mobile overflow, opens the 2D view, simulates unsupported WebGL and tests context-loss events when the browser creates a context.
+- `python tests/coldwatch_ui_smoke.py --spatial --chromium /usr/bin/chromium` extends the existing 144-case dashboard smoke matrix to the generated Apps Script bundle and checks that the spatial readout follows each monitoring state. It requires Python Playwright; the default command still targets the original 2D dashboard.
 
 Browser screenshots are synthetic and contain no live sheet values or private snapshots. The headless Chromium environment was not a physical Android performance test.

@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-12-08T05:38:12.712Z",
+  "browser": {
+    "name": "Chromium",
+    "version": "151.0.7922.71",
+    "headless": true,
+    "hostPlatform": "linux",
+    "hostArchitecture": "arm64",
+    "rendererMode": "SwiftShader software WebGL requested"
+  },
+  "scene": {
+    "initialRendererState": "lost",
+    "webglContextCreated": true,
+    "contextLostAtSnapshot": true,
+    "lossCountAtSnapshot": 1,
+    "fallbackVisible": true
+  },
+  "measurements": null,
+  "physicalAndroidTested": false,
+  "stagingTested": false,
+  "note": "The software WebGL context was lost during headless startup; frame timing, GPU memory, and target-device performance are not reported as valid measurements."
+}

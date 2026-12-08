@@ -8,8 +8,16 @@ const root = resolve(here, '..');
 const webapp = resolve(root, '..');
 const dist = resolve(root, 'dist');
 const source = await readFile(resolve(webapp, 'Index.html'), 'utf8');
-const bundle = await readFile(resolve(dist, 'bundle/coldwatch-spatial.js'), 'utf8');
+const bundlePath = resolve(dist, 'bundle/coldwatch-spatial.js');
+const compiledBundle = await readFile(bundlePath, 'utf8');
 const css = await readFile(resolve(dist, 'bundle/coldwatch-spatial.css'), 'utf8');
+const threeLicense = await readFile(resolve(root, 'node_modules/three/LICENSE'), 'utf8');
+const gsapSource = await readFile(resolve(root, 'node_modules/gsap/dist/gsap.min.js'), 'utf8');
+const gsapLicenseNotice = gsapSource.match(/^\/\*!([\s\S]*?)\*\//)?.[0];
+if (!gsapLicenseNotice || !threeLicense.includes('The MIT License')) throw new Error('Expected bundled dependency license notices are missing');
+const licensedBundle = `/*! Bundled Three.js license notice\n${threeLicense}\n*/\n${gsapLicenseNotice}\n${compiledBundle}`;
+await writeFile(bundlePath, licensedBundle);
+const bundle = licensedBundle;
 
 function makePage({ demo }) {
   let html = source;
@@ -42,7 +50,7 @@ await writeFile(resolve(dist, 'Coldwatch-Spatial.html'), makePage({ demo: true }
 await writeFile(resolve(dist, 'apps-script/Index.html'), makePage({ demo: false }));
 const offlineSize = (await stat(resolve(dist, 'Coldwatch-Spatial.html'))).size;
 const appsSize = (await stat(resolve(dist, 'apps-script/Index.html'))).size;
-const bundleSize = (await stat(resolve(dist, 'bundle/coldwatch-spatial.js'))).size;
+const bundleSize = (await stat(bundlePath)).size;
 const cssSize = Buffer.byteLength(css);
 const offlineHtml = await readFile(resolve(dist, 'Coldwatch-Spatial.html'));
 const appsScriptHtml = await readFile(resolve(dist, 'apps-script/Index.html'));
