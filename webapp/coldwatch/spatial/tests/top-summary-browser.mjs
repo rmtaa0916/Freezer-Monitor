@@ -19,7 +19,7 @@ for(const width of [390,1024])for(const theme of ['light','dark']){
 const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:theme,reducedMotion:'reduce',serviceWorkers:'block'});
 const p=await ctx.newPage(),errors=[],requests=[];p.on('pageerror',e=>errors.push(e.message));await ctx.route('**/*',r=>{const u=r.request().url();if(u.startsWith('data:')||u==='about:blank')return r.continue();requests.push(u);return r.abort()});
 await p.setContent(html.replace('<head>','<head>'+mock),{waitUntil:'domcontentloaded',timeout:15000});
-await p.waitForFunction(()=>document.querySelector('#cw-triage .cw-triage-digits')?.textContent==='82'&&document.querySelector('#cameraImage')?.naturalWidth>0,null,{timeout:8000});
+await p.waitForFunction(()=>document.querySelector('#cw-triage .cw-triage-digits')?.textContent==='−82°C'&&document.querySelector('#cameraImage')?.naturalWidth>0,null,{timeout:8000});
 if(await p.locator('html').getAttribute('data-theme')!==theme)await p.locator('#theme').click();
 const facts=await p.evaluate(()=>{const r=e=>document.querySelector(e).getBoundingClientRect();return {topBeforeCards:r('.cw-top-summary').bottom<=r('.observation-grid').top+1,cameraBeforeReading:r('.camera-section').top<=r('#hero').top+1,overflow:document.documentElement.scrollWidth>innerWidth+1,ids:['health','logAge','frameAge','sampleTime','cameraState','cameraTime'].map(id=>document.querySelectorAll('#'+id).length)}});
 assert(facts.topBeforeCards);assert(facts.cameraBeforeReading);assert(!facts.overflow);assert(facts.ids.every(n=>n===1));report.checks++;
@@ -31,7 +31,7 @@ if(mode==='none'){assert(await p.locator('#cameraState').isHidden());assert.equa
 else{assert(await p.locator('#cameraTime').isVisible());assert(await p.locator('#zoomCamera').isEnabled());assert(await p.locator('#expandCamera').isEnabled());if(mode==='previous')assert.match(await p.locator('#cameraNote').innerText(),/Previous image/);report.checks++;}
 if(mode!=='previous'){const file=mode+'-'+theme+'-'+width+'.png';await p.screenshot({path:join(evidence,file),fullPage:true,animations:'disabled'});const b=await readFile(join(evidence,file));report.screenshots.push({file,bytes:b.length,sha256:sha(b)});}
 }
-assert.equal(await p.locator('#rows tr').count(),6);assert.equal(await p.locator('#value').innerText(),'82');await p.locator('#events .event>.cw-triage-small').first().click();assert(await p.locator('#cw-evidence-dialog').isVisible());await p.locator('#cw-evidence-close').click();report.checks++;
+assert.equal(await p.locator('#rows tr').count(),6);assert.equal(await p.locator('#value').innerText(),'−82°C');assert.match(await p.locator('#cw-triage .cw-triage-facts').innerText(),/−79°C or warmer/);assert.match(await p.locator('#cw-triage .cw-triage-facts').innerText(),/Within configured limit/);assert.equal(await p.locator('#rows tr').first().locator('td').nth(1).innerText(),'−82°C');assert.match(await p.locator('#chart').textContent(),/−/);assert(await p.locator('#chart circle[data-row-index]').count()===3);await p.locator('#events .event>.cw-triage-small').first().click();assert(await p.locator('#cw-evidence-dialog').isVisible());await p.locator('#cw-evidence-close').click();report.checks++;
 assert.equal(errors.length,0,errors.join('|'));assert.equal(requests.length,0,requests.join('|'));report.checks++;report.cases.push({width,theme,...facts});await ctx.close();
 }
 }finally{await browser.close()}
