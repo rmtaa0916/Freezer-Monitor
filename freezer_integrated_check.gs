@@ -214,12 +214,18 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
   if(tab.getLastRow()>=1001)throw Error('TRIAL_LOG_LIMIT_REACHED');
   var cfg=trialRunId?freezerRequireTrialAccess_(p,trialRunId):null;
   var rawCandidate=result.qualified&&q.validated===false&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'';
-  var alert=null;
+  var alert=null,now=Date.now();
   if(cfg){
-    var old=p.getProperty('FREEZER_TRIAL_ALERT_V1');
-    alert=freezerTrialAlertStep_(old?JSON.parse(old):null,result.usable?rawCandidate:null,Date.now(),cfg.threshold,cfg.started);
+    var old=p.getProperty('FREEZER_TRIAL_ALERT_V1'),state=old?JSON.parse(old):null,priorGood=null;
+    // Reconcile stale health state with recent committed observations, before
+    // appending the current row. Keep temperature excursion state independent.
+    try{priorGood=freezerRecentTrialGood_(tab,cfg.started,now);}
+    catch(e){console.log('TRIAL_HEALTH_HISTORY_READ_FAILED');}
+    var reconciled=freezerReconcileTrialHealth_(state,priorGood,cfg.started,now);
+    if(reconciled.changed)console.log('TRIAL_HEALTH_STATE_RECONCILED last_good_utc='+new Date(reconciled.state.lastGood).toISOString());
+    alert=freezerTrialAlertStep_(reconciled.state,result.usable?rawCandidate:null,now,cfg.threshold,cfg.started);
   }
-  tab.appendRow([new Date().toISOString(),clock,Number.isFinite(f.age_seconds)?f.age_seconds:'',fp,safe(d.status),
+  tab.appendRow([new Date(now).toISOString(),clock,Number.isFinite(f.age_seconds)?f.age_seconds:'',fp,safe(d.status),
     safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
     result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
     Number.isInteger(d.revision)?d.revision:'','','',rawCandidate,
@@ -230,13 +236,12 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
     p.setProperty('FREEZER_TRIAL_ALERT_V1',JSON.stringify(alert.state));
     var events=alert.events.slice();
     if(cfg.email&&events.indexOf('WOULD_ALERT_AT_OR_BELOW_THRESHOLD')>=0){
-      var delivery=freezerSendAdvisoryEmail_(p,cfg,rawCandidate,clock,fp,{score:t.score,age:f.age_seconds});
+      var delivery=freezerSendAdvisoryEmail_(p,cfg,rawCandidate,clock,fp,d);
       events.push(delivery);
       tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
     }
     if(cfg.email&&p.getProperty('FREEZER_TRIAL_HEALTH_EMAIL')==='1'){
-      var healthKind=events.indexOf('WOULD_ALERT_MONITORING_LOSS')>=0?'loss':
-        events.indexOf('WOULD_REPORT_MONITORING_RESTORED')>=0?'restored':null;
+      var healthKind=freezerTrialHealthKind_(events,result.usable&&Number.isInteger(rawCandidate));
       if(healthKind){
         events.push(freezerSendTrialHealthEmail_(p,cfg,healthKind,clock));
         tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
@@ -342,6 +347,45 @@ function freezerTestCaptureBackoff() {
 }
 
 
+// Only previously committed, usable, fresh, fingerprinted observations count.
+// A bounded tail covers the 15-minute window many times over at a 5-minute cadence.
+function freezerLatestTrialGood_(rows,started,now){
+  var latest=null;
+  rows.forEach(function(r){
+    var when=typeof r[0]==='string'?Date.parse(r[0]):r[0] instanceof Date?r[0].getTime():NaN;
+    var clock=typeof r[1]==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(r[1])?Date.parse(r[1]):NaN;
+    var magnitude=r[10];
+    if(!Number.isFinite(when)||when<started||when>now||!Number.isFinite(clock)||
+       clock>when+10000||when-clock>120000||
+       typeof r[3]!=='string'||!/^[a-f0-9]{16}$/.test(r[3])||
+       r[4]!=='INTEGRATED_CHECK_COMPLETE'||r[5]!=='ALIGNMENT_OK'||
+       r[7]!=='CLOCK_AGE_CANDIDATE_OK'||r[8]!=='ADVISORY_CANDIDATE'||
+       r[9]!=='AVAILABLE_ADVISORY'||!Number.isInteger(magnitude)||magnitude<0||magnitude>99)return;
+    if(latest===null||when>latest)latest=when;
+  });
+  return latest;
+}
+function freezerRecentTrialGood_(tab,started,now){
+  var last=tab.getLastRow(),count=Math.min(24,Math.max(0,last-1));
+  return count?freezerLatestTrialGood_(tab.getRange(last-count+1,1,count,11).getValues(),started,now):null;
+}
+function freezerReconcileTrialHealth_(state,priorGood,started,now){
+  var s=state?Object.assign({},state):{lastGood:started,loss:false,low:false,lowStreak:0};
+  // Do not overwrite a newer committed state or change temperature-alert latches.
+  if(Number.isFinite(priorGood)&&priorGood>=started&&priorGood<=now&&
+      Number.isFinite(s.lastGood)&&priorGood>s.lastGood){
+    s.lastGood=priorGood;
+    // A later successful historical observation already ended this old loss.
+    s.loss=false;
+    return {state:s,changed:true};
+  }
+  return {state:s,changed:false};
+}
+function freezerTrialHealthKind_(events,good){
+  // Defensive dispatch guard: never send a loss email for a usable observation.
+  if(good)return events.indexOf('WOULD_REPORT_MONITORING_RESTORED')>=0?'restored':null;
+  return events.indexOf('WOULD_ALERT_MONITORING_LOSS')>=0?'loss':null;
+}
 function freezerTrialAlertStep_(state, candidate, now, threshold, started) {
   if(!Number.isInteger(threshold)||threshold<0||threshold>99||!Number.isFinite(now)||!Number.isFinite(started)||now<started)
     throw Error('TRIAL_ALERT_CONFIG_INVALID');
@@ -349,8 +393,13 @@ function freezerTrialAlertStep_(state, candidate, now, threshold, started) {
   if(!Number.isFinite(s.lastGood)||s.lastGood>now||typeof s.loss!=='boolean'||typeof s.low!=='boolean'||!Number.isInteger(s.lowStreak)||s.lowStreak<0||s.lowStreak>2)
     throw Error('TRIAL_ALERT_STATE_INVALID');
   var events=[],good=Number.isInteger(candidate)&&candidate>=0&&candidate<=99;
-  if(now-s.lastGood>=900000&&!s.loss){s.loss=true;events.push('WOULD_ALERT_MONITORING_LOSS');}
-  if(!good){s.lowStreak=0;return {state:s,events:events};}
+  // Only an unavailable current observation can start a loss incident.
+  // A successful current observation must never generate loss and recovery together.
+  if(!good){
+    if(now-s.lastGood>=900000&&!s.loss){s.loss=true;events.push('WOULD_ALERT_MONITORING_LOSS');}
+    s.lowStreak=0;
+    return {state:s,events:events};
+  }
   if(s.loss){events.push('WOULD_REPORT_MONITORING_RESTORED');s.loss=false;}
   s.lastGood=now;
   if(candidate<=threshold){
@@ -565,6 +614,68 @@ function freezerTestTrialScheduler() {
 }
 
 
+// Regression suite: synthetic observations only; no capture, spreadsheet writes, or email.
+function freezerTestMonitoringLossPolicy(){
+  var t=Date.parse('2026-12-08T05:00:00Z'),n=0;
+  var assert=function(v){if(!v)throw Error('MONITORING_LOSS_TEST_FAILED_'+n);n++;};
+  var loss='WOULD_ALERT_MONITORING_LOSS',restored='WOULD_REPORT_MONITORING_RESTORED',
+      temp='WOULD_ALERT_AT_OR_BELOW_THRESHOLD',normal='WOULD_REPORT_THRESHOLD_RECOVERED';
+  var row=function(min,mag){
+    var at=new Date(t+min*60000);
+    var local=new Date(at.getTime()+28800000).toISOString().slice(0,19)+'+08:00';
+    return [at.toISOString(),local,0,'0123456789abcdef','INTEGRATED_CHECK_COMPLETE','ALIGNMENT_OK',.9,
+      'CLOCK_AGE_CANDIDATE_OK','ADVISORY_CANDIDATE','AVAILABLE_ADVISORY',mag];
+  };
+  var now=t+46*60000,rows=[row(26,80),row(31,80),row(36,82),row(41,81)];
+  var stale={lastGood:t+26*60000,loss:false,low:false,lowStreak:0};
+  var prior=freezerLatestTrialGood_(rows,t,now);
+  assert(prior===t+41*60000);
+  var fixed=freezerReconcileTrialHealth_(stale,prior,t,now);
+  assert(fixed.changed&&fixed.state.lastGood===prior&&!fixed.state.loss);
+  assert(stale.lastGood===t+26*60000);
+  var r=freezerTrialAlertStep_(fixed.state,80,now,80,t);
+  assert(r.events.length===1&&r.events[0]===temp);
+  r=freezerTrialAlertStep_(stale,80,now,80,t);
+  assert(r.events.length===1&&r.events[0]===temp&&!r.state.loss);
+  r=freezerTrialAlertStep_(fixed.state,null,now,80,t);
+  assert(r.events.length===0&&!r.state.loss);
+  r=freezerTrialAlertStep_(r.state,null,prior+899999,80,t);
+  assert(r.events.length===0);
+  r=freezerTrialAlertStep_(r.state,null,prior+900000,80,t);
+  assert(r.events.length===1&&r.events[0]===loss&&r.state.loss);
+  r=freezerTrialAlertStep_(r.state,null,prior+1200000,80,t);
+  assert(r.events.length===0&&r.state.loss);
+  r=freezerTrialAlertStep_(r.state,80,prior+1500000,80,t);
+  assert(r.events.length===2&&r.events[0]===restored&&r.events[1]===temp&&!r.state.loss);
+  r=freezerTrialAlertStep_(r.state,80,prior+1800000,80,t);
+  assert(r.events.length===0);
+  r=freezerTrialAlertStep_(r.state,81,prior+2100000,80,t);
+  assert(r.events.length===1&&r.events[0]===normal);
+  var oldLoss={lastGood:t+26*60000,loss:true,low:true,lowStreak:1};
+  var fixedLoss=freezerReconcileTrialHealth_(oldLoss,prior,t,now);
+  assert(!fixedLoss.state.loss&&fixedLoss.state.low&&fixedLoss.state.lowStreak===1);
+  assert(!freezerReconcileTrialHealth_(oldLoss,null,t,now).changed);
+  assert(!freezerReconcileTrialHealth_(oldLoss,t+25*60000,t,now).changed);
+  assert(freezerReconcileTrialHealth_(null,prior,t,now).state.lastGood===prior);
+  assert(freezerTrialHealthKind_([loss,restored],true)==='restored');
+  assert(freezerTrialHealthKind_([loss],true)===null);
+  assert(freezerTrialHealthKind_([restored],false)===null);
+  assert(freezerTrialHealthKind_([loss],false)==='loss');
+  var bad=row(45,80);bad[7]='CLOCK_STALE';
+  var missing=row(45,80);missing[9]='TEMPORARILY_UNAVAILABLE';
+  var noDigits=row(45,null);
+  var wrongFrame=row(45,80);wrongFrame[3]='';
+  assert(freezerLatestTrialGood_(rows.concat([bad,missing,noDigits,wrongFrame,row(47,80)]),t,now)===prior);
+  assert(freezerLatestTrialGood_([row(-1,80)],t,now)===null);
+  var staleClock=row(45,80);staleClock[1]=row(41,80)[1];
+  assert(freezerLatestTrialGood_(rows.concat([staleClock]),t,now)===prior);
+  assert(freezerRecentTrialGood_({getLastRow:function(){return 1;}},t,now)===null);
+  var bounded=freezerRecentTrialGood_({getLastRow:function(){return 140;},
+    getRange:function(start,col,count,width){assert(start===117&&col===1&&count===24&&width===11);return {getValues:function(){return rows;}};}},t,now);
+  assert(bounded===prior);
+  console.log('TRIAL_MONITORING_LOSS_SYNTHETIC_OK '+n+'/26');
+}
+
 // Configure only in private Script Properties, never commit recipient addresses.
 function freezerValidTrialEmail_(v) {
   return typeof v==='string'&&v.length<=254&&/^[A-Za-z0-9.!#$%&'*+\/=?^_\x60{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(v);
@@ -598,7 +709,18 @@ function freezerEnableTrialEmail() {
     console.log('TRIAL_ADVISORY_EMAIL_ENABLED inclusive_threshold='+cfg.threshold+' recipients='+freezerParseTrialRecipients_(cfg.email).length+' production_monitoring=DISABLED');
   }finally{lock.releaseLock();}
 }
-function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,metrics) {
+// Use the in-memory frame associated with this exact qualified observation.
+ // Never read the rolling Drive JPEG, request another capture, or expose an image URL.
+function freezerAlertFrameBlob_(d,value,clock,fp){
+  if(!d||d.fingerprint!==fp||!d.diagnostics||d.diagnostics.clock_candidate!==clock||
+    !d.diagnostics.alignment||d.diagnostics.alignment.status!=='ALIGNMENT_OK'||
+    !d.diagnostics.recognition||d.diagnostics.recognition.status!=='ADVISORY_CANDIDATE'||
+    d.diagnostics.recognition.validated!==false||d.diagnostics.recognition.candidate!==value||
+    !d.freshness||d.freshness.status!=='CLOCK_AGE_CANDIDATE_OK')throw Error('ALERT_FRAME_MISMATCH');
+  var verified=freezerSnapshotBytes_(d);
+  return Utilities.newBlob(verified.bytes,'image/jpeg','Freezer-alert-'+clock.slice(0,19).replace(/[^0-9T]/g,'')+'.jpg');
+}
+function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,frame) {
   if(!freezerParseTrialRecipients_(cfg.email)||!Number.isInteger(value)||value<0||value>cfg.threshold||
      !/^[a-f0-9]{16}$/.test(fp)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(clock))
     return 'ADVISORY_EMAIL_NOT_SENT_INVALID_INPUT';
@@ -607,9 +729,16 @@ function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,metrics) {
   try{
     if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(cfg.email).length)return 'ADVISORY_EMAIL_NOT_SENT_QUOTA';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
+    var image=null;
+    // A missing/rejected image must not prevent the temperature notification.
+    try{image=freezerAlertFrameBlob_(frame,value,clock,fp);}
+    catch(e){console.log('TRIAL_ALERT_IMAGE_UNAVAILABLE');}
     var msg=freezerEmailContent_('temperature',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,value:value,
-      clock:clock,score:metrics&&metrics.score,age:metrics&&metrics.age});
-    MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'}));
+      clock:clock,hasFrame:!!image});
+    var options=Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+    if(image)options.inlineImages={alertFrame:image};
+    MailApp.sendEmail(options);
+    console.log('TRIAL_ALERT_IMAGE '+(image?'INCLUDED':'OMITTED'));
     journal.status='MAILAPP_ACCEPTED';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
     return 'ADVISORY_EMAIL_SUBMITTED';
@@ -707,33 +836,41 @@ function freezerEmailContent_(kind,x){
   if(!Number.isInteger(x.threshold)||x.threshold<0||x.threshold>99||typeof x.spreadsheetId!=='string'||!/^[A-Za-z0-9_-]{10,100}$/.test(x.spreadsheetId))throw Error('EMAIL_CONFIG_INVALID');
   var temp=kind==='temperature',test=kind==='test',loss=kind==='loss';
   if(temp&&(!Number.isInteger(x.value)||x.value<0||x.value>x.threshold))throw Error('EMAIL_VALUE_INVALID');
-  var title=temp?'Temperature advisory':test?'Notification test':loss?'Camera monitoring unavailable':'Camera monitoring restored';
+  var title=temp?'Temperature alert':test?'Notification test':loss?'Camera monitoring interrupted':'Camera monitoring restored';
   var accent=temp?'#b91c1c':loss?'#a16207':test?'#1d4ed8':'#047857';
   var pale=temp?'#fef2f2':loss?'#fffbeb':test?'#eff6ff':'#ecfdf5';
-  var big=temp?String(x.value):test?'TEST':loss?'OFFLINE':'RESTORED';
-  var subtitle=temp?'Displayed magnitude · not independently validated':test?'No actual temperature excursion':loss?'No usable camera reading for at least 15 minutes':'Two qualifying observations after a loss';
-  var message=temp?'Check the freezer and independent thermometer immediately. The camera may indicate a temperature of −'+x.value+'°C or warmer than the configured limit.':test?'This is a notification-route test. No freezer temperature has been measured or simulated.':loss?'Check camera visibility, connectivity and the independent freezer monitor. Missing camera data does not establish a temperature excursion.':'Camera observations have resumed. Continue independent freezer monitoring.';
+  var big=temp?'-'+x.value+'°C':test?'TEST':loss?'UNAVAILABLE':'RESTORED';
+  var subtitle=temp?'Freezer display reading':test?'Test only — no actual alert':loss?'No usable reading for at least 15 minutes':'Usable camera readings have resumed';
+  var message=temp?'Check the freezer immediately using the independent thermometer. Follow your laboratory’s response procedure if needed.':test?'This message confirms the notification route. No action is required.':loss?'Check the freezer using the independent thermometer, then check the camera and connection. A missing reading does not confirm a temperature excursion.':'Continue routine freezer checks using the independent thermometer.';
+  var footer='Camera-based advisory only. Continue official freezer monitoring.';
   var url='https://docs.google.com/spreadsheets/d/'+x.spreadsheetId+'/edit';
-  var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
-  var details=metric('Configured threshold','≤ '+x.threshold+' (displayed magnitude)');
-  if(temp){details+=metric('Camera timestamp (PHT)',x.clock||'Unavailable');details+=metric('Panel similarity',Number.isFinite(x.score)?(x.score*100).toFixed(1)+'%':'Unavailable');details+=metric('Estimated frame age',Number.isFinite(x.age)?x.age.toFixed(1)+' seconds':'Unavailable');}
-  else if(test)details+=metric('Test reference',x.id||'');
-  else details+=metric('Observation time',x.clock||'Unavailable');
+  var clock='Unavailable';
+  var m=typeof x.clock==='string'&&x.clock.match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)\+08:00$/);
+  if(m&&Number.isFinite(Date.parse(x.clock))){
+    var month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1];
+    if(month)clock=month+' '+Number(m[3])+', '+m[1]+' · '+(Number(m[4])%12||12)+':'+m[5]+':'+m[6]+' '+(Number(m[4])<12?'AM':'PM')+' PHT';
+  }
+  var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
+  var details=temp?metric('Alert threshold','-'+x.threshold+'°C or warmer')+metric('Captured at',clock):test?metric('Test reference',x.id||''):clock!=='Unavailable'?metric('Observed at',clock):'';
+  var frameSection=temp?(x.hasFrame===true?
+    '<div style="margin-top:16px;font-size:13px;font-weight:bold;color:#334155">Camera capture</div>'+
+    '<img src="cid:alertFrame" alt="Camera frame associated with this alert" width="480" style="display:block;width:100%;max-width:480px;height:auto;margin-top:8px;border-radius:8px;border:1px solid #dbe3ed">'+
+    '<div style="font-size:12px;line-height:1.4;color:#64748b;margin-top:6px">Frame captured at '+esc(clock)+'</div>':
+    '<p style="font-size:12px;color:#64748b;margin:12px 0 0">Camera image unavailable for this alert.</p>'):'';
   var html='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:20px 10px">'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dbe3ed;border-radius:16px;overflow:hidden">'+
-    '<tr><td style="background:#13253c;color:#ffffff;padding:22px 24px"><div style="font-size:11px;letter-spacing:2px;font-weight:bold;color:#b9d2ed">FREEZER MONITOR / CAMERA TRIAL</div><div style="font-size:23px;font-weight:bold;margin-top:9px">'+esc(title)+'</div></td></tr>'+
-    '<tr><td style="padding:22px 24px"><div style="background:'+pale+';border-left:4px solid '+accent+';border-radius:8px;padding:20px 18px;text-align:center">'+
-    '<div style="font-size:11px;font-weight:bold;letter-spacing:1.3px;color:'+accent+'">'+(test?'TEST MESSAGE':'EXPERIMENTAL ADVISORY')+'</div>'+
-    '<div style="font-size:'+(temp?'56':'32')+'px;font-weight:bold;line-height:1.15;color:'+accent+';padding:8px 0">'+esc(big)+'</div>'+
-    '<div style="font-size:13px;color:#475569;line-height:1.5">'+esc(subtitle)+'</div></div>'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px">'+details+'</table>'+
-    '<p style="font-size:15px;line-height:1.6;margin:22px 0;color:#334155">'+esc(message)+'</p>'+
-    '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:15px 20px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">Open monitoring log &rarr;</a></td></tr></table>'+
-    '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:20px 0 0">Experimental camera trial. Not a validated laboratory alarm system. Do not discontinue official freezer monitoring.</p></td></tr>'+
-    '<tr><td style="padding:14px 24px;background:#f8fafc;color:#64748b;font-size:11px;border-top:1px solid #e2e8f0">Automated notification &middot; Freezer Monitor</td></tr></table></td></tr></table></body></html>';
-  var subject=temp?'Freezer camera advisory: displayed magnitude '+x.value:test?'Freezer camera HTML TEST — '+x.id:'Freezer camera advisory: '+(loss?'monitoring unavailable':'monitoring restored');
-  var body=title.toUpperCase()+' — EXPERIMENTAL CAMERA TRIAL\n\n'+subtitle+'\n'+(temp?'Displayed magnitude: '+x.value+'\n':'')+'Threshold: '+x.threshold+' or lower\n'+(x.clock?'Camera timestamp: '+x.clock+'\n':'')+message+'\n\nMonitoring log: '+url+'\nContinue official monitoring.';
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:16px 10px">'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid #dbe3ed;border-radius:12px;overflow:hidden">'+
+    '<tr><td style="background:#13253c;color:#ffffff;padding:18px 20px"><div style="font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#b9d2ed">FREEZER MONITOR</div><div style="font-size:22px;font-weight:bold;margin-top:6px">'+esc(title)+'</div></td></tr>'+
+    '<tr><td style="padding:18px 20px"><div style="background:'+pale+';border-left:4px solid '+accent+';border-radius:8px;padding:16px 10px;text-align:center">'+
+    '<div style="font-size:'+(temp?'56':loss?'25':'30')+'px;font-weight:bold;line-height:1.15;color:'+accent+'">'+esc(big)+'</div>'+
+    '<div style="font-size:13px;color:#475569;line-height:1.5;margin-top:6px">'+esc(subtitle)+'</div></div>'+
+    (details?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:10px">'+details+'</table>':'')+
+    '<p style="font-size:15px;line-height:1.55;margin:18px 0;color:#334155">'+esc(message)+'</p>'+
+    frameSection+
+    '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:13px 16px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">View monitoring log &rarr;</a></td></tr></table>'+
+    '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:16px 0 0">'+esc(footer)+'</p></td></tr></table></td></tr></table></body></html>';
+  var subject=temp?'Freezer alert: -'+x.value+'°C (threshold reached)':test?'Freezer Monitor — notification test '+(x.id||''):'Freezer Monitor — '+(loss?'camera monitoring interrupted':'camera monitoring restored');
+  var body=title+'\n\n'+(temp?'Freezer display reading: -'+x.value+'°C\nAlert threshold: -'+x.threshold+'°C or warmer\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+(temp?(x.hasFrame===true?'\n\nCamera capture: included in the HTML email.':'\n\nCamera image unavailable for this alert.'):'')+'\n\nMonitoring log: '+url+'\n\n'+footer;
   return {subject:subject,body:body,htmlBody:html};
 }
 
@@ -977,8 +1114,8 @@ function freezerRecheckReceiptFreshness_(d,now){
   else if(age< -10)f.status='CLOCK_IN_FUTURE';
 }
 
-// Overwrite one existing private JPEG; no new capture, file, or trigger.
-function freezerPublishTrialSnapshot_(p,d){
+// Shared byte/identity validation for the rolling snapshot and alert image.
+function freezerSnapshotBytes_(d){
   if(!d||d.status!=='INTEGRATED_CHECK_COMPLETE'||typeof d.image_b64!=='string'||
     d.image_b64.length>1333336||! /^[A-Za-z0-9+/]+={0,2}$/.test(d.image_b64)||
     !Number.isInteger(d.jpeg_bytes)||d.jpeg_bytes<4||d.jpeg_bytes>1000000||
@@ -988,6 +1125,11 @@ function freezerPublishTrialSnapshot_(p,d){
     (b[b.length-2]&255)!==255||(b[b.length-1]&255)!==217)throw Error('SNAPSHOT_JPEG_INVALID');
   var hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('');
   if(hash.slice(0,16)!==d.fingerprint)throw Error('SNAPSHOT_HASH_MISMATCH');
+  return {bytes:b,hash:hash};
+}
+// Overwrite one existing private JPEG; no new capture, file, or trigger.
+function freezerPublishTrialSnapshot_(p,d){
+  var verified=freezerSnapshotBytes_(d),b=verified.bytes,hash=verified.hash;
   var id=p.getProperty('FREEZER_CALIBRATION_FILE_ID');
   if(!id||!/^[A-Za-z0-9_-]{10,100}$/.test(id)||typeof Drive==='undefined')throw Error('SNAPSHOT_TARGET_REQUIRED');
   var file=DriveApp.getFileById(id);
