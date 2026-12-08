@@ -68,3 +68,7 @@ body.cw-spatial-enabled:not(.cw-2d-mode) #cw-spatial[data-renderer=ready]{height
 #cw-spatial[data-renderer=ready] .cw-panel{grid-row:5;max-height:none;overflow:visible}
 #cw-spatial[data-renderer=ready] .cw-panel-top{position:relative}
 }
+
+/* Visual polish: retain cabinet geometry and native canvas sampling. */
+.cw-canvas{image-rendering:auto}
+.cw-overview-camera{margin:0 0 10px}.cw-overview-camera .cw-camera-viewport{max-height:190px}.cw-overview-camera .cw-camera-viewport img{max-height:185px}.cw-overview-camera .cw-camera-viewport.is-zoomed img{max-height:none}.cw-overview-camera .cw-no-snapshot{padding:10px}.cw-overview-camera .cw-no-snapshot>span{display:none}.cw-overview-camera .cw-section-caption{margin-bottom:6px}

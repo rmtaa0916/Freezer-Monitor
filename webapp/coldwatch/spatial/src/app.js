@@ -207,14 +207,31 @@ function createFreezer() {
   updateDisplay();
 }
 
+// Restored from the earlier prototype (975dd220), with reduced segments.
+ // The camera position and housing are illustrative, not measured site geometry.
+function createObservationCamera(){
+ const rig=new THREE.Group();rig.name='Illustrative freezer-facing camera rig';rig.position.set(1.30,0,1.13);
+ const dark=makeSurface('#293841',.55,.12),steel=makeSurface('#a6b2b4',.38,.5),white=makeSurface('#e5eae8',.37,.05),glass=makeSurface('#254454',.19,.25);
+ const add=(parent,name,g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.name=name;o.position.set(x,y,z);parent.add(o);return o;};
+ add(rig,'pedestal foot',new THREE.CylinderGeometry(.19,.22,.06,24),dark,0,.035,0);
+ add(rig,'pedestal pole',new THREE.CylinderGeometry(.026,.031,1.25,16),steel,0,.68,0);
+ add(rig,'camera mount',new THREE.CylinderGeometry(.105,.105,.05,20),dark,0,1.32,0);
+ const head=new THREE.Group();head.name='Camera concept';head.position.y=1.43;rig.add(head);
+ scene.add(rig);head.lookAt(new THREE.Vector3(-.09,1.36,.494));
+ const body=add(head,'camera shell',new THREE.SphereGeometry(.125,20,14),white,0,.025,0);body.scale.set(.95,1.12,.95);
+ add(head,'camera base',new THREE.CylinderGeometry(.10,.11,.066,20),white,0,-.084,0);
+ const lens=add(head,'CAMERA_LENS',new THREE.SphereGeometry(.069,20,12),dark,0,.03,.101);lens.scale.set(1,.94,.36);
+ const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;
+}
 function createScene() {
   scene = new THREE.Scene(); scene.background = new THREE.Color('#091116');
   scene.fog = new THREE.FogExp2('#091116', .027);
   camera = new THREE.PerspectiveCamera(38, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
-  camera.position.set(...WORKSPACES[0].position);
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'default' });
+  const initial=WORKSPACES[0];camera.position.set(...initial.position);
+  quality=chooseQuality({width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)});
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'default' });
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.10;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
   const hemi = new THREE.HemisphereLight('#e4ebec', '#303b43', 2.15); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fff9ef', 2.8); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
@@ -225,8 +242,8 @@ function createScene() {
   const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.17, .11, 80), makeSurface('#202d31', .31, .72)); platform.position.set(0, .02, 0); platform.receiveShadow = true; platform.castShadow = true; platformMaterial = platform.material; scene.add(platform);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, .014, 8, 100), new THREE.MeshBasicMaterial({ color: '#4caaac', transparent: true, opacity: .72 })); ring.rotation.x = Math.PI / 2; ring.position.y = .083; scene.add(ring);
   const smallRing = new THREE.Mesh(new THREE.TorusGeometry(1.28, .006, 6, 100), new THREE.MeshBasicMaterial({ color: '#42797b', transparent: true, opacity: .34 })); smallRing.rotation.x = Math.PI / 2; smallRing.position.y = .004; scene.add(smallRing);
-  createFreezer();
-  controls = new OrbitControls(camera, canvas); controls.target.set(0, 1, 0); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
+  createFreezer();createObservationCamera();displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
   controls.addEventListener('change', invalidate);
   window.addEventListener('resize', onResize, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
@@ -235,22 +252,22 @@ function createScene() {
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
   scene.userData.accent = '#58c5c5';
-  root.dataset.renderer = 'ready';onResize();
+  root.dataset.renderer = 'ready';controls.update();onResize();
 }
 
 function onResize() {
   if (!renderer || !camera) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  camera.aspect = Math.max(.1, w / Math.max(1, h)); camera.updateProjectionMatrix();
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
-  const next=chooseQuality();quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
+  camera.aspect = Math.max(.1, w / h); camera.updateProjectionMatrix();
+  const next=chooseQuality({width:w,height:h});quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
 }
 
 function renderFrame() {
   renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
   const now=performance.now();
-  const moving=controls.update();renderer.render(scene,camera);positionHotspots();renderMetrics.record(now,performance.now());
-  if (moving) invalidate();
+  try{const moving=controls.update();renderer.render(scene,camera);renderMetrics.record(now,performance.now());positionHotspots();if(moving)invalidate();}
+  catch(error){root.dataset.renderer='fallback';$('.cw-webgl-fallback').hidden=false;console.warn('Spatial rendering interrupted',error);}
 }
 function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
@@ -398,16 +415,18 @@ function trendSvg(rows, large = false, focusIndex = null) {
 }
 
 function renderOverview() {
-  return `<div class="cw-mini-trend"><div class="cw-section-caption"><span>RECENT TREND</span><small>${dashboard.intervalMinutes ? '~'+dashboard.intervalMinutes+' MIN INTERVAL' : 'HISTORICAL'}</small></div>${trendSvg(dashboard.rows)}</div><div class="cw-facts"><div><span>CAMERA IMAGE</span><b>${esc(cameraStateLabel())}</b></div></div>`;
+  return `<section class="cw-overview-camera"><div class="cw-section-caption"><span>FREEZER CAMERA</span><small>SAVED IMAGE</small></div>${renderSavedCamera()}</section><div class="cw-mini-trend"><div class="cw-section-caption"><span>RECENT TREND</span><small>${dashboard.intervalMinutes ? '~'+dashboard.intervalMinutes+' MIN INTERVAL' : 'HISTORICAL'}</small></div>${trendSvg(dashboard.rows)}</div>`;
 }
 function cameraStateLabel() {
   return snapshotState(dashboard.snapshot, dashboard.failed, Date.now(), !!window.__COLDWATCH_DEMO__).label;
 }
 let cameraZoom=false;
-function renderInspect() {
+function renderSavedCamera(){
   const snap=dashboard.snapshot, state=snapshotState(snap,dashboard.failed,Date.now(),!!window.__COLDWATCH_DEMO__);
-  const image=state.valid ? `<div class="cw-snapshot"><div class="cw-camera-viewport ${cameraZoom?'is-zoomed':''}"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"></div><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><div class="cw-camera-actions"><button type="button" class="cw-mode-button" id="cw-camera-zoom" aria-pressed="${cameraZoom}">Zoom panel</button><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
-  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · illustrative exterior, not live equipment state.</div>`;
+  return state.valid ? `<div class="cw-snapshot"><div class="cw-camera-viewport ${cameraZoom?'is-zoomed':''}"><img alt="Saved freezer-facing camera image" src="data:image/jpeg;base64,${snap.base64}"></div><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><div class="cw-camera-actions"><button type="button" class="cw-mode-button" id="cw-camera-zoom" aria-pressed="${cameraZoom}">Zoom panel</button><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
+}
+function renderInspect() {
+  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${renderSavedCamera()}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · illustrative exterior, not live equipment state.</div>`;
 }
 let historyMode='all', historyPage=0, trendHours=24;
 function exportSpatialHistory(){
@@ -549,7 +568,7 @@ function updateFreshness(){
 function clockUpdate(){
  $('#cw-clock').textContent=clockFormatter.format(new Date())+' PHT';
  const second=Math.floor(Date.now()/15000);
- if(second!==lastFreshnessSecond){lastFreshnessSecond=second;updateFreshness();const shared=window.__coldwatchSpatialGetState?.();if(shared&&!window.__COLDWATCH_DEMO__){const next=adaptDashboard(shared);if(next.health.name!==dashboard.health.name||next.readingAvailable!==dashboard.readingAvailable||next.failed!==dashboard.failed)applyState(shared);else if(activeWorkspace==='inspect'){const tag=root.querySelector('.cw-snapshot span');if(tag&&dashboard.snapshot)tag.textContent=cameraStateLabel()+' · '+fmtTime(dashboard.snapshot.captureAt||dashboard.snapshot.updatedAt);}}}
+ if(second!==lastFreshnessSecond){lastFreshnessSecond=second;updateFreshness();const shared=window.__coldwatchSpatialGetState?.();if(shared&&!window.__COLDWATCH_DEMO__){const next=adaptDashboard(shared);if(next.health.name!==dashboard.health.name||next.readingAvailable!==dashboard.readingAvailable||next.failed!==dashboard.failed)applyState(shared);else if(activeWorkspace==='inspect'||activeWorkspace==='overview'){const tag=root.querySelector('.cw-snapshot span');if(tag&&dashboard.snapshot)tag.textContent=cameraStateLabel()+' · '+fmtTime(dashboard.snapshot.captureAt||dashboard.snapshot.updatedAt);}}}
 }
 function percentile(values, p) { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]; }
 function performanceSnapshot() {
