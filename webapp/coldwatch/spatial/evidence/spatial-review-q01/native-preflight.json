@@ -1,0 +1,10 @@
+{
+  "mode": "read-only native recovery preflight",
+  "nativeAcceptance": false,
+  "deviceConnected": true,
+  "browser": "Chrome/158.0.8127.107",
+  "pageCount": 17,
+  "syntheticTargets": 0,
+  "endpointReachable": true,
+  "forwardRemoved": true
+}

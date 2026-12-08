@@ -25,10 +25,10 @@ try{
  await page.locator('#cw-history-filter').selectOption('unavailable');assert.equal(await page.locator('.cw-history-list button').count(),0);await page.locator('#cw-history-filter').selectOption('all');const dl=page.waitForEvent('download');await page.locator('#cw-history-export').click();assert.equal((await dl).suggestedFilename(),'freezer-spatial-observations.csv');report.checks++;
  await page.locator('.cw-history-list button').first().click();await page.waitForFunction(()=>document.querySelector('#cw-evidence-dialog')?.open);await page.locator('#cw-evidence-close').click();report.checks++;
  await page.locator('[data-workspace="inspect"]').click();assert(await page.locator('.cw-no-snapshot').isVisible());report.checks++;
- await page.locator('[data-workspace="overview"]').click();await page.screenshot({fullPage:true,path:'evidence/spatial-primary-p04/primary-'+width+'.png',timeout:10000});
+ await page.locator('[data-workspace="overview"]').click();await page.screenshot({fullPage:true,path:'evidence/spatial-review-q01/primary-'+width+'.png',timeout:10000});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);assert.equal(errors.length,0,errors.join('|'));assert.equal(external.length,0,external.join('|'));report.checks++;
  await page.locator('#cw-2d').click();assert(await page.locator('#value').isVisible());report.checks++;
  report.cases.push({width,errors,external});await ctx.close();
  }
 }finally{await browser.close();}
-await writeFile('evidence/spatial-primary-p04/report.json',JSON.stringify(report,null,2)+'\n');console.log('SPATIAL_PRIMARY_PASS',report.checks);
+await writeFile('evidence/spatial-review-q01/report.json',JSON.stringify(report,null,2)+'\n');console.log('SPATIAL_PRIMARY_PASS',report.checks);

@@ -1,0 +1,15 @@
+{
+  "generatedAt": "2026-12-08T23:30:37.253Z",
+  "offlineHtmlBytes": 842483,
+  "offlineHtmlGzipBytes": 235670,
+  "appsScriptHtmlBytes": 1091298,
+  "appsScriptHtmlGzipBytes": 361398,
+  "spatialBundleBytes": 704258,
+  "embeddedCssBytes": 27583,
+  "threeVersion": "0.187.0",
+  "note": "Production Apps Script HTML is a single self-contained file. Size is measured; Google does not publish an individual HTML source-size limit.",
+  "reviewArtifactSha256": "89d2809424520d351bde8b1278e494aa6402208f2c1c81a04ab947cc9d5a8649",
+  "reviewArtifactBytes": 1091298,
+  "nativePerformanceAcceptance": "pending",
+  "measurementNote": "Render CPU timings are submission plus layout, not GPU completion. Idle gaps excluded."
+}

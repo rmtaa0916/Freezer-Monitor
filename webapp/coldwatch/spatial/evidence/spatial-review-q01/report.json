@@ -1,0 +1,17 @@
+{
+  "synthetic": true,
+  "graphics": "forced unavailable",
+  "checks": 34,
+  "cases": [
+    {
+      "width": 390,
+      "errors": [],
+      "external": []
+    },
+    {
+      "width": 1280,
+      "errors": [],
+      "external": []
+    }
+  ]
+}

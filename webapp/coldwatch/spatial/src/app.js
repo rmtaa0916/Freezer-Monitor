@@ -4,6 +4,7 @@ import { gsap } from 'gsap';
 import { adaptDashboard, validObservation, signedTemperature, snapshotState } from './data/adapter.js';
 import { WORKSPACES } from './navigation/workspaces.js';
 import { chooseQuality } from './performance/quality.js';
+import { createRenderMetrics } from './performance/render-metrics.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
 import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import './styles.css';
@@ -68,8 +69,8 @@ let disposed = false;
 let contextLossCount = 0;
 let recoveryQualityApplied = false;
 let recoveryExhausted = false;
-let lastFrameAt = 0;
-let frameIntervals = [];
+const renderMetrics=createRenderMetrics();
+let displayUpdates=0;
 let startupMs = null;
 let navigationMs = null;
 let navigationStartedAt = null;
@@ -95,7 +96,7 @@ const hotspotSpecs = [
 ];
 
 function setWorkspaceNav() {
-  workspaceNav.innerHTML = WORKSPACES.map(w => `<button type="button" class="cw-workspace ${w.id === activeWorkspace ? 'is-active' : ''}" data-workspace="${w.id}" aria-current="${w.id === activeWorkspace ? 'page' : 'false'}"><span class="cw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon(w.id)}</svg></span><span class="cw-nav-text">${w.name}</span><small>${w.index}</small></button>`).join('');
+  workspaceNav.innerHTML = WORKSPACES.map(w => `<button type="button" class="cw-workspace ${w.id === activeWorkspace ? 'is-active' : ''}" data-workspace="${w.id}" aria-label="${w.name}" aria-current="${w.id === activeWorkspace ? 'page' : 'false'}"><span class="cw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon(w.id)}</svg></span><span class="cw-nav-text">${w.name}</span><small>${w.index}</small></button>`).join('');
 }
 
 function createLabelCanvas(title, subtitle) {
@@ -211,10 +212,10 @@ function createScene() {
   scene.fog = new THREE.FogExp2('#091116', .027);
   camera = new THREE.PerspectiveCamera(38, 1, .1, 60);
   camera.position.set(...WORKSPACES[0].position);
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'default' });
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(root.clientWidth, root.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
-  renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
   const hemi = new THREE.HemisphereLight('#e4ebec', '#303b43', 2.15); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fff9ef', 2.8); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
   rimLight = new THREE.PointLight('#83c6d2', 15, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
@@ -241,24 +242,25 @@ function onResize() {
   if (!renderer || !camera) return;
   const w = root.clientWidth, h = root.clientHeight;
   camera.aspect = Math.max(.1, w / Math.max(1, h)); camera.updateProjectionMatrix();
-  quality = chooseQuality(); renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(w, h, false); invalidate(); positionHotspots();
+  if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
+  const next=chooseQuality();quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
 }
 
 function renderFrame() {
   renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
-  const now = performance.now(); if (lastFrameAt) { frameIntervals.push(now - lastFrameAt); if (frameIntervals.length > 500) frameIntervals.shift(); } lastFrameAt = now;
-  const moving = controls.update(); renderer.render(scene, camera); positionHotspots();
+  const now=performance.now();
+  const moving=controls.update();renderer.render(scene,camera);positionHotspots();renderMetrics.record(now,performance.now());
   if (moving) invalidate();
 }
 function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
-    if (renderHandle) cancelAnimationFrame(renderHandle); renderHandle = 0; lastFrameAt = 0;
+    if (renderHandle) cancelAnimationFrame(renderHandle); renderHandle = 0; renderMetrics.pause();
   } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
 function onContextLost(event) {
-  event.preventDefault(); contextLossCount++;
+  event.preventDefault(); contextLossCount++;renderMetrics.pause();
   cancelAnimationFrame(renderHandle); renderHandle = 0;
   root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false;
   $('#cw-live-status').textContent = 'Spatial renderer paused after graphics context loss. Monitoring readings remain available.';
@@ -329,10 +331,11 @@ function showHotspot(id) {
 function navigate(id, options = {}) {
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if (animation) animation.kill();
+  renderMetrics.pause();
   navigationStartedAt = performance.now();
   const leavingReplay=activeWorkspace==='replay'&&id!=='replay';if(leavingReplay)stopReplay();
-  activeWorkspace = id; root.dataset.workspace = id;if(leavingReplay)updateDisplay(); setWorkspaceNav(); updatePanel();
-  if (!options.noCamera && camera && controls) {
+  activeWorkspace = id; root.dataset.workspace = id;if(leavingReplay)updateDisplay();if(id==='replay'){const row=dashboard.rows[selectedRowIndex??dashboard.rows.length-1];updateDisplay(row,validObservation(row));} setWorkspaceNav(); updatePanel();
+  if (!options.noCamera && camera && controls && root.dataset.renderer==='ready') {
     const duration = reducedMotion.matches ? .01 : 1.08;
     animation = gsap.timeline({ onUpdate: invalidate, onComplete: () => { navigationMs = performance.now() - navigationStartedAt; animation = null; invalidate(); } });
     animation.to(camera.position, { x: destination.position[0], y: destination.position[1], z: destination.position[2], duration, ease: 'power3.inOut' }, 0);
@@ -349,6 +352,8 @@ function fmtTime(value) {
 function updateDisplay(row = dashboard.latest, current = dashboard.readingAvailable) {
   if (!displayContext) return;
   const ctx=displayContext,valid=current&&Number.isInteger(row?.value)&&row.value>=0&&row.value<=99;
+  const signature=(valid?String(row.value):'—')+'|'+(typeof activeWorkspace!=='undefined'&&activeWorkspace==='replay'?'replay':'live');
+  if(updateDisplay.context===ctx&&updateDisplay.signature===signature)return;updateDisplay.context=ctx;updateDisplay.signature=signature;if(typeof displayUpdates!=='undefined')displayUpdates++;
   ctx.fillStyle='#aeb9c3';ctx.fillRect(0,0,768,224);
   ctx.fillStyle='#d5dce1';ctx.fillRect(7,7,754,210);
   ctx.fillStyle='#304052';ctx.font='bold 19px Arial';ctx.fillText('ULTRA-LOW',19,96);ctx.fillText('TEMPERATURE FREEZER',19,120);
@@ -398,9 +403,10 @@ function renderOverview() {
 function cameraStateLabel() {
   return snapshotState(dashboard.snapshot, dashboard.failed, Date.now(), !!window.__COLDWATCH_DEMO__).label;
 }
+let cameraZoom=false;
 function renderInspect() {
   const snap=dashboard.snapshot, state=snapshotState(snap,dashboard.failed,Date.now(),!!window.__COLDWATCH_DEMO__);
-  const image=state.valid ? `<div class="cw-snapshot"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
+  const image=state.valid ? `<div class="cw-snapshot"><div class="cw-camera-viewport ${cameraZoom?'is-zoomed':''}"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"></div><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><div class="cw-camera-actions"><button type="button" class="cw-mode-button" id="cw-camera-zoom" aria-pressed="${cameraZoom}">Zoom panel</button><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
   return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · illustrative exterior, not live equipment state.</div>`;
 }
 let historyMode='all', historyPage=0, trendHours=24;
@@ -449,12 +455,13 @@ function updatePanel() {
 
 function bindPanelControls() {
   $('#cw-full-image')?.addEventListener('click',()=>document.getElementById('expandCamera')?.click());
+  $('#cw-camera-zoom')?.addEventListener('click',e=>{cameraZoom=!cameraZoom;e.currentTarget.setAttribute('aria-pressed',String(cameraZoom));panel.querySelector('.cw-camera-viewport')?.classList.toggle('is-zoomed',cameraZoom);});
   $('#cw-history-filter')?.addEventListener('change',e=>{historyMode=e.target.value;historyPage=0;updatePanel();});
   $('#cw-history-prev')?.addEventListener('click',()=>{historyPage=Math.max(0,historyPage-1);updatePanel();});
   $('#cw-history-next')?.addEventListener('click',()=>{historyPage++;updatePanel();});
   panel.querySelectorAll('[data-cw-hours]').forEach(b=>b.addEventListener('click',()=>{trendHours=Number(b.dataset.cwHours);updatePanel();}));
   $('#cw-history-export')?.addEventListener('click',exportSpatialHistory);
-  const image=panel.querySelector('.cw-snapshot img');image?.addEventListener('error',()=>{image.hidden=true;const label=image.parentElement.querySelector('span');if(label)label.textContent='Saved image could not be displayed';const button=$('#cw-full-image');if(button)button.disabled=true;});
+  const image=panel.querySelector('.cw-snapshot img');image?.addEventListener('error',()=>{image.hidden=true;const label=image.closest('.cw-snapshot')?.querySelector('span');if(label)label.textContent='Saved image could not be displayed';const button=$('#cw-full-image');if(button)button.disabled=true;const zoom=$('#cw-camera-zoom');if(zoom)zoom.disabled=true;});
 
 
   panel.querySelectorAll('.cw-chart').forEach(chart => {
@@ -546,13 +553,13 @@ function clockUpdate(){
 }
 function percentile(values, p) { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]; }
 function performanceSnapshot() {
-  const sorted = [...frameIntervals]; const result = { quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, frameCount: sorted.length, p50Ms: percentile(sorted, .5), p95Ms: percentile(sorted, .95), p99Ms: percentile(sorted, .99), triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
+  const result = { ...renderMetrics.snapshot(), displayUpdates, quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
   window.__COLDWATCH_SPATIAL_PERF__ = result; return result;
 }
-function captureFrame() { if (renderer && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
+function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){const now=performance.now();controls.update();renderer.render(scene,camera);positionHotspots();renderMetrics.record(now,performance.now());} }
 
-function use2d() { if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
-function returnSpatial() { document.body.classList.remove('cw-2d-mode');invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
+function use2d() { renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
   workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
@@ -594,7 +601,7 @@ function bootstrap() {
     const now = Date.now(); applyState({ data: { version: 1, generatedAt: now, threshold: 79, intervalMinutes: 5, rows: Array.from({ length: 34 }, (_, i) => ({ time: now - (33 - i) * 300000, value: i === 18 ? null : [84, 82, 81, 83, 80, 82, 81, 79, 78, 81, 83, 82][i % 12], visibility: i === 18 ? 'TEMPORARILY_UNAVAILABLE' : 'AVAILABLE_ADVISORY', events: i === 26 ? ['WOULD_ALERT_AT_OR_BELOW_THRESHOLD'] : [], reason: 'SYNTHETIC_FIXTURE', revision: 1, age: 12, capture: 'SYNTHETIC', alignment: 'SYNTHETIC', score: .99 })) }, health: { name: 'Sample data only', tone: 'warn', detail: 'Synthetic offline values; not actual freezer readings.', current: true }, failed: false });
   }
   try {
-    createScene(); updatePanel(); invalidate(); startupMs = performance.now() - bootStartedAt;
+    createScene();if(initial)applyState(initial);updatePanel();invalidate(); startupMs = performance.now() - bootStartedAt;
   } catch (error) {
     startupMs = performance.now() - bootStartedAt;
     root.dataset.renderer = 'fallback';
