@@ -1,0 +1,7 @@
+# Non-spatial ambient acceptance — 2026-12-08 PHT
+
+Baseline: 975dd220cc5b80b2aaf283fd012253377ae9dda1. Tested candidate: 6939c234ce24b244f2e47e67b6036fd8597f08d0.
+Bridge c02: 17 pass, 1 fail (test-source defect, corrected in c1cb3db). Bridge c03 and c04: 34 unit tests pass, zero fail. c04 rebuilt artifacts unchanged except build report. c05: 26 triage and 22 incident browser checks pass. c06: 16 ambient browser checks pass and eight actual application screenshots saved. All browser observations synthetic, headless Chromium in tablet-side Debian, not native Android.
+The reference workflow uses original conceptual procedural geometry in src/scene/prototype.js, with material, rounded cabinet, handle, grille and control-panel details; this acceptance run instantiated and measured the source. No manufacturer CAD or actual facility accuracy claimed. Inline SVG and CSS avoid a new WebGL dependency. Earlier tablet reference-production workflow beyond repository source remains unverified.
+Protected engine payload and operational scripts remain unchanged. Live Apps Script HTML Service transformation and physical native Android interaction remain unverified. No production changes.
+See ambient-acceptance/ambient-browser.json for exact evidence hashes, and metrics.json for build and reference geometry metrics. Reproduce with npm run build, node --test tests/*.test.mjs, node tests/triage-browser.mjs, node tests/incidents-browser.mjs, node tests/ambient-browser.mjs.

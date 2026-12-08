@@ -1,0 +1,218 @@
+{
+  "synthetic": true,
+  "beforeSha256": "8cc0269afaf28fb74fcbd42a9551e2349e15f2ab80a817a8143076fa4686c062",
+  "afterSha256": "c1d19ff59a0e5fc326efd216ef223a93f30fd497049d4a7c240521ffd008f349",
+  "checks": 16,
+  "screenshots": [
+    {
+      "name": "before-light-390.png",
+      "bytes": 262564,
+      "sha256": "5b8fe55d26ac1bed20b8d527d48c9405632de027166b86706bba276e9eed4776"
+    },
+    {
+      "name": "after-light-390.png",
+      "bytes": 269805,
+      "sha256": "5c33ce187aee5431e4b3a92dbce05373e12a17123aefd161188a0345e295083c"
+    },
+    {
+      "name": "before-dark-390.png",
+      "bytes": 280560,
+      "sha256": "f376e2846165ae2a3a1a966ef12b67206a209f138c30937e9d382846332a4505"
+    },
+    {
+      "name": "after-dark-390.png",
+      "bytes": 292353,
+      "sha256": "4dd7fc810320129d97fffacb58d2f57a87f4a93317b8ca9d2bf8ba8b378dc587"
+    },
+    {
+      "name": "before-light-1024.png",
+      "bytes": 336383,
+      "sha256": "924fa48df27e9dec1de0df2736e30ec15589cd103cd22263fcc175a7783a8bf0"
+    },
+    {
+      "name": "after-light-1024.png",
+      "bytes": 352404,
+      "sha256": "0355761de81a0c34c3f4b7c5081181e28bf25e730122eef7b0e4d8effa36da65"
+    },
+    {
+      "name": "before-dark-1024.png",
+      "bytes": 371411,
+      "sha256": "3795b63996f6b70b523200abded1e1bb31a8f293a6eb3bdc956a1151e3e8936d"
+    },
+    {
+      "name": "after-dark-1024.png",
+      "bytes": 389836,
+      "sha256": "c681cc0c4707dbf9e833e7ad35330ca7ce84cd505507da9c5ea7c6d7c5cdb5d4"
+    }
+  ],
+  "cases": [
+    {
+      "name": "before",
+      "theme": "light",
+      "width": 390,
+      "initial": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "after",
+      "theme": "light",
+      "width": 390,
+      "initial": {
+        "background": "radial-gradient(at 12% 0%, rgb(216, 231, 238), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(205, 221, 229), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(233, 238, 245), rgb(228, 237, 243))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "radial-gradient(at 12% 0%, rgb(216, 231, 238), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(205, 221, 229), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(233, 238, 245), rgb(228, 237, 243))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "before",
+      "theme": "dark",
+      "width": 390,
+      "initial": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "after",
+      "theme": "dark",
+      "width": 390,
+      "initial": {
+        "background": "radial-gradient(at 12% 0%, rgb(16, 29, 48), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(20, 45, 58), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(8, 15, 30), rgb(18, 27, 43))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "radial-gradient(at 12% 0%, rgb(16, 29, 48), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(20, 45, 58), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(8, 15, 30), rgb(18, 27, 43))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "before",
+      "theme": "light",
+      "width": 1024,
+      "initial": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "after",
+      "theme": "light",
+      "width": 1024,
+      "initial": {
+        "background": "radial-gradient(at 12% 0%, rgb(216, 231, 238), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(205, 221, 229), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(233, 238, 245), rgb(228, 237, 243))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "radial-gradient(at 12% 0%, rgb(216, 231, 238), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(205, 221, 229), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(233, 238, 245), rgb(228, 237, 243))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "before",
+      "theme": "dark",
+      "width": 1024,
+      "initial": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "none",
+        "art": false,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    },
+    {
+      "name": "after",
+      "theme": "dark",
+      "width": 1024,
+      "initial": {
+        "background": "radial-gradient(at 12% 0%, rgb(16, 29, 48), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(20, 45, 58), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(8, 15, 30), rgb(18, 27, 43))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      },
+      "fallback": {
+        "background": "radial-gradient(at 12% 0%, rgb(16, 29, 48), rgba(0, 0, 0, 0) 54%), radial-gradient(at 100% 44%, rgb(20, 45, 58), rgba(0, 0, 0, 0) 55%), linear-gradient(155deg, rgb(8, 15, 30), rgb(18, 27, 43))",
+        "art": true,
+        "overflow": false,
+        "engine": false,
+        "reading": "82",
+        "triage": "82"
+      }
+    }
+  ]
+}
