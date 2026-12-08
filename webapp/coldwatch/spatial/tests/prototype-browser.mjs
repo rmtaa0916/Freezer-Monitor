@@ -29,7 +29,7 @@ async function shot(p,name){
  const path=join(evidence,name+'.png');let captureError=null;
  try{await p.screenshot({path,animations:'allow',timeout:6000});}
  catch(e){captureError=String(e.message).slice(0,200);try{const c=await p.context().newCDPSession(p);try{const out=await Promise.race([c.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),new Promise((_,reject)=>setTimeout(()=>reject(Error('CDP capture timeout')),5000))]);await writeFile(path,Buffer.from(out.data,'base64'));captureError=null;}finally{await c.detach();}}catch(e2){captureError+=' / '+String(e2.message).slice(0,160);}}
- const dom=await p.evaluate(()=>({title:document.title,renderer:document.querySelector('#cw-spatial')?.dataset.renderer||null,viewport:{width:innerWidth,height:innerHeight},monitorVisible:!!document.querySelector('#value')?.getClientRects().length,triage:document.querySelector('#cw-triage')?.innerText||null,focus:[...document.querySelectorAll('[data-focus]')].map(b=>({label:b.innerText||b.textContent,pressed:b.getAttribute('aria-pressed')})),status:document.querySelector('#cw-deployment-status')?.textContent||null,roomPreview:document.querySelector('#preview svg')?.outerHTML||null}));
+ const dom=await p.evaluate(()=>({title:document.title,renderer:document.querySelector('#cw-spatial')?.dataset.renderer||null,viewport:{width:innerWidth,height:innerHeight},monitorVisible:!!document.querySelector('#value')?.getClientRects().length,triage:document.querySelector('#cw-triage')?.innerText||null,focus:[...document.querySelectorAll('button[data-focus]')].map(b=>({label:b.innerText||b.textContent,pressed:b.getAttribute('aria-pressed')})),status:document.querySelector('#cw-deployment-status')?.textContent||null,roomPreview:document.querySelector('#preview svg')?.outerHTML||null}));
  await writeFile(join(evidence,name+'.json'),JSON.stringify({...dom,captureError},null,2)+'\\n');
  if(!captureError){const data=await readFile(path);report.screenshots.push({name:name+'.png',bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')});}else{(report.captureFailures??=[]).push({name,error:captureError});}
 }
@@ -51,7 +51,7 @@ try{
    if(state.api==='object')report.checks++;else assert(await page.locator('#value').isVisible());
    if(name==='after'&&state.api==='object'){
     for(const focus of ['freezer','camera','display','room']){
-     const button=page.locator('[data-focus="'+focus+'"]');assert.equal(await button.count(),1);
+     const button=page.locator('button[data-focus="'+focus+'"]');assert.equal(await button.count(),1);
      await button.evaluate(b=>b.click());assert.equal(await page.evaluate(()=>window.__COLDWATCH_SPATIAL__.getFocus()),focus);assert.equal(await button.getAttribute('aria-pressed'),'true');report.checks++;
      const now=await inspect();
      if(now.active){
