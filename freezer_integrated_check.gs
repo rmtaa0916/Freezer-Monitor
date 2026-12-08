@@ -70,7 +70,7 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     if(d.revision!==s.revision||d.monitoring_enabled!==false||d.fresh_frame_verified!==false||
        (!wantsSnapshot&&Object.prototype.hasOwnProperty.call(d,'image_b64')))throw Error('INTEGRATED_BAD_RESPONSE');
     var rr=d.capture_retry;
-    if(rr&&[0,1,2].indexOf(rr.attempts)>=0&&['NOT_ATTEMPTED','FIRST_ATTEMPT_FAILED','FIRST_ATTEMPT_SUCCEEDED','RETRY_SUCCEEDED','RETRY_FAILED','RETRY_BUDGET_EXHAUSTED'].indexOf(rr.status)>=0)
+    if(rr&&[0,1,2,3].indexOf(rr.attempts)>=0&&['NOT_ATTEMPTED','FIRST_ATTEMPT_FAILED','FIRST_ATTEMPT_SUCCEEDED','RETRY_SUCCEEDED','RETRY_FAILED','RETRY_BUDGET_EXHAUSTED'].indexOf(rr.status)>=0)
       console.log('TRIAL_CAPTURE_RETRY status='+rr.status+' attempts='+rr.attempts);
     var ses=d.session;
     if(ses&&['SESSION_NOT_DUE','RENEWAL_DUE','SESSION_EXPIRED'].indexOf(ses.status)>=0&&
@@ -880,8 +880,8 @@ function freezerTrialDiagnosticReason_(d,reason){
   var allowed=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
   var known=allowed.indexOf(decoder)>=0;
   if(d&&d.transport_recovered===true&&d.status==='INTEGRATED_CHECK_COMPLETE')return retry&&retry.status==='RETRY_SUCCEEDED'?'NETWORK_RECOVERED_RETRY_SUCCEEDED':'NETWORK_RESPONSE_RECOVERED';
-  if(retry&&retry.attempts===2&&retry.status==='RETRY_SUCCEEDED'&&d.status==='INTEGRATED_CHECK_COMPLETE')return 'RETRY_SUCCEEDED_AFTER_NOT_FOUND';
-  if(retry&&retry.attempts===2&&retry.status==='RETRY_FAILED')return known?'RETRY_FAILED_'+decoder:'RETRY_FAILED';
+  if(retry&&[2,3].indexOf(retry.attempts)>=0&&retry.status==='RETRY_SUCCEEDED'&&d.status==='INTEGRATED_CHECK_COMPLETE')return 'RETRY_SUCCEEDED_AFTER_NOT_FOUND';
+  if(retry&&[2,3].indexOf(retry.attempts)>=0&&retry.status==='RETRY_FAILED')return known?'RETRY_FAILED_'+decoder:'RETRY_FAILED';
   if(retry&&retry.attempts===1&&retry.status==='RETRY_BUDGET_EXHAUSTED')return 'RETRY_BUDGET_EXHAUSTED';
   return known?decoder:reason||'NO_ERROR';
 }

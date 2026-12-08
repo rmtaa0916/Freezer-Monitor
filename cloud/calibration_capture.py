@@ -6,29 +6,65 @@ import time
 from monitor_readiness import freshness_candidate, session_readiness
 from display_diagnostics import decode_gray, inspect_gray
 from panel_alignment import make_reference, reference_parts
-from live_frame_check import check_frame, capture, extract_calibration_jpeg, FrameDecodeError
+from live_frame_check import check_frame, capture, extract_calibration_jpeg, extract_calibration_frames, FrameDecodeError
 
-def calibration_sample(data,key,frame_capture=capture,include_image=True):
+def select_frame(frames,reference,started,finished,previous):
+    """Select only existing qualified candidates; conflicting candidates are uncertain."""
+    evaluated=[]
+    seen=set()
+    for frame in frames:
+        fp=hashlib.sha256(frame).hexdigest()[:16]
+        if fp in seen:
+            continue
+        seen.add(fp)
+        diag=diagnose(frame,reference)
+        fresh=freshness_candidate(diag.get("clock_candidate"),started,finished,previous)
+        q=diag.get("recognition",{})
+        candidate=q.get("candidate")
+        qualified=(diag.get("alignment",{}).get("status")=="ALIGNMENT_OK"
+                   and fresh["status"]=="CLOCK_AGE_CANDIDATE_OK"
+                   and q.get("status")=="ADVISORY_CANDIDATE" and q.get("validated") is False
+                   and type(candidate) is int and 0<=candidate<=99)
+        evaluated.append((frame,diag,fresh,qualified,candidate))
+    good=[x for x in evaluated if x[3]]
+    conflict=len({x[4] for x in good})>1
+    pool=good or [x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"] or evaluated
+    frame,diag,fresh,_,_=max(pool,key=lambda x:x[1].get("clock_candidate") or "")
+    if conflict:
+        diag=dict(diag,recognition=dict(diag["recognition"],status="DIGIT_PAIR_UNCERTAIN",candidate=None))
+    diag=dict(diag,frame_selection={"distinct_frames":len(evaluated),"qualified_frames":len(good),
+                                   "conflict":conflict})
+    return frame,diag,fresh
+
+def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_frame=False):
     data=dict(data)
     reference=data.pop('alignment_reference',None)
     if reference is not None:
         reference_parts(reference)
     previous=data.pop('previous_clock',None)
-    sample=None
+    frames=None
     started=time.time()
     def probe(payload,did):
-        nonlocal sample
-        sample=frame_capture(payload,did,decoder=extract_calibration_jpeg)
-        if not isinstance(sample,bytes) or not 4<=len(sample)<=1000000 or not sample.startswith(b"\xff\xd8") or not sample.endswith(b"\xff\xd9"):
+        nonlocal frames
+        samples=frame_capture(payload,did,decoder=extract_calibration_frames if multi_frame else extract_calibration_jpeg)
+        frames=(samples,) if isinstance(samples,bytes) else samples
+        if not isinstance(frames,tuple) or not 1<=len(frames)<=3 or any(
+            not isinstance(sample,bytes) or not 4<=len(sample)<=1000000 or not sample.startswith(b"\xff\xd8") or not sample.endswith(b"\xff\xd9") for sample in frames):
             raise ValueError("FRAME_DECODE_FAILED")
+        sample=frames[0]
         return {"jpeg_bytes":len(sample),"fingerprint":hashlib.sha256(sample).hexdigest()[:16]}
     result=check_frame(data,key,probe=probe)
     if result["status"]!="JPEG_DECODED":
         return result
     finished=time.time()
-    diagnostics=diagnose(sample,reference)
-    freshness=freshness_candidate(diagnostics.get("clock_candidate"),started,finished,previous)
-    reply={**result,"diagnostics":diagnostics,"freshness":freshness,
+    if multi_frame:
+        sample,diagnostics,freshness=select_frame(frames,reference,started,finished,previous)
+    else:
+        sample=frames[0]
+        diagnostics=diagnose(sample,reference)
+        freshness=freshness_candidate(diagnostics.get("clock_candidate"),started,finished,previous)
+    reply={**result,"jpeg_bytes":len(sample),"fingerprint":hashlib.sha256(sample).hexdigest()[:16],
+           "diagnostics":diagnostics,"freshness":freshness,
            "session":session_readiness(data,key),"status":"CALIBRATION_SAMPLE_READY",
            "purpose":"manual_calibration_only"}
     if include_image:
@@ -85,30 +121,28 @@ def capture_with_404_retry(payload,did,decoder,report,capture_fn=None,pause=None
     monotonic=time.monotonic if monotonic is None else monotonic
     started=monotonic()
     report.update(attempts=1,status="FIRST_ATTEMPT_FAILED")
-    try:
-        sample=capture_fn(payload,did,decoder=decoder)
-    except FrameDecodeError as error:
-        # The first stream action already returned a provider URL. Only a
-        # definite decoder 404 qualifies; never replay ambiguous cloud actions.
-        if error.reason!="UPSTREAM_NOT_FOUND":
-            raise
-        if monotonic()-started+3>=20:
-            report["status"]="RETRY_BUDGET_EXHAUSTED"
-            raise
-        pause(3)
-        if monotonic()-started>=20:
-            report["status"]="RETRY_BUDGET_EXHAUSTED"
-            raise
-        report.update(attempts=2,status="RETRY_FAILED")
-        print("INTEGRATED_CAPTURE_RETRY_START reason=UPSTREAM_NOT_FOUND",flush=True)
-        # A fresh CaptureSession revalidates device identity and obtains a
-        # new provider-issued URL. Same lock, no concurrent stream, no third try.
-        sample=capture_fn(payload,did,decoder=decoder)
-        report["status"]="RETRY_SUCCEEDED"
-        return sample
-    else:
-        report["status"]="FIRST_ATTEMPT_SUCCEEDED"
-        return sample
+    for attempt in (1,2,3):
+        report.update(attempts=attempt,status="FIRST_ATTEMPT_FAILED" if attempt==1 else "RETRY_FAILED")
+        try:
+            sample=capture_fn(payload,did,decoder=decoder)
+        except FrameDecodeError as error:
+            # Only definite decoder 404s can request another provider URL.
+            # Do not replay ambiguous cloud actions, auth errors or rate limits.
+            if error.reason!="UPSTREAM_NOT_FOUND" or attempt==3:
+                raise
+            delay=(3,7)[attempt-1]
+            if monotonic()-started+delay>=20:
+                report["status"]="RETRY_BUDGET_EXHAUSTED"
+                raise
+            pause(delay)
+            if monotonic()-started>=20:
+                report["status"]="RETRY_BUDGET_EXHAUSTED"
+                raise
+            print("INTEGRATED_CAPTURE_RETRY_START reason=UPSTREAM_NOT_FOUND attempt="+str(attempt+1),flush=True)
+        else:
+            report["status"]="FIRST_ATTEMPT_SUCCEEDED" if attempt==1 else "RETRY_SUCCEEDED"
+            return sample
+
 
 def integrated_check(data,key):
     required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
@@ -126,9 +160,9 @@ def integrated_check(data,key):
     report={"attempts":0,"status":"NOT_ATTEMPTED"}
     def retry_capture(payload,did,decoder):
         return capture_with_404_retry(payload,did,decoder,report)
-    result=calibration_sample(data,key,frame_capture=retry_capture,include_image=include_snapshot)
+    result=calibration_sample(data,key,frame_capture=retry_capture,include_image=include_snapshot,multi_frame=True)
     result["capture_retry"]=report
-    if report["attempts"]==2 or report["status"]=="RETRY_BUDGET_EXHAUSTED":
+    if report["attempts"]>=2 or report["status"]=="RETRY_BUDGET_EXHAUSTED":
         print("INTEGRATED_CAPTURE_RETRY_RESULT status="+report["status"]+
               " attempts="+str(report["attempts"]),flush=True)
     result["session"]=session_readiness(data,key)

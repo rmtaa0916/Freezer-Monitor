@@ -116,8 +116,17 @@ class IntegratedRetryTests(unittest.TestCase):
         from live_frame_check import FrameDecodeError
         fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
         with self.assertRaises(FrameDecodeError): self.invoke(fn)
-        self.assertEqual(fn.call_count,2)
-        self.assertEqual(self.report,{"attempts":2,"status":"RETRY_FAILED"})
+        self.assertEqual(fn.call_count,3)
+        self.assertEqual(self.report,{"attempts":3,"status":"RETRY_FAILED"})
+        self.assertEqual([x.args[0] for x in self.pause.call_args_list],[3,7])
+
+    def test_third_attempt_recovers(self):
+        from live_frame_check import FrameDecodeError
+        fn=Mock(side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),FrameDecodeError("UPSTREAM_NOT_FOUND"),self.frame])
+        self.assertEqual(self.invoke(fn),self.frame)
+        self.assertEqual(fn.call_count,3)
+        self.assertEqual(self.report,{"attempts":3,"status":"RETRY_SUCCEEDED"})
+        self.assertEqual([x.args[0] for x in self.pause.call_args_list],[3,7])
 
     def test_other_errors_never_retried(self):
         from live_frame_check import FrameDecodeError
@@ -181,6 +190,50 @@ class IntegratedRetryTests(unittest.TestCase):
         self.assertNotIn("image_b64",r)
         self.assertEqual(len(attempts),2)
         self.assertFalse(CAPTURE_LOCK.locked())
+
+
+class FrameSelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.a=b"\xff\xd8a\xff\xd9"
+        self.b=b"\xff\xd8b\xff\xd9"
+        self.c=b"\xff\xd8c\xff\xd9"
+        self.fresh={"status":"CLOCK_AGE_CANDIDATE_OK","verified":False}
+
+    def diagnostic(self,value,clock="2026-12-08T08:00:00+08:00"):
+        return {"clock_candidate":clock,"alignment":{"status":"ALIGNMENT_OK"},
+                "recognition":{"status":"ADVISORY_CANDIDATE" if value is not None else "DIGIT_PAIR_UNCERTAIN",
+                               "candidate":value,"validated":False}}
+
+    def choose(self,frames,diagnostics,fresh=None):
+        from calibration_capture import select_frame
+        with patch("calibration_capture.diagnose",side_effect=diagnostics),patch("calibration_capture.freshness_candidate",side_effect=fresh or [self.fresh]*len(diagnostics)):
+            return select_frame(frames,None,0,1,None)
+
+    def test_uncertain_first_frame_recovers_from_second(self):
+        frame,d,f=self.choose((self.a,self.b),(self.diagnostic(None),self.diagnostic(82)))
+        self.assertEqual(frame,self.b)
+        self.assertEqual(d["recognition"]["candidate"],82)
+
+    def test_conflicting_candidates_never_accepted(self):
+        frame,d,f=self.choose((self.a,self.b),(self.diagnostic(80),self.diagnostic(82)))
+        self.assertEqual(d["recognition"]["status"],"DIGIT_PAIR_UNCERTAIN")
+        self.assertIsNone(d["recognition"]["candidate"])
+        self.assertTrue(d["frame_selection"]["conflict"])
+
+    def test_identical_frames_do_not_count_twice(self):
+        frame,d,f=self.choose((self.a,self.a),(self.diagnostic(82),))
+        self.assertEqual(d["frame_selection"]["distinct_frames"],1)
+
+    def test_stale_candidate_cannot_override_fresh_uncertain(self):
+        frame,d,f=self.choose((self.a,self.b),(self.diagnostic(82),self.diagnostic(None)),
+                              [{"status":"CLOCK_STALE","verified":False},self.fresh])
+        self.assertEqual(frame,self.b)
+        self.assertIsNone(d["recognition"]["candidate"])
+
+    def test_agreement_selects_latest(self):
+        frame,d,f=self.choose((self.a,self.b),(self.diagnostic(82),self.diagnostic(82,"2026-12-08T08:00:01+08:00")))
+        self.assertEqual(frame,self.b)
+        self.assertEqual(d["frame_selection"]["qualified_frames"],2)
 
 
 class IntegratedSnapshotTests(unittest.TestCase):
