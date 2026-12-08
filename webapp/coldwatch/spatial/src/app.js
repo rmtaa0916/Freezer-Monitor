@@ -371,7 +371,7 @@ function updateDisplay(row = dashboard.latest, current = dashboard.readingAvaila
 
 function trendSvg(rows, large = false, focusIndex = null) {
   const width = 500, height = large ? 230 : 112, top = 14, bottom = large ? 28 : 16, left = 28, right = 10;
-  const end = Math.max(Date.now(), rows.at(-1)?.time || 0), rangeMs = (activeWorkspace === 'telemetry' ? 24 : 6) * 3600000, start = end - rangeMs;
+  const end = Math.max(Date.now(), rows.at(-1)?.time || 0), rangeMs = (activeWorkspace === 'telemetry' ? trendHours : 6) * 3600000, start = end - rangeMs;
   const visible = rows.filter(r => Number.isFinite(r?.time) && r.time >= start && r.time <= end);
   const good = visible.filter(validObservation); const threshold = dashboard.threshold;
   let low = threshold === null ? 60 : Math.max(0, threshold - 10), high = threshold === null ? 99 : Math.min(99, threshold + 10);
@@ -403,15 +403,22 @@ function renderInspect() {
   const image=state.valid ? `<div class="cw-snapshot"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
   return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · illustrative exterior, not live equipment state.</div>`;
 }
-let historyMode='all', historyPage=0;
+let historyMode='all', historyPage=0, trendHours=24;
+function exportSpatialHistory(){
+ const entries=dashboard.rows.filter(row=>historyMode==='all'||historyMode==='usable'&&validObservation(row)||historyMode==='unavailable'&&!validObservation(row)||historyMode==='events'&&row.events?.length).slice().reverse();
+ const headers=['Recorded time (UTC)','Raw OCR digits','Temperature (°C, sign inferred)','Visibility','Image delay (s)','Panel match (%)','Capture status','Alignment','Session','Reason','Recorded events'];
+ const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ const csv=[headers,...entries.map(row=>[Number.isFinite(row.time)?new Date(row.time).toISOString():'',validObservation(row)?row.value:'',validObservation(row)?-row.value:'',row.visibility,Number.isFinite(row.age)?row.age:'',Number.isFinite(row.score)?(row.score*100).toFixed(1):'',row.capture,row.alignment,row.revision,row.reason,(row.events||[]).join(' | ')])].map(row=>row.map(cell).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=window.__COLDWATCH_DEMO__?'freezer-demo-spatial.csv':'freezer-spatial-observations.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function historyMarkup(){
  const entries=dashboard.rows.map((row,index)=>({row,index})).filter(({row})=>historyMode==='all'||historyMode==='usable'&&validObservation(row)||historyMode==='unavailable'&&!validObservation(row)||historyMode==='events'&&row.events?.length).reverse();
  const size=12;historyPage=Math.min(historyPage,Math.max(0,Math.ceil(entries.length/size)-1));
  return `<section class="cw-history" aria-label="Reading history"><div class="cw-section-caption"><span>READING HISTORY</span><small>${entries.length} RECORDS</small></div><div class="cw-history-actions"><select id="cw-history-filter" aria-label="Filter readings">${[['all','All checks'],['usable','Available'],['unavailable','Unavailable'],['events','Alerts and updates']].map(([v,l])=>`<option value="${v}" ${historyMode===v?'selected':''}>${l}</option>`).join('')}</select><button type="button" id="cw-history-export">Export CSV</button></div><div class="cw-history-list">${entries.slice(historyPage*size,(historyPage+1)*size).map(({row,index})=>`<button type="button" data-cw-evidence="${index}"><span>${esc(fmtTime(row.time))}</span><b>${validObservation(row)?signedTemperature(row.value):'—'}</b><small>${esc(row.visibility||'Unavailable')} · ${Number.isFinite(row.age)?row.age.toFixed(1)+' s':'—'}</small></button>`).join('')||'<p>No matching readings</p>'}</div><div class="cw-history-actions"><button type="button" id="cw-history-prev" ${historyPage===0?'disabled':''}>Previous</button><button type="button" id="cw-history-next" ${(historyPage+1)*size>=entries.length?'disabled':''}>Next</button></div></section>`;
 }
 function renderTelemetry() {
-  const hours = activeWorkspace === 'telemetry' ? 24 : 6;
-  return `<div class="cw-section-caption"><span>ADVISORY HISTORY</span><small>LAST ${hours} HOURS</small></div><div class="cw-large-trend">${trendSvg(dashboard.rows, true, selectedRowIndex)}</div><div class="cw-chart-readout" aria-live="polite"><span>${selectedRow ? esc(fmtTime(selectedRow.time)) : 'Select an observation'}</span><strong>${selectedRow && validObservation(selectedRow) ? signedTemperature(selectedRow.value) : selectedRow ? 'READING UNAVAILABLE' : 'NO POINT SELECTED'}</strong></div><div class="cw-observation-stats"><div><b>${dashboard.rows.length}</b><span>OBSERVATIONS</span></div><div><b>${dashboard.rows.filter(validObservation).length}</b><span>AVAILABLE DIGITS</span></div><div><b>${dashboard.rows.filter(r => !validObservation(r)).length}</b><span>GAPS / UNAVAILABLE</span></div></div><div class="cw-chart-footnote">Only recorded available observations are plotted. Unavailable checks remain in history; no values are invented.</div>${historyMarkup()}`;
+  const hours = trendHours;
+  return `<div class="cw-section-caption"><span>ADVISORY HISTORY</span><small>LAST ${hours} HOURS</small></div><div class="cw-range-controls" role="group" aria-label="Trend range">${[1,6,24,72].map(n=>`<button type="button" data-cw-hours="${n}" aria-pressed="${n===hours}">${n}h</button>`).join('')}</div><div class="cw-large-trend">${trendSvg(dashboard.rows, true, selectedRowIndex)}</div><div class="cw-chart-readout" aria-live="polite"><span>${selectedRow ? esc(fmtTime(selectedRow.time)) : 'Select an observation'}</span><strong>${selectedRow && validObservation(selectedRow) ? signedTemperature(selectedRow.value) : selectedRow ? 'READING UNAVAILABLE' : 'NO POINT SELECTED'}</strong></div><div class="cw-observation-stats"><div><b>${dashboard.rows.length}</b><span>OBSERVATIONS</span></div><div><b>${dashboard.rows.filter(validObservation).length}</b><span>AVAILABLE DIGITS</span></div><div><b>${dashboard.rows.filter(r => !validObservation(r)).length}</b><span>GAPS / UNAVAILABLE</span></div></div><div class="cw-chart-footnote">Only recorded available observations are plotted. Unavailable checks remain in history; no values are invented.</div>${historyMarkup()}`;
 }
 function renderAlerts() {
   const eventRows = dashboard.rows.filter(r => (r.events || []).length || r.visibility !== 'AVAILABLE_ADVISORY').slice().reverse().slice(0, 30);
@@ -445,7 +452,10 @@ function bindPanelControls() {
   $('#cw-history-filter')?.addEventListener('change',e=>{historyMode=e.target.value;historyPage=0;updatePanel();});
   $('#cw-history-prev')?.addEventListener('click',()=>{historyPage=Math.max(0,historyPage-1);updatePanel();});
   $('#cw-history-next')?.addEventListener('click',()=>{historyPage++;updatePanel();});
-  $('#cw-history-export')?.addEventListener('click',()=>{const filter=document.getElementById('filter');if(filter){filter.value=historyMode;filter.dispatchEvent(new Event('change'));}document.getElementById('export')?.click();});
+  panel.querySelectorAll('[data-cw-hours]').forEach(b=>b.addEventListener('click',()=>{trendHours=Number(b.dataset.cwHours);updatePanel();}));
+  $('#cw-history-export')?.addEventListener('click',exportSpatialHistory);
+  const image=panel.querySelector('.cw-snapshot img');image?.addEventListener('error',()=>{image.hidden=true;const label=image.parentElement.querySelector('span');if(label)label.textContent='Saved image could not be displayed';const button=$('#cw-full-image');if(button)button.disabled=true;});
+
 
   panel.querySelectorAll('.cw-chart').forEach(chart => {
     const selectIndex = index => {
@@ -493,15 +503,18 @@ function announceReplay() { $('#cw-live-status').textContent = selectedRow ? `Re
 
 function applyState(state) {
   dashboard = adaptDashboard(state);
-  if (selectedRow) {
-    const index = selectedRowIndex;
-    const previous = dashboard.rows[index];
-    if (previous && previous.time === selectedRow.time && previous.visibility === selectedRow.visibility && previous.value === selectedRow.value) selectedRow = previous;
-    else {
-      selectedRowIndex = dashboard.rows.findIndex(r => r.time === selectedRow.time && r.visibility === selectedRow.visibility && r.value === selectedRow.value);
-      selectedRow = selectedRowIndex >= 0 ? dashboard.rows[selectedRowIndex] : null;
+  if(selectedRow){
+    const previous=selectedRow;
+    const direct=dashboard.rows.indexOf(previous);
+    if(direct>=0){selectedRowIndex=direct;replayIndex=direct;}
+    else{
+      const key=row=>JSON.stringify([row.time,row.clock,row.value,row.visibility,row.capture,row.alignment,row.fingerprint,row.revision,row.reason,row.events,row.age,row.score]);
+      const matches=dashboard.rows.map((row,index)=>({row,index})).filter(({row})=>key(row)===key(previous));
+      if(matches.length===1){selectedRow=matches[0].row;selectedRowIndex=matches[0].index;replayIndex=selectedRowIndex;}
+      else{selectedRow=null;selectedRowIndex=null;replayIndex=-1;stopReplay();}
     }
   }
+  if(!dashboard.rows.length)stopReplay();
   const h = dashboard.health;
   root.dataset.tone = h.tone || 'warn';
   const color = h.tone === 'bad' ? '#de716b' : h.tone === 'warn' ? '#d1aa61' : '#5dc2bc';
@@ -538,7 +551,7 @@ function performanceSnapshot() {
 }
 function captureFrame() { if (renderer && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
 
-function use2d() { if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function use2d() { if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();

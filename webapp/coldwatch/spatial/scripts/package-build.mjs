@@ -37,8 +37,8 @@ function makePage({ demo }) {
     ['<a class="skip" href="#main">Skip to dashboard</a>', '<a class="skip" href="#spatial-main">Skip to spatial monitor</a>'],
     ['<div class="console">', '<div class="console legacy-shell">'],
     ['const demo=!!window.__COLDWATCH_PREVIEW_FRAME__;', 'const demo=!!window.__COLDWATCH_DEMO__||!!window.__COLDWATCH_PREVIEW_FRAME__;'],
-    ['noteReadingUpdate(latest,h)}', "noteReadingUpdate(latest,h);window.dispatchEvent(new CustomEvent('cw:dashboard',{detail:{data,failed,health:h}}))}"],
-    ['window.addEventListener(\'resize\',renderChart);', "window.__coldwatchSpatialGetState=()=>{const rows=data?.rows||[],latest=rows.at(-1),health=healthFor(latest,Date.now(),data?.threshold??79,failed);return{data,failed,health}};window.addEventListener('resize',renderChart);"],
+    ['else cancelReadingMotion()}', "else cancelReadingMotion();window.dispatchEvent(new CustomEvent('cw:dashboard',{detail:{data,failed,health:h}}))}"],
+    ['window.addEventListener(\'resize\',renderChart);', "window.__coldwatchSpatialGetState=()=>{const rows=data?.rows||[],latest=rows.at(-1),health=healthFor(latest,Date.now(),data?.threshold??79,failed);return{data,failed,health}};window.__coldwatchRenderLegacy=renderLegacyDetails;window.addEventListener('resize',()=>{if(legacyVisible())renderChart()});"],
   ];
   for (const [needle, replacement] of required) {
     if (!html.includes(needle)) throw new Error(`Expected integration anchor missing: ${needle.slice(0, 80)}`);
