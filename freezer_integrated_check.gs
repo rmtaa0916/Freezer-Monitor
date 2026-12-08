@@ -711,7 +711,7 @@ function freezerEmailContent_(kind,x){
   var accent=temp?'#b91c1c':loss?'#a16207':test?'#1d4ed8':'#047857';
   var pale=temp?'#fef2f2':loss?'#fffbeb':test?'#eff6ff':'#ecfdf5';
   var big=temp?'-'+x.value+'°C':test?'TEST':loss?'UNAVAILABLE':'RESTORED';
-  var subtitle=temp?'Estimated temperature from camera':test?'Test only — no actual alert':loss?'No usable reading for at least 15 minutes':'Usable camera readings have resumed';
+  var subtitle=temp?'Freezer display reading':test?'Test only — no actual alert':loss?'No usable reading for at least 15 minutes':'Usable camera readings have resumed';
   var message=temp?'Check the freezer immediately using the independent thermometer. Follow your laboratory’s response procedure if needed.':test?'This message confirms the notification route. No action is required.':loss?'Check the freezer using the independent thermometer, then check the camera and connection. A missing reading does not confirm a temperature excursion.':'Continue routine freezer checks using the independent thermometer.';
   var footer='Camera-based advisory only. Continue official freezer monitoring.';
   var url='https://docs.google.com/spreadsheets/d/'+x.spreadsheetId+'/edit';
@@ -735,7 +735,7 @@ function freezerEmailContent_(kind,x){
     '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:13px 16px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">View monitoring log &rarr;</a></td></tr></table>'+
     '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:16px 0 0">'+esc(footer)+'</p></td></tr></table></td></tr></table></body></html>';
   var subject=temp?'Freezer alert: -'+x.value+'°C (threshold reached)':test?'Freezer Monitor — notification test '+(x.id||''):'Freezer Monitor — '+(loss?'camera monitoring interrupted':'camera monitoring restored');
-  var body=title+'\n\n'+(temp?'Estimated temperature: -'+x.value+'°C\nAlert threshold: -'+x.threshold+'°C or warmer\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+'\n\nMonitoring log: '+url+'\n\n'+footer;
+  var body=title+'\n\n'+(temp?'Freezer display reading: -'+x.value+'°C\nAlert threshold: -'+x.threshold+'°C or warmer\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+'\n\nMonitoring log: '+url+'\n\n'+footer;
   return {subject:subject,body:body,htmlBody:html};
 }
 
