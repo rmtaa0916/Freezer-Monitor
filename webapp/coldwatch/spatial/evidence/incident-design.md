@@ -1,0 +1,9 @@
+# Incident investigation design and research ledger
+
+Scope: next utility-first slice, no production deployment. Baseline: 8cb74f3c619fba39b51b2bef634bb8f522dd56dd.
+
+Research: [Grafana alert state history](https://grafana.com/docs/grafana/latest/alerting/monitor-status/view-alert-state-history/) supports chronological event review; [Grafana incident investigation](https://grafana.com/docs/grafana-cloud/observe-and-act/respond-to-incidents/manage-incidents/investigate/) links evidence to incident timelines; [Google SRE incident management](https://sre.google/sre-book/managing-incidents/) emphasizes retaining accurate incident documentation. Applied here: grouped recorded marker sequences, chronological evidence and read-only investigation. Rejected acknowledgement, escalation, inferred severity, root-cause attribution, and historical threshold reconstruction because the existing feed does not establish them.
+
+Model: pair only explicit WOULD_ALERT_MONITORING_LOSS / WOULD_REPORT_MONITORING_RESTORED and threshold start / recovery markers independently. Repeated starts do not reset a recorded boundary. Unpaired recovery/start, contradictory markers and duplicate timestamp ambiguity yield no complete marker interval. Gaps are flagged from the existing configured observation cadence. Marker interval is not physical outage duration. No recovery is inferred from a normal reading. Timeline is bounded to latest 12 sequences, up to 40 entries each, retaining start/recovery markers. All evidence uses the existing exact-match dialog. No additional RPCs or dependencies.
+
+Local inventory: local checkout older than GitHub (67935d9); installed Three.js, GSAP, Vite and playwright-core; Chromium available. Test exact remote candidate in isolated temporary files instead of overwriting local checkout. Synthetic GLB/HDR/SVG asset fixtures unchanged; not final design assets. Physical GPU and actual staged Apps Script deployment remain separate gates.

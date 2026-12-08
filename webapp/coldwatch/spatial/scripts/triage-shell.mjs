@@ -1,5 +1,38 @@
 // Alert triage layer, shared by production and offline demo; no backend changes.
 const TRIAGE_CSS="/* Utility-first triage; no graphics dependency. */\n.cw-triage{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin:0 0 14px;display:grid;gap:12px;color:var(--text);min-width:0}.cw-triage-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.cw-triage-heading>span,.cw-triage-event>span,.cw-triage-fact>span{font-size:11px;font-weight:650;letter-spacing:.06em;color:var(--muted)}.cw-triage-status{font-size:14px}.cw-triage-heading[data-tone=bad] .cw-triage-status{color:var(--bad)}.cw-triage-heading[data-tone=warn] .cw-triage-status{color:var(--warn)}.cw-triage-heading[data-tone=good] .cw-triage-status{color:var(--good)}.cw-triage-main{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.cw-triage-digits{font-size:clamp(38px,7vw,68px);font-weight:650;line-height:1;min-width:80px;font-variant-numeric:tabular-nums}.cw-triage-context{display:grid;gap:3px;flex:1;min-width:150px}.cw-triage-context span,.cw-triage-event small{color:var(--muted);font-size:12px}.cw-triage-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cw-triage-fact{background:var(--panel2);border-radius:8px;padding:10px;display:grid;gap:5px;overflow-wrap:anywhere}.cw-triage-action,.cw-triage-event-button{min-height:44px;text-align:left;width:100%;font-weight:600}.cw-triage-event{display:grid;gap:6px;border-top:1px solid var(--border);padding-top:10px}.cw-triage-event-button{display:grid;gap:3px}.cw-triage-small{display:block;font-size:11px;min-height:32px;padding:5px 8px;margin-top:5px;white-space:normal}.cw-spatial-triage{--panel:#0e1c22;--panel2:#192b32;--border:#426268;--text:#e7efee;--muted:#acc3c3;--good:#75c9a7;--bad:#ffaaa9;--warn:#f4cb7b;--accent:#9ee0d7;--accentBg:#253d42;margin:10px;padding:10px;gap:8px}.cw-spatial-triage .cw-triage-digits{font-size:38px;min-width:50px}.cw-spatial-triage .cw-triage-context{min-width:110px}.cw-spatial-triage .cw-triage-facts{grid-template-columns:1fr}.cw-spatial-triage button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px}.cw-panel [hidden]{display:none!important}\n#cw-evidence-dialog{color:var(--text);background:var(--panel);width:min(720px,calc(100% - 24px));max-height:90dvh;overflow:auto;padding:16px;border:1px solid var(--border);border-radius:12px}#cw-evidence-dialog::backdrop{background:#0009}.cw-evidence-header{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;background:var(--panel);z-index:1;padding-bottom:8px}.cw-evidence-header h2{font-size:20px;margin:0}.cw-evidence-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.cw-evidence-fact{background:var(--panel2);padding:9px;border-radius:6px;overflow-wrap:anywhere}.cw-evidence-fact dt{font-size:11px;color:var(--muted)}.cw-evidence-fact dd{margin:4px 0 0;font-size:13px;font-weight:550}#cw-evidence-image{display:block;max-width:100%;max-height:45vh;object-fit:contain;margin:auto}#cw-evidence-image[hidden]{display:none}#cw-evidence-image-note,#cw-evidence-status{font-size:12px;color:var(--muted)}@media(max-width:480px){.cw-triage{padding:12px}.cw-evidence-details{grid-template-columns:1fr}}";
+const INCIDENT_CSS=".cw-incidents{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:14px;margin:0 0 14px;min-width:0}.cw-incidents h2{font-size:17px;margin:0 0 6px}.cw-incidents p{margin:5px 0;color:var(--muted);font-size:12px}.cw-incidents details{border-top:1px solid var(--border);padding:10px 0}.cw-incidents summary{cursor:pointer;min-height:44px;display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;list-style:none}.cw-incidents summary::after{content:'+';grid-column:2;grid-row:1/3;font-size:20px}.cw-incidents details[open] summary::after{content:'−'}.cw-incidents summary strong,.cw-incidents summary span{grid-column:1}.cw-incidents summary span{color:var(--muted);font-size:12px}.cw-incident-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.cw-incident-facts>div{background:var(--panel2);padding:8px;border-radius:6px;overflow-wrap:anywhere}.cw-incident-facts span{display:block;color:var(--muted);font-size:11px}.cw-incident-timeline{display:grid;gap:6px;max-height:340px;overflow:auto}.cw-incident-timeline button{width:100%;min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}.cw-incident-timeline small{display:block;color:var(--muted);margin-top:2px}.cw-spatial-incidents{--panel:#0e1c22;--panel2:#192b32;--border:#426268;--text:#e7efee;--muted:#acc3c3;--accent:#9ee0d7;--accentBg:#253d42;margin:10px;padding:10px}.cw-spatial-incidents button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px}.cw-spatial-incidents .cw-incident-facts{grid-template-columns:1fr}.cw-incidents[hidden]{display:none!important}@media(max-width:480px){.cw-incident-facts{grid-template-columns:1fr}}";
+export function buildIncidents(rows,intervalMinutes,truncated=false){
+ const definitions=[{type:'monitoring',label:'Monitoring interruption',start:['WOULD_ALERT_MONITORING_LOSS'],end:'WOULD_REPORT_MONITORING_RESTORED'},{type:'threshold',label:'Threshold event',start:['WOULD_ALERT_AT_OR_BELOW_THRESHOLD','WOULD_ALERT_BELOW_THRESHOLD'],end:'WOULD_REPORT_THRESHOLD_RECOVERED'}];
+ if(!Array.isArray(rows))return [];
+ const records=rows.map((row,index)=>({row,index})).filter(x=>Number.isFinite(x.row?.time)).sort((a,b)=>a.row.time-b.row.time||a.index-b.index);
+ const result=[], cadence=Number.isFinite(intervalMinutes)&&intervalMinutes>0?intervalMinutes*60000:null;
+ const codes=r=>Array.isArray(r.events)?r.events:[];
+ for(const def of definitions){
+  let active=null;
+  function add(start,end,markers,ambiguous=false){
+   const first=start||end,last=end||records.at(-1);
+   if(!first||!last)return;
+   const timeline=records.filter(x=>x.row.time>=first.row.time&&x.row.time<=last.row.time);
+   const duplicateTime=timeline.some((x,i)=>i>0&&x.row.time===timeline[i-1].row.time);
+   const gaps=cadence===null?null:timeline.filter((x,i)=>i>0&&x.row.time-timeline[i-1].row.time>cadence*1.5).length;
+   const complete=!!start&&!!end&&!ambiguous&&!duplicateTime&&end.row.time>start.row.time;
+   const status=ambiguous||duplicateTime?'Ambiguous recorded sequence':!start?'Recovery only — start not recorded':!end?'No recorded recovery':complete?'Recorded recovery':'Boundary uncertain';
+   const selected=timeline.filter(x=>x.index===start?.index||x.index===end?.index||codes(x.row).length>0||x.row.visibility!=='AVAILABLE_ADVISORY');
+   const priority=selected.filter(x=>x.index===start?.index||x.index===end?.index);
+   const keep=new Set([...priority,...selected.slice(-38)].map(x=>x.index));
+   const visible=selected.filter(x=>keep.has(x.index)).map(x=>x.index);
+   result.push({id:def.type+':'+first.row.time+':'+first.index,kind:def.type,label:def.label,status,startIndex:start?.index??null,endIndex:end?.index??null,startAt:start?.row.time??null,endAt:end?.row.time??null,lastAt:last.row.time,spanMs:complete?end.row.time-start.row.time:null,markerCount:markers.length,gaps,ambiguous:ambiguous||duplicateTime,historyLimited:!!truncated,timeline:visible,omitted:Math.max(0,selected.length-visible.length)});
+  }
+  for(const item of records){
+   const ev=codes(item.row),start=ev.some(x=>def.start.includes(x)),end=ev.includes(def.end);
+   if(start&&end){if(active){add(active.start,null,active.markers,true);active=null;}add(item,item,[item],true);continue;}
+   if(start){if(!active)active={start:item,markers:[]};active.markers.push(item);}
+   if(end){if(active){add(active.start,item,[...active.markers,item]);active=null;}else add(null,item,[item]);}
+  }
+  if(active)add(active.start,null,active.markers);
+ }
+ return result.sort((a,b)=>b.lastAt-a.lastAt||(b.startAt??b.endAt??0)-(a.startAt??a.endAt??0));
+}
 const EVIDENCE_MARKUP="<dialog id=\"cw-evidence-dialog\" aria-labelledby=\"cw-evidence-title\"><div class=\"cw-evidence-header\"><h2 id=\"cw-evidence-title\">Observation evidence</h2><button type=\"button\" id=\"cw-evidence-close\">Close</button></div><p id=\"cw-evidence-status\"></p><dl id=\"cw-evidence-details\" class=\"cw-evidence-details\"></dl><h3>Saved camera image</h3><img id=\"cw-evidence-image\" alt=\"Matched saved camera snapshot\" hidden><p id=\"cw-evidence-image-note\"></p></dialog>";
 export function triageModel(detail={}){
  const rows=Array.isArray(detail.data?.rows)?detail.data.rows:[];
@@ -114,10 +147,33 @@ function triageInstall(){
  el('cw-evidence-close').addEventListener('click',close);
  dialog.addEventListener('close',()=>{selected=null;selectionKey=null;if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});returnFocus=null;});
  el('cw-evidence-image').addEventListener('error',()=>{const image=el('cw-evidence-image');image.hidden=true;image.removeAttribute('src');el('cw-evidence-image-note').textContent='Matched saved snapshot could not be displayed.';});
+ function renderIncidents(target,model){
+  if(!target)return;
+  const incidents=buildIncidents(model.rows,state.data?.intervalMinutes,state.data?.truncated===true);
+  const signature=JSON.stringify([incidents,model.failed,model.rows.map(key)]);
+  if(target.dataset.incidentSignature===signature)return;
+  target.dataset.incidentSignature=signature;
+  const expanded=new Set([...target.querySelectorAll('details[open]')].map(d=>d.dataset.incidentId));
+  target.replaceChildren();
+  target.append(node('h2','Incident investigation'),node('p','Recorded alert markers only. Event intervals are not measured outage durations.'+(model.failed?' Feed disconnected.':'')));
+  if(!incidents.length){target.append(node('p',model.rows.length?'No incident markers in returned history.':'Waiting for recorded checks.'));return;}
+  target.append(node('p',incidents.length+' recorded sequences · showing latest '+Math.min(12,incidents.length)+(state.data?.truncated?' · history limited':'')));
+  for(const incident of incidents.slice(0,12)){
+   const d=node('details');d.dataset.incidentId=incident.id;d.open=expanded.has(incident.id);
+   const summary=node('summary');summary.append(node('strong',incident.label),node('span',incident.status+' · '+date(incident.startAt??incident.endAt)));d.append(summary);
+   const facts=node('div',undefined,'cw-incident-facts');facts.append(line('Recorded start',date(incident.startAt)),line('Recorded recovery',date(incident.endAt)),line('Recorded marker interval',incident.spanMs===null?'Not established':(incident.spanMs/60000).toFixed(1)+' min'),line('Gaps in returned checks',incident.gaps===null?'Unknown cadence':String(incident.gaps)));d.append(facts);
+   if(incident.historyLimited||incident.ambiguous||incident.gaps>0||incident.gaps===null||incident.spanMs===null)d.append(node('p','Evidence is incomplete or uncertain. Do not infer actual incident duration or root cause.'));
+   const timeline=node('div',undefined,'cw-incident-timeline');
+   for(const index of incident.timeline){const r=model.rows[index];const b=action(date(r.time),index,'cw-incident-evidence');b.append(node('small',(r.events||[]).join(' · ')||r.visibility||'Status not recorded'),node('small','Reason: '+(r.reason||'Not recorded')+(readable(r)?' · Digits '+String(r.value).padStart(2,'0'):' · No available digits')));timeline.append(b);}
+   d.append(timeline);if(incident.omitted)d.append(node('p',incident.omitted+' earlier timeline entries omitted from this bounded view.'));target.append(d);
+  }
+ }
  function annotate(){
   const model=triageModel(state);
   render(legacy,model);
+  renderIncidents(el('cw-incidents'),model);
   const panel=root?.querySelector('#cw-panel-content');
+  if(panel){let incidentBox=root.querySelector('#cw-spatial-incidents');if(!incidentBox&&root.dataset.workspace==='alerts'){incidentBox=node('section',undefined,'cw-incidents cw-spatial-incidents');incidentBox.id='cw-spatial-incidents';panel.before(incidentBox);}if(incidentBox){incidentBox.hidden=root.dataset.workspace!=='alerts';if(!incidentBox.hidden)renderIncidents(incidentBox,model);}}
   const isOverview=panel&&(!root.dataset.workspace||root.dataset.workspace==='overview');
   if(panel&&isOverview){let box=root.querySelector('#cw-spatial-triage');if(!box){box=node('div',undefined,'cw-triage cw-spatial-triage');box.id='cw-spatial-triage';panel.before(box);}box.hidden=false;render(box,model);panel.hidden=true;}
   else if(panel){const box=root.querySelector('#cw-spatial-triage');if(box)box.hidden=true;panel.hidden=false;}
@@ -141,7 +197,7 @@ function triageInstall(){
  document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const point=e.target.closest('#cw-spatial .cw-chart circle[data-row-index]');if(point){e.preventDefault();open(Number(point.dataset.rowIndex),point);}});
  window.addEventListener('cw:dashboard',e=>{state=e.detail;queue()});
  if(typeof MutationObserver==='function'){
-  const watch=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#cw-triage,#cw-spatial-triage,#cw-evidence-dialog')&&!(r.type==='childList'&&[...r.addedNodes].length&&[...r.addedNodes].every(n=>n.nodeType===1&&n.matches('[data-cw-evidence],[data-cw-selected-evidence],#cw-spatial-triage')))))queue()});
+  const watch=new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('#cw-triage,#cw-spatial-triage,#cw-evidence-dialog,#cw-spatial-incidents,#cw-incidents')&&!(r.type==='childList'&&[...r.addedNodes].length&&[...r.addedNodes].every(n=>n.nodeType===1&&n.matches('[data-cw-evidence],[data-cw-selected-evidence],#cw-spatial-triage,#cw-spatial-incidents')))))queue()});
   for(const id of ['events','rows','cw-spatial']){const target=el(id);if(target)watch.observe(target,{childList:true,subtree:true,attributes:id==='cw-spatial',attributeFilter:id==='cw-spatial'?['data-workspace']:undefined});}
  }
  window.setInterval(()=>{if(!document.hidden)queue()},15000);
@@ -150,10 +206,10 @@ function triageInstall(){
 }
 export function injectTriage(html){
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('Triage anchor missing or ambiguous: '+a.slice(0,80));html=html.replace(a,()=>b);};
- replace('</head>','<style id="cw-triage-styles">'+TRIAGE_CSS+'</style></head>');
- replace('<div class="observation-grid">','<section id="cw-triage" class="cw-triage" aria-label="Alert triage"></section><div class="observation-grid">');
+ replace('</head>','<style id="cw-triage-styles">'+TRIAGE_CSS+INCIDENT_CSS+'</style></head>');
+ replace('<div class="observation-grid">','<section id="cw-triage" class="cw-triage" aria-label="Alert triage"></section><section id="cw-incidents" class="cw-incidents" aria-label="Incident investigation"></section><div class="observation-grid">');
  const anchor=html.includes('<div id="cw-engine-payload"')?html.indexOf('<div id="cw-engine-payload"'):html.lastIndexOf('<script>');
  if(anchor<0)throw Error('Missing engine anchor');
- const controller=triageModel.toString()+'\n'+observationAge.toString()+'\n'+matchedSnapshot.toString()+'\n('+triageInstall.toString()+')();';
+ const controller=buildIncidents.toString()+'\n'+triageModel.toString()+'\n'+observationAge.toString()+'\n'+matchedSnapshot.toString()+'\n('+triageInstall.toString()+')();';
  return html.slice(0,anchor)+EVIDENCE_MARKUP+'<script>'+controller.replace(/<\/script/gi,'<\\/script')+'</script>'+html.slice(anchor);
 }
