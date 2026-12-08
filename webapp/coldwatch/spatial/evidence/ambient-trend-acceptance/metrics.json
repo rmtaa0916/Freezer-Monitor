@@ -1,0 +1,40 @@
+{
+  "build": {
+    "generatedAt": "2026-12-08T11:07:58.756Z",
+    "offlineHtmlBytes": 798158,
+    "offlineHtmlGzipBytes": 223815,
+    "appsScriptHtmlBytes": 1035094,
+    "appsScriptHtmlGzipBytes": 343861,
+    "spatialBundleBytes": 669128,
+    "embeddedCssBytes": 24034,
+    "threeVersion": "0.187.0",
+    "note": "Production Apps Script HTML is a single self-contained file. Size is measured; Google does not publish an individual HTML source-size limit."
+  },
+  "ambientCssBytes": 2791,
+  "equipmentMarkupBytes": 2329,
+  "totalAmbientBytes": 5120,
+  "externalAssetsAdded": 0,
+  "runtimeDependenciesAdded": 0,
+  "referenceSourceSha256": "0bebb2818c94a9bf75adfb7a36b2103caf613b0fcf1e57eecc0577d0db84a816",
+  "referenceGeometry": {
+    "all": {
+      "meshes": 71,
+      "triangles": 11388,
+      "materials": 13
+    },
+    "freezer": {
+      "meshes": 29,
+      "triangles": 4444,
+      "materials": 6
+    }
+  },
+  "tabletPreviousProject": {
+    "path": "/root/projects/freezer-monitor-spatial",
+    "head": "67935d9f8ac646bb991fad3739fe195323979d00",
+    "referenceFiles": [
+      "webapp/coldwatch/UI_RESEARCH_LEDGER.md",
+      "webapp/coldwatch/spatial/RESEARCH_IMPLEMENTATION.md"
+    ]
+  },
+  "candidateSha256": "8fc74678bbe7ceb7cb4feeed0cc9dc11d7cb5e681eee09fb6abadca20b647e14"
+}
