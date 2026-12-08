@@ -216,6 +216,9 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
   var rawCandidate=result.qualified&&q.validated===false&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'';
   var alert=null,now=Date.now();
   if(cfg){
+    // The caller holds the script lock and has verified the active lease.
+    // Read the current property just before making this observation's alert decision.
+    cfg=freezerSyncTrialThreshold_(p,cfg);
     var old=p.getProperty('FREEZER_TRIAL_ALERT_V1'),state=old?JSON.parse(old):null,priorGood=null;
     // Reconcile stale health state with recent committed observations, before
     // appending the current row. Keep temperature excursion state independent.
@@ -490,10 +493,40 @@ function freezerStopTrial() {
   try{freezerStopTrialLocked_(PropertiesService.getScriptProperties(),'OPERATOR_STOP');}
   finally{lock.releaseLock();}
 }
+// Active trial remains usable if a property is missing or mistyped.
+function freezerTrialThresholdProperty_(p,cfg){
+  var raw=p.getProperty('FREEZER_TRIAL_THRESHOLD');
+  if(raw===null)return {value:cfg.threshold,status:'MISSING_RETAINED'};
+  if(typeof raw!=='string'||!/^\d{1,2}$/.test(raw))return {value:cfg.threshold,status:'INVALID_RETAINED'};
+  var value=Number(raw);
+  return {value:value,status:value===cfg.threshold?'SYNCED':'PENDING'};
+}
+// Called under the existing monitoring lock. Never change recipients, expiry,
+// lease, schedule, or the independent monitoring-loss state.
+function freezerSyncTrialThreshold_(p,cfg){
+  var requested=freezerTrialThresholdProperty_(p,cfg);
+  if(requested.status!=='PENDING'){
+    if(requested.status!=='SYNCED')console.log('TRIAL_THRESHOLD_'+requested.status+' active='+cfg.threshold);
+    return cfg;
+  }
+  var updated=Object.assign({},cfg,{threshold:requested.value}),updates={};
+  var state=p.getProperty('FREEZER_TRIAL_ALERT_V1');
+  if(state){
+    var a=JSON.parse(state);
+    a.low=false;a.lowStreak=0;
+    updates.FREEZER_TRIAL_ALERT_V1=JSON.stringify(a);
+  }
+  updates.FREEZER_TRIAL_CONTROL_V1=JSON.stringify(updated);
+  p.setProperties(updates,false);
+  console.log('TRIAL_THRESHOLD_AUTO_UPDATED previous='+cfg.threshold+' threshold='+updated.threshold);
+  return updated;
+}
 function freezerTrialStatus() {
   var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
   if(!cfg){console.log('TRIAL_INACTIVE');return;}
+  var requested=freezerTrialThresholdProperty_(p,cfg);
   console.log('TRIAL_ACTIVE ends_utc='+new Date(cfg.ends).toISOString()+' threshold='+cfg.threshold+
+    ' requested_threshold='+requested.value+' threshold_sync='+requested.status+
     ' remaining_minutes='+Math.max(0,Math.ceil((cfg.ends-Date.now())/60000))+
     ' advisory_email='+(cfg.email?'ENABLED':'DISABLED')+' recipients='+(cfg.email?freezerParseTrialRecipients_(cfg.email).length:0)+' renewal_review_pending='+!!p.getProperty('FREEZER_RENEWAL_INTENT_V1')+' production_monitoring=DISABLED');
 }
@@ -674,6 +707,52 @@ function freezerTestMonitoringLossPolicy(){
     getRange:function(start,col,count,width){assert(start===117&&col===1&&count===24&&width===11);return {getValues:function(){return rows;}};}},t,now);
   assert(bounded===prior);
   console.log('TRIAL_MONITORING_LOSS_SYNTHETIC_OK '+n+'/26');
+}
+
+// Offline regression suite. Uses an in-memory property store; no mail, camera,
+ // triggers, or actual script properties are changed.
+function freezerTestThresholdAutoSync(){
+  var n=0,assert=function(v){if(!v)throw Error('THRESHOLD_AUTO_SYNC_TEST_FAILED_'+n);n++;};
+  var t=Date.parse('2026-12-08T05:00:00Z');
+  var original={v:1,active:true,started:t,ends:t+259200000,nextAllowed:t+240000,
+    threshold:80,email:'synthetic@example.com',spreadsheetId:'synthetic_123456',lease:{id:'test',until:t+420000}};
+  var state={lastGood:t+1000,loss:true,low:true,lowStreak:2};
+  var data={FREEZER_TRIAL_THRESHOLD:'79',FREEZER_TRIAL_CONTROL_V1:JSON.stringify(original),
+    FREEZER_TRIAL_ALERT_V1:JSON.stringify(state),FREEZER_TRIAL_HEALTH_EMAIL:'1'},writes=0;
+  var p={getProperty:function(k){return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null;},
+    setProperties:function(v,remove){assert(remove===false);writes++;Object.keys(v).forEach(function(k){data[k]=v[k];});}};
+  assert(freezerTrialThresholdProperty_(p,original).status==='PENDING');
+  assert(writes===0);
+  var cfg=freezerSyncTrialThreshold_(p,original);
+  assert(cfg.threshold===79&&original.threshold===80);
+  assert(JSON.parse(data.FREEZER_TRIAL_CONTROL_V1).threshold===79);
+  assert(JSON.stringify(Object.assign({},cfg,{threshold:80}))===JSON.stringify(original));
+  assert(data.FREEZER_TRIAL_HEALTH_EMAIL==='1');
+  var a=JSON.parse(data.FREEZER_TRIAL_ALERT_V1);
+  assert(a.low===false&&a.lowStreak===0&&a.lastGood===state.lastGood&&a.loss===true);
+  var r=freezerTrialAlertStep_(a,80,t+2000,cfg.threshold,t);
+  assert(r.events.indexOf('WOULD_ALERT_AT_OR_BELOW_THRESHOLD')<0&&r.events.indexOf('WOULD_REPORT_MONITORING_RESTORED')>=0);
+  r=freezerTrialAlertStep_(r.state,79,t+3000,cfg.threshold,t);
+  assert(r.events.indexOf('WOULD_ALERT_AT_OR_BELOW_THRESHOLD')>=0);
+  assert(freezerSyncTrialThreshold_(p,cfg)===cfg&&writes===1);
+  assert(freezerTrialThresholdProperty_(p,cfg).status==='SYNCED');
+  var bad=['-79','100','7.9','NaN','',' 79 ','79x'];
+  bad.forEach(function(v){data.FREEZER_TRIAL_THRESHOLD=v;
+    assert(freezerTrialThresholdProperty_(p,cfg).status==='INVALID_RETAINED');
+    assert(freezerSyncTrialThreshold_(p,cfg)===cfg&&writes===1);});
+  delete data.FREEZER_TRIAL_THRESHOLD;
+  assert(freezerTrialThresholdProperty_(p,cfg).status==='MISSING_RETAINED');
+  assert(freezerSyncTrialThreshold_(p,cfg)===cfg&&writes===1);
+  data.FREEZER_TRIAL_THRESHOLD='80';
+  cfg=freezerSyncTrialThreshold_(p,cfg);
+  assert(cfg.threshold===80&&writes===2);
+  r=freezerTrialAlertStep_(JSON.parse(data.FREEZER_TRIAL_ALERT_V1),80,t+4000,cfg.threshold,t);
+  assert(r.events.indexOf('WOULD_ALERT_AT_OR_BELOW_THRESHOLD')>=0);
+  delete data.FREEZER_TRIAL_ALERT_V1;
+  data.FREEZER_TRIAL_THRESHOLD='78';
+  cfg=freezerSyncTrialThreshold_(p,cfg);
+  assert(cfg.threshold===78&&writes===3&&!Object.prototype.hasOwnProperty.call(data,'FREEZER_TRIAL_ALERT_V1'));
+  console.log('TRIAL_THRESHOLD_AUTO_SYNC_SYNTHETIC_OK '+n+'/'+n);
 }
 
 // Configure only in private Script Properties, never commit recipient addresses.
