@@ -1,0 +1,212 @@
+{
+  "synthetic": true,
+  "viewports": [
+    {
+      "name": "before",
+      "width": 1024,
+      "height": 900,
+      "renderer": "ready",
+      "api": "object",
+      "bodyClasses": "cw-spatial-enabled",
+      "active": true,
+      "canvasSize": {
+        "w": 1024,
+        "h": 900
+      },
+      "status": "",
+      "workspace": "overview",
+      "captureState": {
+        "renderer": "lost",
+        "api": "object",
+        "bodyClasses": "cw-spatial-enabled cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "Spatial graphics interrupted. Monitoring remains available.",
+        "workspace": "overview"
+      },
+      "afterCapture": {
+        "renderer": "lost",
+        "api": "object",
+        "bodyClasses": "cw-spatial-enabled cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "Spatial graphics interrupted. Monitoring remains available.",
+        "workspace": "overview"
+      }
+    },
+    {
+      "name": "after",
+      "width": 1024,
+      "height": 900,
+      "renderer": "ready",
+      "api": "object",
+      "bodyClasses": "cw-spatial-enabled",
+      "active": true,
+      "canvasSize": {
+        "w": 665.59375,
+        "h": 719
+      },
+      "status": "",
+      "workspace": "overview",
+      "captureState": {
+        "renderer": "lost",
+        "api": "object",
+        "bodyClasses": "cw-spatial-enabled cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "Spatial graphics interrupted. Monitoring remains available.",
+        "workspace": "overview"
+      },
+      "afterCapture": {
+        "renderer": "lost",
+        "api": "object",
+        "bodyClasses": "cw-spatial-enabled cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "Spatial graphics interrupted. Monitoring remains available.",
+        "workspace": "overview"
+      }
+    },
+    {
+      "name": "before",
+      "width": 390,
+      "height": 844,
+      "renderer": "ready",
+      "api": "object",
+      "bodyClasses": "cw-spatial-enabled",
+      "active": true,
+      "canvasSize": {
+        "w": 390,
+        "h": 844
+      },
+      "status": "",
+      "workspace": "overview",
+      "captureState": {
+        "renderer": "lost",
+        "api": "object",
+        "bodyClasses": "cw-spatial-enabled cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "Spatial graphics interrupted. Monitoring remains available.",
+        "workspace": "overview"
+      },
+      "afterCapture": {
+        "renderer": "lost",
+        "api": "object",
+        "bodyClasses": "cw-spatial-enabled cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "Spatial graphics interrupted. Monitoring remains available.",
+        "workspace": "overview"
+      }
+    },
+    {
+      "name": "after",
+      "width": 390,
+      "height": 844,
+      "renderer": "fallback",
+      "api": "object",
+      "bodyClasses": "cw-2d-mode",
+      "active": false,
+      "canvasSize": {
+        "w": 0,
+        "h": 0
+      },
+      "status": "3D unavailable: WEBGL_RENDERER_NOT_READY. Monitoring remains available.",
+      "workspace": "overview",
+      "captureState": {
+        "renderer": "fallback",
+        "api": "object",
+        "bodyClasses": "cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "3D unavailable: WEBGL_RENDERER_NOT_READY. Monitoring remains available.",
+        "workspace": "overview"
+      },
+      "afterCapture": {
+        "renderer": "fallback",
+        "api": "object",
+        "bodyClasses": "cw-2d-mode",
+        "active": false,
+        "canvasSize": {
+          "w": 0,
+          "h": 0
+        },
+        "status": "3D unavailable: WEBGL_RENDERER_NOT_READY. Monitoring remains available.",
+        "workspace": "overview"
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "before-1024-monitor.png",
+      "bytes": 142692,
+      "sha256": "6a190171bbf2d0d6352a94d4395e75ba8ebf349908cb4917533e534df09a6d36"
+    },
+    {
+      "name": "before-1024-fallback.png",
+      "bytes": 149823,
+      "sha256": "e363276d0f4b6872714eaa39b9640886660d2014fed6e6660e657bc757563849"
+    },
+    {
+      "name": "after-1024-monitor.png",
+      "bytes": 142515,
+      "sha256": "9818a5182fb6e3b698ba33c3ffd66d97870d5b00701940f0bd4247a672db56f1"
+    },
+    {
+      "name": "after-1024-fallback.png",
+      "bytes": 149639,
+      "sha256": "fd60d05ff55ad8b39a7beadd3797f9463ee73f581aa2264e4fbdb24dec4793a5"
+    },
+    {
+      "name": "before-390-monitor.png",
+      "bytes": 93073,
+      "sha256": "5c8f91bf1315fe62028a3e5fdccd0b830158cecbface1b6ac575d21c4ddec7c9"
+    },
+    {
+      "name": "before-390-fallback.png",
+      "bytes": 99323,
+      "sha256": "765021e496c50aa4137da8d4fe610949b1bb44e7a7981336148a085f1d0f3a61"
+    },
+    {
+      "name": "after-390-monitor.png",
+      "bytes": 93277,
+      "sha256": "2180b6f994b6aa53c42494b4a779cdddcb145c6fe7dcd7f7ae2189d18edc9a16"
+    },
+    {
+      "name": "after-390-fallback.png",
+      "bytes": 102758,
+      "sha256": "bfa8daea79667a533471b99388692dd4bf8adcefddaacb57615a070062de5905"
+    },
+    {
+      "name": "after-cpu-geometry-preview.png",
+      "bytes": 36401,
+      "sha256": "f237efbffd49e89b52f7b7380ad824c780af5298c2594bd04334c4cab471986f"
+    }
+  ],
+  "graphics": "headless graphics unavailable or partial; fallback and DOM evidence distinguished",
+  "checks": 25,
+  "forcedFallback": true,
+  "cpuGeometryPreview": true
+}

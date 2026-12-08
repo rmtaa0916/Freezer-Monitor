@@ -1,0 +1,31 @@
+{
+  "title": "Freezer Monitoring",
+  "renderer": "fallback",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "monitorVisible": true,
+  "triage": "ALERT TRIAGE\nAvailable\n82\nLatest display digits\nDec 08, 2026, 17:58:39 PHT\nRecorded less than 1 minute ago\nCamera observation; sign not independently read.\nConfigured alert setting\n79 or lower\nThreshold state\nAbove alert setting\nOpen latest check evidence\nMOST RELEVANT EVENT / CHECK\nMonitoring restored\nDec 08, 2026, 17:58:39 PHT · Recorded event",
+  "focus": [
+    {
+      "label": "Room",
+      "pressed": "true"
+    },
+    {
+      "label": "Freezer",
+      "pressed": "false"
+    },
+    {
+      "label": "Camera",
+      "pressed": "false"
+    },
+    {
+      "label": "Display",
+      "pressed": "false"
+    }
+  ],
+  "status": "3D unavailable: WEBGL_RENDERER_NOT_READY. Monitoring remains available.",
+  "roomPreview": null,
+  "captureError": null
+}\n

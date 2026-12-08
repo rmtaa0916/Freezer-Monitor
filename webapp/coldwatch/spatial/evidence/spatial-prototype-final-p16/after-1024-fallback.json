@@ -1,0 +1,31 @@
+{
+  "title": "Freezer Monitoring",
+  "renderer": "lost",
+  "viewport": {
+    "width": 1024,
+    "height": 900
+  },
+  "monitorVisible": true,
+  "triage": "ALERT TRIAGE\nAvailable\n82\nLatest display digits\nDec 08, 2026, 17:58:35 PHT\nRecorded less than 1 minute ago\nCamera observation; sign not independently read.\nConfigured alert setting\n79 or lower\nThreshold state\nAbove alert setting\nOpen latest check evidence\nMOST RELEVANT EVENT / CHECK\nMonitoring restored\nDec 08, 2026, 17:58:35 PHT · Recorded event",
+  "focus": [
+    {
+      "label": "Room",
+      "pressed": "true"
+    },
+    {
+      "label": "Freezer",
+      "pressed": "false"
+    },
+    {
+      "label": "Camera",
+      "pressed": "false"
+    },
+    {
+      "label": "Display",
+      "pressed": "false"
+    }
+  ],
+  "status": "Spatial graphics interrupted. Monitoring remains available.",
+  "roomPreview": null,
+  "captureError": null
+}\n

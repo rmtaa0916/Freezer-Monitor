@@ -1,0 +1,14 @@
+{
+  "title": "Freezer Monitoring",
+  "renderer": null,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "monitorVisible": true,
+  "triage": "ALERT TRIAGE\nAvailable\n82\nLatest display digits\nDec 08, 2026, 17:58:37 PHT\nRecorded less than 1 minute ago\nCamera observation; sign not independently read.\nConfigured alert setting\n79 or lower\nThreshold state\nAbove alert setting\nOpen latest check evidence\nMOST RELEVANT EVENT / CHECK\nMonitoring restored\nDec 08, 2026, 17:58:37 PHT · Recorded event",
+  "focus": [],
+  "status": null,
+  "roomPreview": null,
+  "captureError": null
+}\n
