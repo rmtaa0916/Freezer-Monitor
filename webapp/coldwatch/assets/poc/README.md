@@ -1,5 +1,7 @@
 # Coldwatch 2.0 external asset proof of concept
 
-This branch does not replace the production dashboard. The original synthetic GLB fixture proves external binary transport, named-node resolution, PBR material loading, and data binding. It is not the finished Haier model. No real camera frames or monitoring data are included.
+This branch does not replace the production dashboard. Original synthetic GLB, SVG surface texture and 2x2 Radiance HDR fixtures test external binary transport, named-node resolution, PBR materials, and data binding. They are not final design assets. No camera frames or private monitoring data are included.
 
-Acceptance: browser fetch from a pinned HTTPS revision inside the actual Apps Script iframe; verify bytes and GLB header, parse with Three.js GLTFLoader, resolve named nodes, bind synthetic telemetry, confirm fallback on failures, then test WebGL on physical Android hardware. Raw GitHub is a temporary test endpoint, not the final production CDN. Runtime dependencies must be pinned and vetted; do not expose private data to asset hosts. No monitoring project or production deployment changes.
+The first live Apps Script iframe test at 520e91b94686197fe77c709de24a7937aaea7ded verified HTTP 200, 2012 bytes, GLB header, named nodes, PBR materials, GLTFLoader parsing, synthetic binding and missing-asset rejection. Headless WebGL context creation failed, so rendering and physical device performance remain unverified.
+
+Next acceptance: verify external SVG and HDR loading, asset manifest validation, real WebGL on Android, and compressed GLB / KTX2 transcoding. Raw GitHub is a temporary test endpoint, not the production CDN. All production dependencies must be pinned and vetted. The monitoring project and main deployment remain unchanged.

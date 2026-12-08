@@ -9,6 +9,18 @@
     "DISPLAY_TEST"
   ],
   "units": "metres",
-  "source": "Original generated geometric fixture; not accurate equipment representation",
+  "surface": {
+    "uri": "brushed-metal-fixture.svg",
+    "width": 128,
+    "height": 128,
+    "colorSpace": "srgb"
+  },
+  "environment": {
+    "uri": "lighting-fixture.hdr",
+    "width": 2,
+    "height": 2,
+    "format": "RGBE"
+  },
+  "source": "Original generated geometric and image fixtures; not accurate equipment representation",
   "telemetry": "Synthetic inputs only; never current freezer readings"
 }
