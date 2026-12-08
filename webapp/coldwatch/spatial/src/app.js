@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gsap } from 'gsap';
-import { adaptDashboard, validObservation } from './data/adapter.js';
+import { adaptDashboard, validObservation, signedTemperature, snapshotState } from './data/adapter.js';
 import { WORKSPACES } from './navigation/workspaces.js';
 import { chooseQuality } from './performance/quality.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
@@ -27,7 +27,7 @@ root.innerHTML = `
       <span class="cw-brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M8.7 3.9l3.3 1.9 3.3-1.9M8.7 20.1l3.3-1.9 3.3 1.9M3.2 10.8l3.3 1.2-1.2 3.3M18.7 8.7l1.2 3.3-3.3 1.2M3.2 13.2l3.3-1.2-1.2-3.3m13.4 6.6 3.3 1.2-1.2 3.3"/></svg></span>
       <span><b>COLDWATCH</b><small>SPATIAL MONITORING</small></span>
     </a>
-    <div class="cw-top-meta"><span class="cw-facility">LUNG CENTER OF THE PHILIPPINES <i></i> BIOREPOSITORY</span><span class="cw-clock" id="cw-clock">— PHT</span><button class="cw-mode-button" id="cw-2d" type="button">2D MONITOR</button></div>
+    <div class="cw-top-meta"><span class="cw-facility">LUNG CENTER OF THE PHILIPPINES <i></i> BIOREPOSITORY</span><span class="cw-clock" id="cw-clock">— PHT</span><button class="cw-mode-button" id="cw-refresh" type="button">Refresh</button><button class="cw-mode-button" id="cw-2d" type="button">2D MONITOR</button></div>
   </header>
   <main class="cw-stage" id="spatial-main" aria-label="Spatial freezer monitoring">
     <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
@@ -38,12 +38,12 @@ root.innerHTML = `
       <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
       <div class="cw-panel-content" id="cw-panel-content"></div>
     </aside>
-    <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">LATEST DIGITS <i>ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small></div>
+    <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">TEMPERATURE <i>CAMERA ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small></div>
     <div class="cw-instrument-label"><span>MODEL RENDER</span><b>HAIER / DW-86L728JA</b><small>Conceptual visualization · not a validated engineering model</small></div>
     <div class="cw-axis-label" aria-hidden="true">OBSERVATION LAYER <span>01—05</span></div>
     <nav class="cw-workspaces" aria-label="Spatial workspaces"></nav>
     <div class="cw-view-controls" aria-label="Camera controls"><button type="button" data-cam="left" aria-label="Orbit left">←</button><button type="button" data-cam="up" aria-label="Orbit up">↑</button><button type="button" data-cam="down" aria-label="Orbit down">↓</button><button type="button" data-cam="right" aria-label="Orbit right">→</button><button type="button" data-cam="zoom-in" aria-label="Zoom in">+</button><button type="button" data-cam="zoom-out" aria-label="Zoom out">−</button><button type="button" data-cam="reset" aria-label="Reset camera view">⟲</button></div>
-    <div class="cw-webgl-fallback" hidden><strong>Spatial view unavailable</strong><span>Use the accessible 2D monitor for readings, history and camera observations.</span><button type="button" id="cw-fallback-button">OPEN 2D MONITOR</button></div>
+    <div class="cw-webgl-fallback" hidden><strong>3D graphics unavailable</strong><span>Monitoring remains active. Use the workspaces or open the independent 2D monitor.</span><button type="button" id="cw-fallback-button">OPEN 2D MONITOR</button></div>
   </main>
   <div class="cw-screen-reader" id="cw-live-status" aria-live="assertive"></div>
   <div class="cw-source-note">Visualization reads the existing advisory feed. Confirm equipment conditions at the freezer.</div>
@@ -330,6 +330,7 @@ function navigate(id, options = {}) {
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if (animation) animation.kill();
   navigationStartedAt = performance.now();
+  if(activeWorkspace==='replay'&&id!=='replay'){stopReplay();updateDisplay();}
   activeWorkspace = id; root.dataset.workspace = id; setWorkspaceNav(); updatePanel();
   if (!options.noCamera && camera && controls) {
     const duration = reducedMotion.matches ? .01 : 1.08;
@@ -370,49 +371,52 @@ function updateDisplay(row = dashboard.latest, current = dashboard.readingAvaila
 
 function trendSvg(rows, large = false, focusIndex = null) {
   const width = 500, height = large ? 230 : 112, top = 14, bottom = large ? 28 : 16, left = 28, right = 10;
-  const end = rows.at(-1)?.time || Date.now(), rangeMs = (activeWorkspace === 'telemetry' ? 24 : 6) * 3600000, start = end - rangeMs;
+  const end = Math.max(Date.now(), rows.at(-1)?.time || 0), rangeMs = (activeWorkspace === 'telemetry' ? 24 : 6) * 3600000, start = end - rangeMs;
   const visible = rows.filter(r => Number.isFinite(r?.time) && r.time >= start && r.time <= end);
   const good = visible.filter(validObservation); const threshold = dashboard.threshold;
   let low = threshold === null ? 60 : Math.max(0, threshold - 10), high = threshold === null ? 99 : Math.min(99, threshold + 10);
   for (const r of good) { low = Math.min(low, r.value - 2); high = Math.max(high, r.value + 2); }
   low = Math.max(0, low); high = Math.min(99, high); if (high <= low) high = low + 1;
-  const x = t => left + (t - start) / rangeMs * (width - left - right), y = v => top + (high - v) / (high - low) * (height - top - bottom);
+  const x = t => left + (t - start) / rangeMs * (width - left - right), y = v => top + (v - low) / (high - low) * (height - top - bottom);
   let path = '', previous = null;
   for (const row of visible) {
-    if (!validObservation(row)) { previous = null; continue; }
-    path += (previous && row.time - previous.time <= 450000 ? ' L' : ' M') + x(row.time).toFixed(1) + ' ' + y(row.value).toFixed(1); previous = row;
+    if (!validObservation(row)) continue;
+    path += (previous ? ' L' : ' M') + x(row.time).toFixed(1) + ' ' + y(row.value).toFixed(1); previous = row;
   }
-  const lines = Array.from({ length: 4 }, (_, i) => { const v = low + (high - low) * i / 3; return `<line x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 7}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`; }).join('');
+  const lines = Array.from({ length: 4 }, (_, i) => { const v = low + (high - low) * i / 3; return `<line x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 7}" y="${y(v) + 4}" text-anchor="end">${v===0?"0":"−"+v.toFixed(0)}</text>`; }).join('');
   const thresholdLine = threshold !== null ? `<line class="threshold" x1="${left}" x2="${width - right}" y1="${y(threshold)}" y2="${y(threshold)}"/><text class="threshold-label" x="${width - right - 2}" y="${y(threshold) - 5}" text-anchor="end">ALERT SETTING</text>` : '';
   const dots = good.map(r => {
     const index = dashboard.rows.indexOf(r); const selected = index === focusIndex;
-    return `<circle tabindex="0" role="button" aria-label="Observation ${r.value} at ${esc(fmtTime(r.time))}" data-row-time="${r.time}" data-row-index="${index}" cx="${x(r.time)}" cy="${y(r.value)}" r="${selected ? 5 : 3}" class="${selected ? 'is-selected ' : ''}${threshold !== null && r.value <= threshold ? 'is-alert' : ''}"/>`;
+    return `<circle tabindex="0" role="button" aria-label="Observation ${signedTemperature(r.value)} at ${esc(fmtTime(r.time))}" data-row-time="${r.time}" data-row-index="${index}" cx="${x(r.time)}" cy="${y(r.value)}" r="${selected ? 5 : 3}" class="${selected ? 'is-selected ' : ''}${threshold !== null && r.value <= threshold ? 'is-alert' : ''}"/>`;
   }).join('');
-  return `<svg class="cw-chart ${large ? 'cw-chart-large' : ''}" viewBox="0 0 ${width} ${height}" role="group" aria-label="Historical advisory observations. Gaps remain where a reading is unavailable or delayed."><g class="grid-lines">${lines}</g>${thresholdLine}<path class="cw-chart-line" d="${path}"/>${dots}<text x="${left}" y="${height - 4}">${esc(visible.length ? fmtTime(visible[0].time) : 'No observations')}</text><text x="${width - right}" y="${height - 4}" text-anchor="end">${esc(visible.length ? fmtTime(visible.at(-1).time) : '')}</text></svg>`;
+  return `<svg class="cw-chart ${large ? 'cw-chart-large' : ''}" viewBox="0 0 ${width} ${height}" role="group" aria-label="Historical advisory observations. Only recorded available observations are plotted; unavailable checks are retained in history."><g class="grid-lines">${lines}</g>${thresholdLine}<path class="cw-chart-line" d="${path}"/>${dots}<text x="${left}" y="${height - 4}">${esc(visible.length ? fmtTime(visible[0].time) : 'No observations')}</text><text x="${width - right}" y="${height - 4}" text-anchor="end">${esc(visible.length ? fmtTime(visible.at(-1).time) : '')}</text></svg>`;
 }
 
 function renderOverview() {
   const health = dashboard.health; const latest = dashboard.latest;
   return `<div class="cw-status-block" data-tone="${esc(health.tone)}"><span class="cw-status-overline">MONITORING STATUS</span><strong>${esc(health.name)}</strong><small>${esc(health.detail || 'Feed connected; readings remain advisory.')}</small></div>
-    <div class="cw-reading-row"><div><span class="cw-mini-label">LATEST DIGITS</span><strong>${dashboard.readingAvailable ? esc(latest.value) : '—'}</strong><small>${dashboard.readingAvailable ? 'From freezer display · sign not independently read' : 'No current reading'}</small></div><div class="cw-reading-mark" aria-hidden="true">▱</div></div>
+    <div class="cw-reading-row"><div><span class="cw-mini-label">CAMERA ADVISORY</span><strong>${signedTemperature(dashboard.value)}</strong><small>${dashboard.readingAvailable ? 'Negative sign inferred from freezer context' : 'No current reading'}</small></div><div class="cw-reading-mark" aria-hidden="true">▱</div></div>
     <div class="cw-mini-trend"><div class="cw-section-caption"><span>RECENT TREND</span><small>${dashboard.intervalMinutes ? `~${dashboard.intervalMinutes} MIN INTERVAL` : 'HISTORICAL'}</small></div>${trendSvg(dashboard.rows)}</div>
-    <div class="cw-facts"><div><span>ALERT SETTING</span><b>${dashboard.threshold === null ? 'Unavailable' : `${dashboard.threshold} or lower`}</b></div><div><span>CAMERA IMAGE</span><b>${cameraStateLabel()}</b></div><div><span>LAST OBSERVATION</span><b>${latest ? esc(fmtTime(latest.time)) : 'None available'}</b></div></div>
+    <div class="cw-facts"><div><span>ALERT SETTING</span><b>${dashboard.threshold === null ? 'Unavailable' : `${signedTemperature(dashboard.threshold)} or warmer`}</b></div><div><span>CAMERA IMAGE</span><b>${cameraStateLabel()}</b></div><div><span>LAST CHECK</span><b>${latest ? esc(fmtTime(latest.time)) : 'None available'}</b></div><div><span>CHECK AGE</span><b>${latest && Number.isFinite(latest.time) ? Math.max(0,(Date.now()-latest.time)/60000).toFixed(1)+' min' : '—'}</b></div><div><span>IMAGE DELAY</span><b>${Number.isFinite(latest?.age) ? latest.age.toFixed(1)+' s' : '—'}</b></div></div>
     <div class="cw-hint">Spatial effects reflect the advisory state. They do not change or send operational alerts.</div>`;
 }
 function cameraStateLabel() {
-  const snap = dashboard.snapshot;
-  if (!snap) return 'No snapshot';
-  const age = Date.now() - (snap.captureAt || snap.updatedAt || 0);
-  return snap.latest === true && snap.clockOk === true && age < 10 * 60000 ? 'Latest saved image' : 'Saved image · check time';
+  return snapshotState(dashboard.snapshot, dashboard.failed, Date.now(), !!window.__COLDWATCH_DEMO__).label;
 }
 function renderInspect() {
-  const snap = dashboard.snapshot; const validImage = snap && typeof snap.base64 === 'string' && snap.base64.length < 1400000;
-  const image = validImage ? `<div class="cw-snapshot"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"><span>${esc(cameraStateLabel())} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
-  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · visual proportions informed by manufacturer dimensions. No internal assembly is represented.</div>`;
+  const snap=dashboard.snapshot, state=snapshotState(snap,dashboard.failed,Date.now(),!!window.__COLDWATCH_DEMO__);
+  const image=state.valid ? `<div class="cw-snapshot"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
+  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · illustrative exterior, not live equipment state.</div>`;
+}
+let historyMode='all', historyPage=0;
+function historyMarkup(){
+ const entries=dashboard.rows.map((row,index)=>({row,index})).filter(({row})=>historyMode==='all'||historyMode==='usable'&&validObservation(row)||historyMode==='unavailable'&&!validObservation(row)||historyMode==='events'&&row.events?.length).reverse();
+ const size=12;historyPage=Math.min(historyPage,Math.max(0,Math.ceil(entries.length/size)-1));
+ return `<section class="cw-history" aria-label="Reading history"><div class="cw-section-caption"><span>READING HISTORY</span><small>${entries.length} RECORDS</small></div><div class="cw-history-actions"><select id="cw-history-filter" aria-label="Filter readings">${[['all','All checks'],['usable','Available'],['unavailable','Unavailable'],['events','Alerts and updates']].map(([v,l])=>`<option value="${v}" ${historyMode===v?'selected':''}>${l}</option>`).join('')}</select><button type="button" id="cw-history-export">Export CSV</button></div><div class="cw-history-list">${entries.slice(historyPage*size,(historyPage+1)*size).map(({row,index})=>`<button type="button" data-cw-evidence="${index}"><span>${esc(fmtTime(row.time))}</span><b>${validObservation(row)?signedTemperature(row.value):'—'}</b><small>${esc(row.visibility||'Unavailable')} · ${Number.isFinite(row.age)?row.age.toFixed(1)+' s':'—'}</small></button>`).join('')||'<p>No matching readings</p>'}</div><div class="cw-history-actions"><button type="button" id="cw-history-prev" ${historyPage===0?'disabled':''}>Previous</button><button type="button" id="cw-history-next" ${(historyPage+1)*size>=entries.length?'disabled':''}>Next</button></div></section>`;
 }
 function renderTelemetry() {
   const hours = activeWorkspace === 'telemetry' ? 24 : 6;
-  return `<div class="cw-section-caption"><span>ADVISORY HISTORY</span><small>LAST ${hours} HOURS</small></div><div class="cw-large-trend">${trendSvg(dashboard.rows, true, selectedRowIndex)}</div><div class="cw-chart-readout" aria-live="polite"><span>${selectedRow ? esc(fmtTime(selectedRow.time)) : 'Select an observation'}</span><strong>${selectedRow && validObservation(selectedRow) ? `DIGITS ${esc(selectedRow.value)}` : selectedRow ? 'READING UNAVAILABLE' : 'NO POINT SELECTED'}</strong></div><div class="cw-observation-stats"><div><b>${dashboard.rows.length}</b><span>OBSERVATIONS</span></div><div><b>${dashboard.rows.filter(validObservation).length}</b><span>AVAILABLE DIGITS</span></div><div><b>${dashboard.rows.filter(r => !validObservation(r)).length}</b><span>GAPS / UNAVAILABLE</span></div></div><div class="cw-chart-footnote">Gaps show unavailable observations or longer intervals. No synthetic points are interpolated.</div>`;
+  return `<div class="cw-section-caption"><span>ADVISORY HISTORY</span><small>LAST ${hours} HOURS</small></div><div class="cw-large-trend">${trendSvg(dashboard.rows, true, selectedRowIndex)}</div><div class="cw-chart-readout" aria-live="polite"><span>${selectedRow ? esc(fmtTime(selectedRow.time)) : 'Select an observation'}</span><strong>${selectedRow && validObservation(selectedRow) ? signedTemperature(selectedRow.value) : selectedRow ? 'READING UNAVAILABLE' : 'NO POINT SELECTED'}</strong></div><div class="cw-observation-stats"><div><b>${dashboard.rows.length}</b><span>OBSERVATIONS</span></div><div><b>${dashboard.rows.filter(validObservation).length}</b><span>AVAILABLE DIGITS</span></div><div><b>${dashboard.rows.filter(r => !validObservation(r)).length}</b><span>GAPS / UNAVAILABLE</span></div></div><div class="cw-chart-footnote">Only recorded available observations are plotted. Unavailable checks remain in history; no values are invented.</div>${historyMarkup()}`;
 }
 function renderAlerts() {
   const eventRows = dashboard.rows.filter(r => (r.events || []).length || r.visibility !== 'AVAILABLE_ADVISORY').slice().reverse().slice(0, 30);
@@ -421,13 +425,13 @@ function renderAlerts() {
     ADVISORY_EMAIL_SUBMITTED: 'Advisory email submitted', RECOVERED: 'Monitoring recovered',
     MONITORING_LOST: 'Monitoring unavailable',
   };
-  return `<div class="cw-alert-current" data-tone="${esc(dashboard.health.tone)}"><span>NOW</span><b>${esc(dashboard.health.name)}</b><small>${esc(dashboard.health.detail || 'No active dashboard health exception.')}</small></div><div class="cw-section-caption"><span>RECORDED EVENTS</span><small>${eventRows.length}${dashboard.truncated ? '+' : ''} ITEMS</small></div><div class="cw-event-list">${eventRows.length ? eventRows.map(row => `<article><time>${esc(fmtTime(row.time))}</time><strong>${(row.events || []).map(x => esc(eventNames[x] || x.replaceAll('_', ' ').toLowerCase())).join(' · ') || `Observation ${esc(row.visibility)}`}</strong><small>${validObservation(row) ? `Display digits ${esc(row.value)}` : `Visibility ${esc(row.visibility || 'Unavailable')}`} · ${esc(row.reason || 'No reason detail')}</small></article>`).join('') : '<div class="cw-no-events">No events recorded in the returned history.</div>'}</div><div class="cw-hint">This view presents existing recorded events. It does not evaluate notification rules.</div>`;
+  return `<div class="cw-alert-current" data-tone="${esc(dashboard.health.tone)}"><span>NOW</span><b>${esc(dashboard.health.name)}</b><small>${esc(dashboard.health.detail || 'No active dashboard health exception.')}</small></div><div class="cw-section-caption"><span>RECORDED EVENTS</span><small>${eventRows.length}${dashboard.truncated ? '+' : ''} ITEMS</small></div><div class="cw-event-list">${eventRows.length ? eventRows.map(row => `<article><time>${esc(fmtTime(row.time))}</time><strong>${(row.events || []).map(x => esc(eventNames[x] || x.replaceAll('_', ' ').toLowerCase())).join(' · ') || `Observation ${esc(row.visibility)}`}</strong><small>${validObservation(row) ? signedTemperature(row.value) : `Visibility ${esc(row.visibility || 'Unavailable')}`} · ${esc(row.reason || 'No reason detail')}</small></article>`).join('') : '<div class="cw-no-events">No events recorded in the returned history.</div>'}</div><div class="cw-hint">This view presents existing recorded events. It does not evaluate notification rules.</div>`;
 }
 function renderReplay() {
   const rows = dashboard.rows;
   const index = selectedRowIndex ?? (selectedRow ? rows.indexOf(selectedRow) : rows.length - 1);
   const row = rows[index] || null;
-  return `<div class="cw-replay-readout"><span>HISTORICAL OBSERVATION</span><strong>${row && validObservation(row) ? esc(row.value) : '—'}</strong><time>${row ? esc(fmtTime(row.time)) : 'No observations available'}</time><small>${row && validObservation(row) ? 'Exact stored digits · no intermediate values' : row ? `Visibility ${esc(row.visibility || 'Unavailable')}` : 'Waiting for dashboard data'}</small></div><div class="cw-replay-controls"><button type="button" data-replay="prev" aria-label="Previous observation">|‹</button><button type="button" data-replay="toggle" aria-label="${replayPlaying ? 'Pause replay' : 'Play replay'}">${replayPlaying ? 'Ⅱ' : '▶'}</button><button type="button" data-replay="next" aria-label="Next observation">›|</button><label>PACE<select id="cw-replay-speed"><option value="2200">0.5×</option><option value="1200" selected>1×</option><option value="650">2×</option></select></label></div><label class="cw-timeline-label" for="cw-timeline"><span>${index >= 0 ? `${index + 1} / ${rows.length}` : 'No observations'}</span><span>${dashboard.truncated ? 'RETURNED HISTORY' : 'AVAILABLE HISTORY'}</span></label><input id="cw-timeline" type="range" min="0" max="${Math.max(0, rows.length - 1)}" value="${Math.max(0, index)}" ${rows.length < 2 ? 'disabled' : ''} aria-label="Select historical observation"><div class="cw-replay-note">Scrubbing selects recorded observations, including gaps. Replay changes only the visualized historical point.</div><div class="cw-replay-context">${trendSvg(rows, true, row?.time)}</div>`;
+  return `<div class="cw-replay-readout"><span>HISTORICAL OBSERVATION</span><strong>${row && validObservation(row) ? signedTemperature(row.value) : '—'}</strong><time>${row ? esc(fmtTime(row.time)) : 'No observations available'}</time><small>${row && validObservation(row) ? 'Exact stored digits · no intermediate values' : row ? `Visibility ${esc(row.visibility || 'Unavailable')}` : 'Waiting for dashboard data'}</small></div><div class="cw-replay-controls"><button type="button" data-replay="prev" aria-label="Previous observation">|‹</button><button type="button" data-replay="toggle" aria-label="${replayPlaying ? 'Pause replay' : 'Play replay'}">${replayPlaying ? 'Ⅱ' : '▶'}</button><button type="button" data-replay="next" aria-label="Next observation">›|</button><label>PACE<select id="cw-replay-speed"><option value="2200">0.5×</option><option value="1200" selected>1×</option><option value="650">2×</option></select></label></div><label class="cw-timeline-label" for="cw-timeline"><span>${index >= 0 ? `${index + 1} / ${rows.length}` : 'No observations'}</span><span>${dashboard.truncated ? 'RETURNED HISTORY' : 'AVAILABLE HISTORY'}</span></label><input id="cw-timeline" type="range" min="0" max="${Math.max(0, rows.length - 1)}" value="${Math.max(0, index)}" ${rows.length < 2 ? 'disabled' : ''} aria-label="Select historical observation"><div class="cw-replay-note">Scrubbing selects recorded observations, including gaps. Replay changes only the visualized historical point.</div><div class="cw-replay-context">${trendSvg(rows, true, index)}</div>`;
 }
 
 function updatePanel() {
@@ -442,6 +446,12 @@ function updatePanel() {
 }
 
 function bindPanelControls() {
+  $('#cw-full-image')?.addEventListener('click',()=>document.getElementById('expandCamera')?.click());
+  $('#cw-history-filter')?.addEventListener('change',e=>{historyMode=e.target.value;historyPage=0;updatePanel();});
+  $('#cw-history-prev')?.addEventListener('click',()=>{historyPage=Math.max(0,historyPage-1);updatePanel();});
+  $('#cw-history-next')?.addEventListener('click',()=>{historyPage++;updatePanel();});
+  $('#cw-history-export')?.addEventListener('click',()=>{const filter=document.getElementById('filter');if(filter){filter.value=historyMode;filter.dispatchEvent(new Event('change'));}document.getElementById('export')?.click();});
+
   panel.querySelectorAll('.cw-chart').forEach(chart => {
     const selectIndex = index => {
       const row = dashboard.rows[index]; if (!row) return;
@@ -505,9 +515,10 @@ function applyState(state) {
   const signalText = h.tone === 'bad' ? 'ALERT / CONNECTION EXCEPTION' : h.tone === 'warn' ? 'OBSERVATION / CHECK STATUS' : 'FEED / AVAILABLE';
   $('#cw-reading-state').textContent = dashboard.readingAvailable ? h.name : h.name;
   $('#cw-reading-time').textContent = dashboard.latest ? `RECORDED ${fmtTime(dashboard.latest.time)}` : 'NO OBSERVATION AVAILABLE';
-  $('#cw-value').textContent = dashboard.readingAvailable ? String(dashboard.value) : '—';
+  $('#cw-value').textContent = signedTemperature(dashboard.value);
   $('#cw-live-status').textContent = `${signalText}. ${h.detail || ''}`;
-  updateDisplay(); updatePanel();
+  if(activeWorkspace==='replay'&&selectedRow)updateDisplay(selectedRow,validObservation(selectedRow));else updateDisplay();
+  updatePanel();
   if (activeWorkspace === 'replay' && !replayPlaying && dashboard.rows.length) {
     replayIndex = selectedRowIndex ?? Math.max(0, dashboard.rows.length - 1);
   }
@@ -526,6 +537,7 @@ function returnSpatial() { document.body.classList.remove('cw-2d-mode'); $('#cw-
 function bindGlobal() {
   setWorkspaceNav();
   workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
+  $('#cw-refresh').addEventListener('click',()=>document.getElementById('refresh')?.click());
   $('#cw-2d').addEventListener('click', () => document.body.classList.contains('cw-2d-mode') ? returnSpatial() : use2d());
   $('#cw-fallback-button').addEventListener('click', use2d);
   root.querySelectorAll('[data-cam]').forEach(button => button.addEventListener('click', () => {
@@ -556,7 +568,7 @@ function bindGlobal() {
 
 function bootstrap() {
   const bootStartedAt = performance.now();
-  bindGlobal(); clockUpdate(); setInterval(clockUpdate, 1000);
+  bindGlobal(); root.dataset.workspace=activeWorkspace;clockUpdate();setInterval(()=>{if(!document.hidden)clockUpdate();},1000);
   const initial = window.__coldwatchSpatialGetState?.();
   if (initial) applyState(initial);
   else if (window.__COLDWATCH_DEMO__) {

@@ -63,15 +63,10 @@ function installDeploymentShell(){
   function enter(){
     if(busy||permanentFailure)return;
     if(started){
-      if(root.dataset.renderer!=='ready'){showMonitor('Spatial graphics are unavailable. Monitoring remains available.',true,'error');return;}
+      if(!window.__COLDWATCH_SPATIAL__){showMonitor('Spatial interface unavailable. Monitoring remains available.',true,'error');return;}
       var toggle=root.querySelector('#cw-2d');
       if(body.classList.contains('cw-2d-mode')&&toggle)toggle.click();
       activate();
-      return;
-    }
-    if(typeof window.WebGL2RenderingContext==='undefined'){
-      permanentFailure=true;
-      showMonitor('WebGL 2 is not supported by this browser. Monitoring remains available.',true,'error');
       return;
     }
     busy=true;
@@ -83,7 +78,7 @@ function installDeploymentShell(){
         decodeEngine();
         started=true;
         window.__coldwatchBootSpatial();
-        if(!window.__COLDWATCH_SPATIAL__||root.dataset.renderer!=='ready')throw new Error('WEBGL_RENDERER_NOT_READY');
+        if(!window.__COLDWATCH_SPATIAL__)throw new Error('SPATIAL_INTERFACE_NOT_READY');
         activate();
       }catch(error){
         permanentFailure=true;
@@ -96,11 +91,12 @@ function installDeploymentShell(){
   }
   button.addEventListener('click',enter);
   report('',false,'idle');
+  setTimeout(enter,0);
   if(typeof MutationObserver==='function'){
     new MutationObserver(function(){
       if(!started||busy||permanentFailure)return;
       if(root.dataset.renderer==='lost'||root.dataset.renderer==='fallback'){
-        showMonitor('Spatial graphics interrupted. Monitoring remains available.',true,'error');
+        report('3D graphics interrupted; spatial monitoring controls remain available.',false,'error');
       }else if(root.dataset.renderer==='ready'){
         report(body.classList.contains('cw-2d-mode')?'Spatial graphics recovered. You may reopen spatial view.':'',false,'ready');
       }
