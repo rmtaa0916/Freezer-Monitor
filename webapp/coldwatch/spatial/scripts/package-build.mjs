@@ -3,6 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { wrapDeployment } from './deployment-shell.mjs';
+import { injectTriage } from './triage-shell.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -46,7 +47,7 @@ function makePage({ demo }) {
   // are not expanded as String.replace substitution tokens.
   const inlineBundle = bundle.replace(/<\/script/gi, '<\\/script');
   html = html.replace('</body>', () => `<script>${inlineBundle}</script></body>`);
-  return demo ? html : wrapDeployment(html);
+  return injectTriage(demo ? html : wrapDeployment(html));
 }
 
 await mkdir(resolve(dist, 'apps-script'), { recursive: true });
