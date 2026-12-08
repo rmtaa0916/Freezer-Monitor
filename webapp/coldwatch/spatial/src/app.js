@@ -76,7 +76,6 @@ const solidMeshes = [];
 const hotspotObjects = new Map();
 const hotspotLabels = new Map();
 const selectableObjects = [];
-const clock = new THREE.Clock();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
   try { new PerformanceObserver(list => { for (const item of list.getEntries()) longTasks.push({ startTime: item.startTime, duration: item.duration }); }).observe({ type: 'longtask', buffered: true }); } catch { /* Long task timing is optional. */ }
@@ -170,7 +169,7 @@ function createScene() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(root.clientWidth, root.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
-  renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
   const hemi = new THREE.HemisphereLight('#bfd6d5', '#172127', 2.05); scene.add(hemi);
   const key = new THREE.DirectionalLight('#eef5ef', 3.1); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
   rimLight = new THREE.PointLight('#58c5c5', 22, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);

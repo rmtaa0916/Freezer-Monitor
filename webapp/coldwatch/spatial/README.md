@@ -21,7 +21,9 @@ Build outputs:
 - `dist/Coldwatch-Spatial.html`: self-contained synthetic demonstration.
 - `dist/apps-script/Index.html`: self-contained production presentation page with the Apps Script bridge active.
 - `dist/build-report.json`: byte sizes and build details.
-- `evidence/screenshots/`: browser-rendered layouts and interaction states.
+- `evidence/screenshots/`: browser-rendered layouts and interaction states. These are viewport simulations, not physical-device captures.
+
+The browser suite exercises the Xiaomi Pad 8 Pro target at 1600 × 1068 and 1068 × 1600 CSS pixels with DPR 2, and the Infinix GT 50 Pro target at 612 × 1360 CSS pixels with DPR 2. This corresponds to their stated physical resolutions; Android Chrome has not yet been tested on either device.
 
 The apps-script artifact is about 756 KB in the current build. Three.js and GSAP are bundled into the HTML; no external runtime script, model or texture request is required. Google’s published Apps Script documentation does not specify an individual HTML source-size maximum, so validate the final file in a restricted staging project before adopting it.
 
@@ -56,7 +58,7 @@ The checked-in Apps Script manifest currently states anonymous web-app access. T
 
 The renderer uses Three.js WebGL2 and OrbitControls. It starts with a bounded device-pixel ratio, low-poly boxes/cylinders and at most a 1024² shadow map. Rendering is on demand, except while camera damping/navigation is active. The renderer exposes frame interval percentiles, draw calls, triangles, textures, estimated display-canvas texture bytes, startup/navigation time and long-task summaries through `window.__COLDWATCH_SPATIAL__.performanceSnapshot()`.
 
-The current sandboxed headless Chromium build cannot create a WebGL context. Its browser run verifies the initialization failure and accessible 2D fallback, but cannot provide valid triangle/draw-call/FPS results or an actual 3D screenshot. Physical Android WebGL behavior and performance require the attached target device. Do not interpret the headless fallback screenshots as 3D render evidence.
+The current sandboxed headless Chromium build can initialize WebGL through SwiftShader, but the context is repeatedly lost during startup and the app correctly switches to its accessible 2D fallback. Its screenshots therefore do not show a successful 3D render, and its frame timings are not valid performance evidence. Physical Android WebGL behavior and performance require the target device. Do not interpret the headless fallback screenshots as 3D render evidence.
 
 ## Testing
 

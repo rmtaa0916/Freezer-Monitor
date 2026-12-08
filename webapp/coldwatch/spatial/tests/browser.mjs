@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artifact = resolve(root, 'dist/Coldwatch-Spatial.html');
 const evidence = resolve(root, 'evidence/screenshots');
 await mkdir(evidence, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-webgl', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const failures = [];
 const capture = async (name, viewport, options = {}) => {
   const context = await browser.newContext({ viewport, deviceScaleFactor: options.dpr || 1, isMobile: !!options.mobile, hasTouch: !!options.mobile, reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' });
@@ -23,10 +23,15 @@ const capture = async (name, viewport, options = {}) => {
 
 try {
   const { context, page } = await capture('desktop', { width: 1440, height: 1000 }, { dpr: 1.25 });
-  const initial = await page.evaluate(() => ({ title: document.title, workspace: window.__COLDWATCH_SPATIAL__.getWorkspace(), renderer: document.querySelector('#cw-spatial').dataset.renderer, fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, gl: !!document.querySelector('.cw-canvas').getContext('webgl2'), sample: document.querySelector('#cw-value').textContent, alert: document.querySelector('#cw-reading-state').textContent }));
+  const initial = await page.evaluate(() => {
+    const gl = document.querySelector('.cw-canvas').getContext('webgl2');
+    return { title: document.title, workspace: window.__COLDWATCH_SPATIAL__.getWorkspace(), renderer: document.querySelector('#cw-spatial').dataset.renderer, fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, gl: !!gl, contextLost: gl?.isContextLost() ?? true, sample: document.querySelector('#cw-value').textContent, alert: document.querySelector('#cw-reading-state').textContent };
+  });
   if (initial.workspace !== 'overview' || initial.sample === '—') throw new Error(`Offline synthetic bootstrap failed: ${JSON.stringify(initial)}`);
-  await page.evaluate(() => window.__COLDWATCH_SPATIAL__.captureFrame());
-  await page.waitForTimeout(80);
+  if (initial.renderer === 'ready' && initial.gl && !initial.contextLost) {
+    await page.evaluate(() => window.__COLDWATCH_SPATIAL__.captureFrame());
+    await page.waitForTimeout(80);
+  }
   await page.screenshot({ path: resolve(evidence, 'coldwatch-spatial-desktop-overview.png'), fullPage: true });
 
   for (const id of ['inspect', 'telemetry', 'alerts', 'replay', 'overview']) {
@@ -50,7 +55,7 @@ try {
   await page.screenshot({ path: resolve(evidence, 'coldwatch-spatial-desktop-replay.png'), fullPage: true });
 
   let before = null, after = null;
-  if (initial.gl) {
+  if (initial.renderer === 'ready' && initial.gl && !initial.contextLost) {
     const canvas = page.locator('.cw-canvas');
     before = await page.evaluate(() => window.__COLDWATCH_SPATIAL_PERF__?.frameCount || 0);
     const box = await canvas.boundingBox();
@@ -75,7 +80,10 @@ try {
   for (const [name, viewport, opts] of [
     ['tablet-landscape', { width: 1024, height: 768 }, { dpr: 1.25 }],
     ['tablet-portrait', { width: 1200, height: 1600 }, { dpr: 1.25, reducedMotion: true }],
+    ['xiaomi-pad-8-pro-landscape', { width: 1600, height: 1068 }, { dpr: 2 }],
+    ['xiaomi-pad-8-pro-portrait', { width: 1068, height: 1600 }, { dpr: 2, reducedMotion: true }],
     ['mobile', { width: 390, height: 844 }, { dpr: 2, mobile: true }],
+    ['infinix-gt-50-pro', { width: 612, height: 1360 }, { dpr: 2, mobile: true }],
   ]) {
     const state = await capture(name, viewport, opts);
     const layout = await state.page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, panel: document.querySelector('.cw-panel').getBoundingClientRect().toJSON(), stage: document.querySelector('.cw-stage').getBoundingClientRect().toJSON(), workspaceCount: document.querySelectorAll('.cw-workspace').length }));
@@ -143,6 +151,6 @@ try {
   if (appErrors.length) throw new Error(`Apps Script fixture browser errors: ${appErrors.join(' | ')}`);
   await appContext.close();
 
-  console.log(JSON.stringify({ initial, webglPerformance: initial.gl ? { frameIntervalsBefore: before, ...after } : 'Not available in this Chromium headless session', chartPoints, appsScriptFixture: contract, screenshots: ['desktop-overview', 'desktop-replay', 'desktop-2d-fallback', 'tablet-landscape', 'tablet-portrait', 'mobile', 'webgl-unavailable'], consoleErrors: failures }, null, 2));
+  console.log(JSON.stringify({ initial, webglPerformance: initial.renderer === 'ready' && initial.gl && !initial.contextLost ? { frameIntervalsBefore: before, ...after } : 'Unavailable: headless Chromium did not retain a WebGL context; accessible fallback tested', chartPoints, appsScriptFixture: contract, screenshots: ['desktop-overview', 'desktop-replay', 'desktop-2d-fallback', 'tablet-landscape', 'tablet-portrait', 'xiaomi-pad-8-pro-landscape', 'xiaomi-pad-8-pro-portrait', 'mobile', 'infinix-gt-50-pro', 'webgl-unavailable'], consoleErrors: failures }, null, 2));
   if (failures.length) throw new Error(`${failures.length} browser errors: ${failures.join(' | ')}`);
 } finally { await browser.close(); }
