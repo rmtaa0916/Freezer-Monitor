@@ -707,33 +707,35 @@ function freezerEmailContent_(kind,x){
   if(!Number.isInteger(x.threshold)||x.threshold<0||x.threshold>99||typeof x.spreadsheetId!=='string'||!/^[A-Za-z0-9_-]{10,100}$/.test(x.spreadsheetId))throw Error('EMAIL_CONFIG_INVALID');
   var temp=kind==='temperature',test=kind==='test',loss=kind==='loss';
   if(temp&&(!Number.isInteger(x.value)||x.value<0||x.value>x.threshold))throw Error('EMAIL_VALUE_INVALID');
-  var title=temp?'Temperature advisory':test?'Notification test':loss?'Camera monitoring unavailable':'Camera monitoring restored';
+  var title=temp?'Temperature alert':test?'Notification test':loss?'Camera monitoring interrupted':'Camera monitoring restored';
   var accent=temp?'#b91c1c':loss?'#a16207':test?'#1d4ed8':'#047857';
   var pale=temp?'#fef2f2':loss?'#fffbeb':test?'#eff6ff':'#ecfdf5';
-  var big=temp?String(x.value):test?'TEST':loss?'OFFLINE':'RESTORED';
-  var subtitle=temp?'Displayed magnitude · not independently validated':test?'No actual temperature excursion':loss?'No usable camera reading for at least 15 minutes':'Two qualifying observations after a loss';
-  var message=temp?'Check the freezer and independent thermometer immediately. The camera may indicate a temperature of −'+x.value+'°C or warmer than the configured limit.':test?'This is a notification-route test. No freezer temperature has been measured or simulated.':loss?'Check camera visibility, connectivity and the independent freezer monitor. Missing camera data does not establish a temperature excursion.':'Camera observations have resumed. Continue independent freezer monitoring.';
+  var big=temp?String(x.value):test?'TEST':loss?'UNAVAILABLE':'RESTORED';
+  var subtitle=temp?'Camera reading · unverified':test?'Test only — no actual alert':loss?'No usable reading for at least 15 minutes':'Usable camera readings have resumed';
+  var message=temp?'Check the freezer immediately using the independent thermometer. Follow your laboratory’s response procedure if needed.':test?'This message confirms the notification route. No action is required.':loss?'Check the freezer using the independent thermometer, then check the camera and connection. A missing reading does not confirm a temperature excursion.':'Continue routine freezer checks using the independent thermometer.';
+  var footer='Camera-based advisory only. Continue official freezer monitoring.';
   var url='https://docs.google.com/spreadsheets/d/'+x.spreadsheetId+'/edit';
-  var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
-  var details=metric('Configured threshold','≤ '+x.threshold+' (displayed magnitude)');
-  if(temp){details+=metric('Camera timestamp (PHT)',x.clock||'Unavailable');details+=metric('Panel similarity',Number.isFinite(x.score)?(x.score*100).toFixed(1)+'%':'Unavailable');details+=metric('Estimated frame age',Number.isFinite(x.age)?x.age.toFixed(1)+' seconds':'Unavailable');}
-  else if(test)details+=metric('Test reference',x.id||'');
-  else details+=metric('Observation time',x.clock||'Unavailable');
+  var clock='Unavailable';
+  var m=typeof x.clock==='string'&&x.clock.match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)\+08:00$/);
+  if(m&&Number.isFinite(Date.parse(x.clock))){
+    var month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1];
+    if(month)clock=month+' '+Number(m[3])+', '+m[1]+' · '+(Number(m[4])%12||12)+':'+m[5]+':'+m[6]+' '+(Number(m[4])<12?'AM':'PM')+' PHT';
+  }
+  var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
+  var details=temp?metric('Alert threshold',x.threshold+' or lower')+metric('Captured at',clock):test?metric('Test reference',x.id||''):clock!=='Unavailable'?metric('Observed at',clock):'';
   var html='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:20px 10px">'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dbe3ed;border-radius:16px;overflow:hidden">'+
-    '<tr><td style="background:#13253c;color:#ffffff;padding:22px 24px"><div style="font-size:11px;letter-spacing:2px;font-weight:bold;color:#b9d2ed">FREEZER MONITOR / CAMERA TRIAL</div><div style="font-size:23px;font-weight:bold;margin-top:9px">'+esc(title)+'</div></td></tr>'+
-    '<tr><td style="padding:22px 24px"><div style="background:'+pale+';border-left:4px solid '+accent+';border-radius:8px;padding:20px 18px;text-align:center">'+
-    '<div style="font-size:11px;font-weight:bold;letter-spacing:1.3px;color:'+accent+'">'+(test?'TEST MESSAGE':'EXPERIMENTAL ADVISORY')+'</div>'+
-    '<div style="font-size:'+(temp?'56':'32')+'px;font-weight:bold;line-height:1.15;color:'+accent+';padding:8px 0">'+esc(big)+'</div>'+
-    '<div style="font-size:13px;color:#475569;line-height:1.5">'+esc(subtitle)+'</div></div>'+
-    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px">'+details+'</table>'+
-    '<p style="font-size:15px;line-height:1.6;margin:22px 0;color:#334155">'+esc(message)+'</p>'+
-    '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:15px 20px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">Open monitoring log &rarr;</a></td></tr></table>'+
-    '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:20px 0 0">Experimental camera trial. Not a validated laboratory alarm system. Do not discontinue official freezer monitoring.</p></td></tr>'+
-    '<tr><td style="padding:14px 24px;background:#f8fafc;color:#64748b;font-size:11px;border-top:1px solid #e2e8f0">Automated notification &middot; Freezer Monitor</td></tr></table></td></tr></table></body></html>';
-  var subject=temp?'Freezer camera advisory: displayed magnitude '+x.value:test?'Freezer camera HTML TEST — '+x.id:'Freezer camera advisory: '+(loss?'monitoring unavailable':'monitoring restored');
-  var body=title.toUpperCase()+' — EXPERIMENTAL CAMERA TRIAL\n\n'+subtitle+'\n'+(temp?'Displayed magnitude: '+x.value+'\n':'')+'Threshold: '+x.threshold+' or lower\n'+(x.clock?'Camera timestamp: '+x.clock+'\n':'')+message+'\n\nMonitoring log: '+url+'\nContinue official monitoring.';
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:16px 10px">'+
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid #dbe3ed;border-radius:12px;overflow:hidden">'+
+    '<tr><td style="background:#13253c;color:#ffffff;padding:18px 20px"><div style="font-size:11px;letter-spacing:1.6px;font-weight:bold;color:#b9d2ed">FREEZER MONITOR</div><div style="font-size:22px;font-weight:bold;margin-top:6px">'+esc(title)+'</div></td></tr>'+
+    '<tr><td style="padding:18px 20px"><div style="background:'+pale+';border-left:4px solid '+accent+';border-radius:8px;padding:16px 10px;text-align:center">'+
+    '<div style="font-size:'+(temp?'56':loss?'25':'30')+'px;font-weight:bold;line-height:1.15;color:'+accent+'">'+esc(big)+'</div>'+
+    '<div style="font-size:13px;color:#475569;line-height:1.5;margin-top:6px">'+esc(subtitle)+'</div></div>'+
+    (details?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:10px">'+details+'</table>':'')+
+    '<p style="font-size:15px;line-height:1.55;margin:18px 0;color:#334155">'+esc(message)+'</p>'+
+    '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:13px 16px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">View monitoring log &rarr;</a></td></tr></table>'+
+    '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:16px 0 0">'+esc(footer)+'</p></td></tr></table></td></tr></table></body></html>';
+  var subject=temp?'Freezer alert: '+x.value+' (threshold reached)':test?'Freezer Monitor — notification test '+(x.id||''):'Freezer Monitor — '+(loss?'camera monitoring interrupted':'camera monitoring restored');
+  var body=title+'\n\n'+(temp?'Camera reading: '+x.value+' (unverified)\nAlert threshold: '+x.threshold+' or lower\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+'\n\nMonitoring log: '+url+'\n\n'+footer;
   return {subject:subject,body:body,htmlBody:html};
 }
 
