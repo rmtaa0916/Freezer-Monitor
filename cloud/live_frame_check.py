@@ -101,6 +101,39 @@ def extract_jpeg(url,runner=subprocess.run,calibration=False):
 def extract_calibration_jpeg(url):
     return extract_jpeg(url,calibration=True)
 
+def extract_calibration_frames(url,runner=subprocess.run):
+    """At most three JPEGs from a single provider-issued HLS stream."""
+    args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
+          "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
+          "-threads","1","-i",url,"-an","-sn","-dn","-frames:v","3",
+          "-vf", "fps=1,scale=min(iw\\,1920):-2",
+          "-threads","1","-f","image2pipe","-vcodec","mjpeg","-q:v","2","pipe:1"]
+    try:
+        r=runner(args,capture_output=True,timeout=30,check=False)
+    except subprocess.TimeoutExpired:
+        raise FrameDecodeError("DECODER_TIMEOUT") from None
+    except OSError:
+        raise FrameDecodeError("DECODER_START_FAILED") from None
+    if r.returncode!=0:
+        raise FrameDecodeError(decoder_reason(getattr(r,"stderr",b"")))
+    raw=r.stdout
+    if not raw:
+        raise FrameDecodeError("EMPTY_FRAME")
+    if len(raw)>3000000:
+        raise FrameDecodeError("JPEG_INVALID")
+    frames=[]
+    # FFmpeg's MJPEG image2pipe emits concatenated JPEGs, no wrapper.
+    # Reject a malformed/truncated sequence rather than guess boundaries.
+    while raw:
+        if not raw.startswith(b"\xff\xd8") or len(frames)>=3:
+            raise FrameDecodeError("JPEG_INVALID")
+        end=raw.find(b"\xff\xd9",2)
+        if end<2 or end+2>1000000:
+            raise FrameDecodeError("JPEG_INVALID")
+        frames.append(raw[:end+2])
+        raw=raw[end+2:]
+    return tuple(frames)
+
 def extract_frame(url,runner=subprocess.run):
     frame=extract_jpeg(url,runner)
     return {"jpeg_bytes":len(frame),"fingerprint":hashlib.sha256(frame).hexdigest()[:16]}

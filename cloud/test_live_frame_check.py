@@ -56,6 +56,16 @@ class FrameCheckTests(unittest.TestCase):
         self.assertEqual(args[args.index("-q:v")+1],"2")
         self.assertEqual(run.call_args.kwargs["timeout"],30)
 
+    def test_multiple_jpegs_from_one_stream(self):
+        from live_frame_check import extract_calibration_frames
+        a=b"\xff\xd8a\xff\xd9"; b=b"\xff\xd8b\xff\xd9"
+        run=Mock(return_value=SimpleNamespace(returncode=0,stdout=a+b))
+        self.assertEqual(extract_calibration_frames(URL,run),(a,b))
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][run.call_args.args[0].index("-frames:v")+1],"3")
+        with self.assertRaises(FrameDecodeError):
+            extract_calibration_frames(URL,Mock(return_value=SimpleNamespace(returncode=0,stdout=a+b"bad")))
+
     def test_decoder_failure_classification(self):
         self.assertEqual(decoder_reason(b'HTTP error 403 Forbidden private synthetic URL'),"UPSTREAM_ACCESS_REJECTED")
         self.assertEqual(decoder_reason(b'HTTP error 404 Not Found'),"UPSTREAM_NOT_FOUND")
