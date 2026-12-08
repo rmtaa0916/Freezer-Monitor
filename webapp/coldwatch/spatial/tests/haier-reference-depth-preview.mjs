@@ -10,7 +10,7 @@ const start=source.indexOf('function addBox('),end=source.indexOf('function crea
 const ds=source.indexOf('function updateDisplay('),de=source.indexOf('function trendSvg(',ds);
 assert(start>=0&&end>start&&ds>=0&&de>ds);
 const scratch=await mkdtemp(join(root,'.haier-depth-preview-'));
-const evidence=join(root,'evidence/haier-m08');await mkdir(evidence,{recursive:true});
+const evidence=join(root,process.env.HAIER_PREVIEW_DIR||'evidence/haier-m08');await mkdir(evidence,{recursive:true});
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const html='<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#111e29;color:#e9eef0;font:16px Arial}header{padding:18px 24px}h1{margin:0 0 6px;font-size:23px}p{margin:0;color:#b2c1cb}canvas{display:block;margin:auto}</style><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script></head><body><header><h1>Haier DW-86L728JA | reference geometry</h1><p>CPU depth-buffer diagnostic — synthetic display; not WebGL or live telemetry</p></header><canvas width="900" height="760"></canvas><script type="module">'+
 `import * as THREE from 'three';

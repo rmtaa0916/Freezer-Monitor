@@ -1,0 +1,43 @@
+{
+  "mode": "CPU depth buffer geometry and actual controller canvas diagnostic; no WebGL acceptance",
+  "syntheticReading": "−82°C",
+  "sourceSha256": "9415ced6b1104cf73fce581e4dd57b073fdc645c2cbdcdf629ecbc7167b82569",
+  "views": [
+    {
+      "name": "front",
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 26,
+      "triangles": 3208,
+      "visiblePixels": 186033,
+      "navyPixels": 49134,
+      "whitePixels": 135599,
+      "depthWrites": 579938,
+      "file": "front.png",
+      "bytes": 25847,
+      "sha256": "c7ae56b888c951a5e77233b405e7cafdea700d4633fd21f7813d2806a3252bab"
+    },
+    {
+      "name": "three-quarter",
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 26,
+      "triangles": 3208,
+      "visiblePixels": 152015,
+      "navyPixels": 34624,
+      "whitePixels": 115918,
+      "depthWrites": 389479,
+      "file": "three-quarter.png",
+      "bytes": 29735,
+      "sha256": "5c8f36b2dce40f6a62a1b01a1b9e7a6dc44ae433b29e43e7155636dca0005272"
+    }
+  ],
+  "errors": [],
+  "external": []
+}

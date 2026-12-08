@@ -131,8 +131,9 @@ function roundedOutline(w, h, r, leftRadius = r) {
 }
 function createFreezer() {
   const group = new THREE.Group(); group.name = 'Haier DW-86L728JA reference exterior';
-  const shell = makeSurface('#e4e8e7', .46, .12), front=makeSurface('#eef0ed', .39, .12);
-  const navy=makeSurface('#193b63', .36, .15), inset=makeSurface('#10263f', .48, .1);
+  const shell = makeSurface('#e9eceb', .54, .04), front=makeSurface('#f5f5f1', .42, .05);
+  const navy=makeSurface('#193c65', .43, .07), inset=makeSurface('#10263f', .58, .04);
+  const louver=makeSurface('#26466a', .53, .04), service=makeSurface('#1c3e64', .48, .05);
   const dark=makeSurface('#111a21', .65, .06), steel=makeSurface('#b3bdc3', .32, .56);
   const rubber=makeSurface('#4b5051', .8, .02);
   const part=(name,shape,depth,xyz,mat,bevel=.003)=>{
@@ -141,8 +142,8 @@ function createFreezer() {
     m.castShadow=quality.shadows;m.receiveShadow=true;group.add(m);solidMeshes.push(m);return m;
   };
   // Closed, insulated upright cabinet; blue lower service plinth is not a second door.
-  addBox(group,'insulated cabinet',[1.02,1.86,.84],[0,1.12,-.045],shell);
-  addBox(group,'navy compressor plinth',[1.028,.38,.866],[0,.32,-.042],navy);
+  part('insulated cabinet',roundedOutline(1.008,1.848,.016),.828,[0,1.12,-.459],shell,.006);
+  part('navy compressor plinth',roundedOutline(1.020,.372,.014),.858,[0,.32,-.471],navy,.004);
   part('door gasket shadow',roundedOutline(.996,1.49,.019),.018,[0,1.24,.376],rubber);
   part('white insulated front door',roundedOutline(.986,1.478,.023),.045,[0,1.24,.391],front,.008);
   // Horizontal D-ended control housing: square latch side, rounded right end.
@@ -164,10 +165,25 @@ function createFreezer() {
   for(const y of [.66,1.27,1.86])addBox(group,'right door hinge',[.024,.076,.064],[.506,y,.407],steel);
   // Dark recessed ventilation bays; louvers have real depth and narrow spacing.
   addBox(group,'front air intake recess',[.59,.29,.015],[-.145,.32,.399],dark);
-  for(let i=0;i<11;i++)addBox(group,'front vent slat '+i,[.573,.010,.017],[-.145,.196+i*.024,.41],navy,{noHit:true});
-  addBox(group,'front service cover',[.23,.285,.009],[.292,.32,.399],navy);
+  // Batch each louver bank into one mesh; keep actual depth without 22 separate draw submissions.
+  const louverBank=(name,size,origin)=>{
+    const box=new THREE.BoxGeometry(...size).toNonIndexed(),count=box.attributes.position.count;
+    const pos=new Float32Array(count*3*11),norm=new Float32Array(count*3*11);
+    for(let i=0;i<11;i++)for(let j=0;j<count;j++){
+      const k=(i*count+j)*3;pos[k]=box.attributes.position.getX(j)+origin[0];pos[k+1]=box.attributes.position.getY(j)+origin[1]+i*.024;pos[k+2]=box.attributes.position.getZ(j)+origin[2];
+      norm[k]=box.attributes.normal.getX(j);norm[k+1]=box.attributes.normal.getY(j);norm[k+2]=box.attributes.normal.getZ(j);
+    }
+    box.dispose();const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(norm,3));
+    geo.computeBoundingBox();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,louver);mesh.name=name;mesh.receiveShadow=true;group.add(mesh);
+  };
+  louverBank('front ventilation louver bank',[.573,.010,.017],[-.145,.196,.41]);
+  part('front service cover',roundedOutline(.225,.278,.009),.006,[.292,.32,.395],service,.002);
+  for(const x of [.196,.388])for(const y of [.208,.432]){
+    const screw=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,.003,8),steel);
+    screw.rotation.x=Math.PI/2;screw.position.set(x,y,.404);screw.name='illustrative service fastener';group.add(screw);
+  }
   addBox(group,'left air intake recess',[.012,.28,.63],[-.519,.32,-.07],dark);
-  for(let i=0;i<11;i++)addBox(group,'side vent slat '+i,[.015,.010,.62],[-.526,.196+i*.024,-.07],navy,{noHit:true});
+  louverBank('side ventilation louver bank',[.015,.010,.62],[-.526,.196,-.07]);
   for(const x of [-.4,.4])for(const z of [-.35,.31]){
     const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.041,.041,.054,12),dark);
     wheel.rotation.z=Math.PI/2;wheel.position.set(x,.10,z);wheel.name='illustrative caster';group.add(wheel);
@@ -199,9 +215,9 @@ function createScene() {
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(root.clientWidth, root.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const hemi = new THREE.HemisphereLight('#bfd6d5', '#172127', 2.05); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#eef5ef', 3.1); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
-  rimLight = new THREE.PointLight('#58c5c5', 22, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
+  const hemi = new THREE.HemisphereLight('#e4ebec', '#303b43', 2.15); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#fff9ef', 2.8); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
+  rimLight = new THREE.PointLight('#83c6d2', 15, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
   gridLight = new THREE.PointLight('#258992', 10, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), makeSurface('#121c21', .58, .36)); floor.rotation.x = -Math.PI / 2; floor.position.y = -.012; floor.receiveShadow = true; scene.add(floor);
   const grid = new THREE.GridHelper(28, 56, '#2c686b', '#203438'); grid.position.y = -.004; grid.material.transparent = true; grid.material.opacity = .23; scene.add(grid);
