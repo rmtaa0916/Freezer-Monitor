@@ -210,10 +210,10 @@ function createFreezer() {
 function createScene() {
   scene = new THREE.Scene(); scene.background = new THREE.Color('#091116');
   scene.fog = new THREE.FogExp2('#091116', .027);
-  camera = new THREE.PerspectiveCamera(38, 1, .1, 60);
+  camera = new THREE.PerspectiveCamera(38, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
   camera.position.set(...WORKSPACES[0].position);
   renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'default' });
-  renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(root.clientWidth, root.clientHeight, false);
+  renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
   const hemi = new THREE.HemisphereLight('#e4ebec', '#303b43', 2.15); scene.add(hemi);
@@ -235,12 +235,12 @@ function createScene() {
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerup', onPointerUp);
   scene.userData.accent = '#58c5c5';
-  root.dataset.renderer = 'ready';
+  root.dataset.renderer = 'ready';onResize();
 }
 
 function onResize() {
   if (!renderer || !camera) return;
-  const w = root.clientWidth, h = root.clientHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
   camera.aspect = Math.max(.1, w / Math.max(1, h)); camera.updateProjectionMatrix();
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
   const next=chooseQuality();quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
@@ -277,7 +277,7 @@ function onContextRestored() {
     quality = { ...quality, name: 'recovery', pixelRatio: Math.min(quality.pixelRatio, decision.pixelRatio), shadows: decision.shadows };
     renderer.setPixelRatio(quality.pixelRatio); renderer.shadowMap.enabled = false;
     scene.traverse(object => { if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; } if (object.isLight) object.castShadow = false; });
-    renderer.setSize(root.clientWidth, root.clientHeight, false); recoveryQualityApplied = true;
+    renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false); recoveryQualityApplied = true;
   }
   root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true; invalidate();
 }
@@ -295,7 +295,7 @@ function onPointerUp(event) {
 
 function positionHotspots() {
   if (!camera || !freezer) return;
-  const rect = root.getBoundingClientRect();
+  const rect = canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
   const hudRects = ['.cw-topbar', '.cw-scene-title', '.cw-panel', '.cw-readout', '.cw-instrument-label', '.cw-axis-label', '.cw-workspaces', '.cw-view-controls', '.cw-orbit-hint']
     .map(selector => root.querySelector(selector))
     .filter(element => element && !element.hidden && getComputedStyle(element).display !== 'none')

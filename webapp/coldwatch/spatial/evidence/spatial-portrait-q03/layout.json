@@ -1,0 +1,23 @@
+{
+  "synthetic": true,
+  "mode": "layout-only ready-state simulation; not native WebGL evidence",
+  "checks": 20,
+  "viewports": [
+    {
+      "width": 360,
+      "height": 780
+    },
+    {
+      "width": 390,
+      "height": 900
+    },
+    {
+      "width": 640,
+      "height": 800
+    },
+    {
+      "width": 760,
+      "height": 1000
+    }
+  ]
+}
