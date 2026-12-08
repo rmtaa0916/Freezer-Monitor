@@ -230,7 +230,7 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
     p.setProperty('FREEZER_TRIAL_ALERT_V1',JSON.stringify(alert.state));
     var events=alert.events.slice();
     if(cfg.email&&events.indexOf('WOULD_ALERT_AT_OR_BELOW_THRESHOLD')>=0){
-      var delivery=freezerSendAdvisoryEmail_(p,cfg,rawCandidate,clock,fp,{score:t.score,age:f.age_seconds});
+      var delivery=freezerSendAdvisoryEmail_(p,cfg,rawCandidate,clock,fp,d);
       events.push(delivery);
       tab.getRange(tab.getLastRow(),16).setValue(events.join(' | '));
     }
@@ -598,7 +598,18 @@ function freezerEnableTrialEmail() {
     console.log('TRIAL_ADVISORY_EMAIL_ENABLED inclusive_threshold='+cfg.threshold+' recipients='+freezerParseTrialRecipients_(cfg.email).length+' production_monitoring=DISABLED');
   }finally{lock.releaseLock();}
 }
-function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,metrics) {
+// Use the in-memory frame associated with this exact qualified observation.
+ // Never read the rolling Drive JPEG, request another capture, or expose an image URL.
+function freezerAlertFrameBlob_(d,value,clock,fp){
+  if(!d||d.fingerprint!==fp||!d.diagnostics||d.diagnostics.clock_candidate!==clock||
+    !d.diagnostics.alignment||d.diagnostics.alignment.status!=='ALIGNMENT_OK'||
+    !d.diagnostics.recognition||d.diagnostics.recognition.status!=='ADVISORY_CANDIDATE'||
+    d.diagnostics.recognition.validated!==false||d.diagnostics.recognition.candidate!==value||
+    !d.freshness||d.freshness.status!=='CLOCK_AGE_CANDIDATE_OK')throw Error('ALERT_FRAME_MISMATCH');
+  var verified=freezerSnapshotBytes_(d);
+  return Utilities.newBlob(verified.bytes,'image/jpeg','Freezer-alert-'+clock.slice(0,19).replace(/[^0-9T]/g,'')+'.jpg');
+}
+function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,frame) {
   if(!freezerParseTrialRecipients_(cfg.email)||!Number.isInteger(value)||value<0||value>cfg.threshold||
      !/^[a-f0-9]{16}$/.test(fp)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(clock))
     return 'ADVISORY_EMAIL_NOT_SENT_INVALID_INPUT';
@@ -607,9 +618,16 @@ function freezerSendAdvisoryEmail_(p,cfg,value,clock,fp,metrics) {
   try{
     if(MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(cfg.email).length)return 'ADVISORY_EMAIL_NOT_SENT_QUOTA';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
+    var image=null;
+    // A missing/rejected image must not prevent the temperature notification.
+    try{image=freezerAlertFrameBlob_(frame,value,clock,fp);}
+    catch(e){console.log('TRIAL_ALERT_IMAGE_UNAVAILABLE');}
     var msg=freezerEmailContent_('temperature',{threshold:cfg.threshold,spreadsheetId:cfg.spreadsheetId,value:value,
-      clock:clock,score:metrics&&metrics.score,age:metrics&&metrics.age});
-    MailApp.sendEmail(Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'}));
+      clock:clock,hasFrame:!!image});
+    var options=Object.assign(freezerTrialMailOptions_(cfg.email),{subject:msg.subject,body:msg.body,htmlBody:msg.htmlBody,name:'Freezer Monitor'});
+    if(image)options.inlineImages={alertFrame:image};
+    MailApp.sendEmail(options);
+    console.log('TRIAL_ALERT_IMAGE '+(image?'INCLUDED':'OMITTED'));
     journal.status='MAILAPP_ACCEPTED';
     p.setProperty('FREEZER_TRIAL_EMAIL_JOURNAL_V1',JSON.stringify(journal));
     return 'ADVISORY_EMAIL_SUBMITTED';
@@ -723,6 +741,11 @@ function freezerEmailContent_(kind,x){
   }
   var metric=function(label,val){return '<tr><td style="padding:10px 0;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px">'+esc(label)+'</td><td align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px;color:#0f172a;font-weight:600">'+esc(val)+'</td></tr>';};
   var details=temp?metric('Alert threshold','-'+x.threshold+'°C or warmer')+metric('Captured at',clock):test?metric('Test reference',x.id||''):clock!=='Unavailable'?metric('Observed at',clock):'';
+  var frameSection=temp?(x.hasFrame===true?
+    '<div style="margin-top:16px;font-size:13px;font-weight:bold;color:#334155">Camera capture</div>'+
+    '<img src="cid:alertFrame" alt="Camera frame associated with this alert" width="480" style="display:block;width:100%;max-width:480px;height:auto;margin-top:8px;border-radius:8px;border:1px solid #dbe3ed">'+
+    '<div style="font-size:12px;line-height:1.4;color:#64748b;margin-top:6px">Frame captured at '+esc(clock)+'</div>':
+    '<p style="font-size:12px;color:#64748b;margin:12px 0 0">Camera image unavailable for this alert.</p>'):'';
   var html='<!doctype html><html><body style="margin:0;padding:0;background:#eef2f6;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">'+
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6"><tr><td align="center" style="padding:16px 10px">'+
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border:1px solid #dbe3ed;border-radius:12px;overflow:hidden">'+
@@ -732,10 +755,11 @@ function freezerEmailContent_(kind,x){
     '<div style="font-size:13px;color:#475569;line-height:1.5;margin-top:6px">'+esc(subtitle)+'</div></div>'+
     (details?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:10px">'+details+'</table>':'')+
     '<p style="font-size:15px;line-height:1.55;margin:18px 0;color:#334155">'+esc(message)+'</p>'+
+    frameSection+
     '<table role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr><td align="center" bgcolor="#1d4ed8" style="border-radius:8px"><a href="'+esc(url)+'" style="display:block;padding:13px 16px;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold">View monitoring log &rarr;</a></td></tr></table>'+
     '<p style="font-size:12px;line-height:1.5;color:#64748b;margin:16px 0 0">'+esc(footer)+'</p></td></tr></table></td></tr></table></body></html>';
   var subject=temp?'Freezer alert: -'+x.value+'°C (threshold reached)':test?'Freezer Monitor — notification test '+(x.id||''):'Freezer Monitor — '+(loss?'camera monitoring interrupted':'camera monitoring restored');
-  var body=title+'\n\n'+(temp?'Freezer display reading: -'+x.value+'°C\nAlert threshold: -'+x.threshold+'°C or warmer\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+'\n\nMonitoring log: '+url+'\n\n'+footer;
+  var body=title+'\n\n'+(temp?'Freezer display reading: -'+x.value+'°C\nAlert threshold: -'+x.threshold+'°C or warmer\nCaptured at: '+clock+'\n':subtitle+'\n'+(test?'Test reference: '+(x.id||'')+'\n':clock!=='Unavailable'?'Observed at: '+clock+'\n':''))+'\n'+message+(temp?(x.hasFrame===true?'\n\nCamera capture: included in the HTML email.':'\n\nCamera image unavailable for this alert.'):'')+'\n\nMonitoring log: '+url+'\n\n'+footer;
   return {subject:subject,body:body,htmlBody:html};
 }
 
@@ -979,8 +1003,8 @@ function freezerRecheckReceiptFreshness_(d,now){
   else if(age< -10)f.status='CLOCK_IN_FUTURE';
 }
 
-// Overwrite one existing private JPEG; no new capture, file, or trigger.
-function freezerPublishTrialSnapshot_(p,d){
+// Shared byte/identity validation for the rolling snapshot and alert image.
+function freezerSnapshotBytes_(d){
   if(!d||d.status!=='INTEGRATED_CHECK_COMPLETE'||typeof d.image_b64!=='string'||
     d.image_b64.length>1333336||! /^[A-Za-z0-9+/]+={0,2}$/.test(d.image_b64)||
     !Number.isInteger(d.jpeg_bytes)||d.jpeg_bytes<4||d.jpeg_bytes>1000000||
@@ -990,6 +1014,11 @@ function freezerPublishTrialSnapshot_(p,d){
     (b[b.length-2]&255)!==255||(b[b.length-1]&255)!==217)throw Error('SNAPSHOT_JPEG_INVALID');
   var hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b).map(function(x){return ('0'+(x&255).toString(16)).slice(-2);}).join('');
   if(hash.slice(0,16)!==d.fingerprint)throw Error('SNAPSHOT_HASH_MISMATCH');
+  return {bytes:b,hash:hash};
+}
+// Overwrite one existing private JPEG; no new capture, file, or trigger.
+function freezerPublishTrialSnapshot_(p,d){
+  var verified=freezerSnapshotBytes_(d),b=verified.bytes,hash=verified.hash;
   var id=p.getProperty('FREEZER_CALIBRATION_FILE_ID');
   if(!id||!/^[A-Za-z0-9_-]{10,100}$/.test(id)||typeof Drive==='undefined')throw Error('SNAPSHOT_TARGET_REQUIRED');
   var file=DriveApp.getFileById(id);
