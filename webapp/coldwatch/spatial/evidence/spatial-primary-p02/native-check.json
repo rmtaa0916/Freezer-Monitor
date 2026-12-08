@@ -1,0 +1,34 @@
+{
+  "synthetic": true,
+  "foreground_target_not_requested": true,
+  "result": "NOT_VERIFIED",
+  "browser": "Chrome/158.0.8127.107",
+  "facts": {
+    "demo": true,
+    "hidden": false,
+    "renderer": "ready",
+    "reading": "\u221281\u00b0C",
+    "perf": {
+      "quality": "high",
+      "pixelRatio": 1.6,
+      "frameCount": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "p99Ms": null,
+      "triangles": 10598,
+      "drawCalls": 54,
+      "textures": 5,
+      "textureMemoryBytesEstimate": 688128,
+      "startupMs": 118.69999998807907,
+      "lastNavigationMs": null,
+      "contextLosses": 0,
+      "recoveryQualityApplied": false,
+      "longTaskCount": 3,
+      "longTaskMaxMs": 357,
+      "devicePixelRatio": 2.2015652656555176,
+      "deviceMemoryGb": 8
+    },
+    "lost": false
+  },
+  "reason": "Connection timed out"
+}

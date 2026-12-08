@@ -176,7 +176,7 @@ function triageInstall(){
   const panel=root?.querySelector('#cw-panel-content');
   if(panel){let incidentBox=root.querySelector('#cw-spatial-incidents');if(!incidentBox&&root.dataset.workspace==='alerts'){incidentBox=node('section',undefined,'cw-incidents cw-spatial-incidents');incidentBox.id='cw-spatial-incidents';panel.before(incidentBox);}if(incidentBox){incidentBox.hidden=root.dataset.workspace!=='alerts';if(!incidentBox.hidden)renderIncidents(incidentBox,model);}}
   const isOverview=panel&&(!root.dataset.workspace||root.dataset.workspace==='overview');
-  if(panel&&isOverview){let box=root.querySelector('#cw-spatial-triage');if(!box){box=node('div',undefined,'cw-triage cw-spatial-triage');box.id='cw-spatial-triage';panel.before(box);}box.hidden=false;render(box,model);panel.hidden=true;}
+  if(panel&&isOverview){let box=root.querySelector('#cw-spatial-triage');if(!box){box=node('div',undefined,'cw-triage cw-spatial-triage');box.id='cw-spatial-triage';panel.before(box);}box.hidden=false;render(box,model);panel.hidden=false;}
   else if(panel){const box=root.querySelector('#cw-spatial-triage');if(box)box.hidden=true;panel.hidden=false;}
   const eventRows=model.rows.flatMap((r,index)=>(r.events||[]).map(()=>index)).reverse().slice(0,24);
   [...document.querySelectorAll('#events .event')].forEach((item,i)=>{if(item.dataset.cwTriageBound==='1'||eventRows[i]===undefined)return;item.dataset.cwTriageBound='1';item.append(action('Evidence',eventRows[i],'cw-triage-small'));});

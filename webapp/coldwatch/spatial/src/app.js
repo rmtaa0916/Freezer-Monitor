@@ -38,7 +38,7 @@ root.innerHTML = `
       <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
       <div class="cw-panel-content" id="cw-panel-content"></div>
     </aside>
-    <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">TEMPERATURE <i>CAMERA ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small></div>
+    <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">TEMPERATURE <i>CAMERA ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small><div class="cw-live-facts"><div><span>Last check</span><b id="cw-check-age">—</b></div><div><span>Image delay</span><b id="cw-image-delay">—</b></div></div><small>Sign inferred from freezer context</small></div>
     <div class="cw-instrument-label"><span>MODEL RENDER</span><b>HAIER / DW-86L728JA</b><small>Conceptual visualization · not a validated engineering model</small></div>
     <div class="cw-axis-label" aria-hidden="true">OBSERVATION LAYER <span>01—05</span></div>
     <nav class="cw-workspaces" aria-label="Spatial workspaces"></nav>
@@ -245,12 +245,12 @@ function onResize() {
 }
 
 function renderFrame() {
-  renderHandle = 0; if (disposed || document.hidden || !renderer || root.dataset.renderer !== 'ready') return;
+  renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
   const now = performance.now(); if (lastFrameAt) { frameIntervals.push(now - lastFrameAt); if (frameIntervals.length > 500) frameIntervals.shift(); } lastFrameAt = now;
   const moving = controls.update(); renderer.render(scene, camera); positionHotspots();
   if (moving) invalidate();
 }
-function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
@@ -330,8 +330,8 @@ function navigate(id, options = {}) {
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if (animation) animation.kill();
   navigationStartedAt = performance.now();
-  if(activeWorkspace==='replay'&&id!=='replay'){stopReplay();updateDisplay();}
-  activeWorkspace = id; root.dataset.workspace = id; setWorkspaceNav(); updatePanel();
+  const leavingReplay=activeWorkspace==='replay'&&id!=='replay';if(leavingReplay)stopReplay();
+  activeWorkspace = id; root.dataset.workspace = id;if(leavingReplay)updateDisplay(); setWorkspaceNav(); updatePanel();
   if (!options.noCamera && camera && controls) {
     const duration = reducedMotion.matches ? .01 : 1.08;
     animation = gsap.timeline({ onUpdate: invalidate, onComplete: () => { navigationMs = performance.now() - navigationStartedAt; animation = null; invalidate(); } });
@@ -361,7 +361,7 @@ function updateDisplay(row = dashboard.latest, current = dashboard.readingAvaila
   ctx.fillStyle=valid?'#ffb4a8':'#a5b0b6';ctx.font='bold 63px monospace';ctx.textAlign='center';
   ctx.fillText(valid?(row.value===0?'0':'−'+row.value):'—',449,116);
   ctx.font='bold 19px Arial';ctx.fillText('°C',449,143);
-  ctx.textAlign='left';ctx.fillStyle='#4a596a';ctx.font='13px Arial';ctx.fillText('CAMERA ADVISORY',358,182);
+  ctx.textAlign='left';ctx.fillStyle='#4a596a';ctx.font='13px Arial';ctx.fillText(typeof activeWorkspace!=='undefined'&&activeWorkspace==='replay'?'HISTORICAL REPLAY':'CAMERA ADVISORY',358,182);
   for(let i=0;i<3;i++){ctx.fillStyle='#aab3bd';ctx.beginPath();ctx.roundRect(579,39+i*49,48,32,6);ctx.fill();}
   ctx.fillStyle='#586677';ctx.font='14px Arial';ctx.fillText('SET',640,59);ctx.fillText('▲',640,108);ctx.fillText('▼',640,157);
   ctx.fillStyle='#303d4c';ctx.font='12px Arial';ctx.fillText('REFERENCE',581,202);
@@ -393,12 +393,7 @@ function trendSvg(rows, large = false, focusIndex = null) {
 }
 
 function renderOverview() {
-  const health = dashboard.health; const latest = dashboard.latest;
-  return `<div class="cw-status-block" data-tone="${esc(health.tone)}"><span class="cw-status-overline">MONITORING STATUS</span><strong>${esc(health.name)}</strong><small>${esc(health.detail || 'Feed connected; readings remain advisory.')}</small></div>
-    <div class="cw-reading-row"><div><span class="cw-mini-label">CAMERA ADVISORY</span><strong>${signedTemperature(dashboard.value)}</strong><small>${dashboard.readingAvailable ? 'Negative sign inferred from freezer context' : 'No current reading'}</small></div><div class="cw-reading-mark" aria-hidden="true">▱</div></div>
-    <div class="cw-mini-trend"><div class="cw-section-caption"><span>RECENT TREND</span><small>${dashboard.intervalMinutes ? `~${dashboard.intervalMinutes} MIN INTERVAL` : 'HISTORICAL'}</small></div>${trendSvg(dashboard.rows)}</div>
-    <div class="cw-facts"><div><span>ALERT SETTING</span><b>${dashboard.threshold === null ? 'Unavailable' : `${signedTemperature(dashboard.threshold)} or warmer`}</b></div><div><span>CAMERA IMAGE</span><b>${cameraStateLabel()}</b></div><div><span>LAST CHECK</span><b>${latest ? esc(fmtTime(latest.time)) : 'None available'}</b></div><div><span>CHECK AGE</span><b>${latest && Number.isFinite(latest.time) ? Math.max(0,(Date.now()-latest.time)/60000).toFixed(1)+' min' : '—'}</b></div><div><span>IMAGE DELAY</span><b>${Number.isFinite(latest?.age) ? latest.age.toFixed(1)+' s' : '—'}</b></div></div>
-    <div class="cw-hint">Spatial effects reflect the advisory state. They do not change or send operational alerts.</div>`;
+  return `<div class="cw-mini-trend"><div class="cw-section-caption"><span>RECENT TREND</span><small>${dashboard.intervalMinutes ? '~'+dashboard.intervalMinutes+' MIN INTERVAL' : 'HISTORICAL'}</small></div>${trendSvg(dashboard.rows)}</div><div class="cw-facts"><div><span>CAMERA IMAGE</span><b>${esc(cameraStateLabel())}</b></div></div>`;
 }
 function cameraStateLabel() {
   return snapshotState(dashboard.snapshot, dashboard.failed, Date.now(), !!window.__COLDWATCH_DEMO__).label;
@@ -515,7 +510,7 @@ function applyState(state) {
   const signalText = h.tone === 'bad' ? 'ALERT / CONNECTION EXCEPTION' : h.tone === 'warn' ? 'OBSERVATION / CHECK STATUS' : 'FEED / AVAILABLE';
   $('#cw-reading-state').textContent = dashboard.readingAvailable ? h.name : h.name;
   $('#cw-reading-time').textContent = dashboard.latest ? `RECORDED ${fmtTime(dashboard.latest.time)}` : 'NO OBSERVATION AVAILABLE';
-  $('#cw-value').textContent = signedTemperature(dashboard.value);
+  $('#cw-value').textContent = signedTemperature(dashboard.value);updateFreshness();
   $('#cw-live-status').textContent = `${signalText}. ${h.detail || ''}`;
   if(activeWorkspace==='replay'&&selectedRow)updateDisplay(selectedRow,validObservation(selectedRow));else updateDisplay();
   updatePanel();
@@ -524,7 +519,18 @@ function applyState(state) {
   }
 }
 
-function clockUpdate() { $('#cw-clock').textContent = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) + ' PHT'; }
+const clockFormatter=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+let lastFreshnessSecond=-1;
+function updateFreshness(){
+ const row=dashboard.latest,age=row&&Number.isFinite(row.time)?(Date.now()-row.time)/60000:null;
+ $('#cw-check-age').textContent=age===null?'—':age< -1?'Time mismatch':Math.max(0,age).toFixed(1)+' min';
+ $('#cw-image-delay').textContent=Number.isFinite(row?.age)?row.age.toFixed(1)+' s':'—';
+}
+function clockUpdate(){
+ $('#cw-clock').textContent=clockFormatter.format(new Date())+' PHT';
+ const second=Math.floor(Date.now()/15000);
+ if(second!==lastFreshnessSecond){lastFreshnessSecond=second;updateFreshness();const shared=window.__coldwatchSpatialGetState?.();if(shared&&!window.__COLDWATCH_DEMO__){const next=adaptDashboard(shared);if(next.health.name!==dashboard.health.name||next.readingAvailable!==dashboard.readingAvailable||next.failed!==dashboard.failed)applyState(shared);else if(activeWorkspace==='inspect'){const tag=root.querySelector('.cw-snapshot span');if(tag&&dashboard.snapshot)tag.textContent=cameraStateLabel()+' · '+fmtTime(dashboard.snapshot.captureAt||dashboard.snapshot.updatedAt);}}}
+}
 function percentile(values, p) { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]; }
 function performanceSnapshot() {
   const sorted = [...frameIntervals]; const result = { quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, frameCount: sorted.length, p50Ms: percentile(sorted, .5), p95Ms: percentile(sorted, .95), p99Ms: percentile(sorted, .99), triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
@@ -532,8 +538,8 @@ function performanceSnapshot() {
 }
 function captureFrame() { if (renderer && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
 
-function use2d() { document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
-function returnSpatial() { document.body.classList.remove('cw-2d-mode'); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
+function use2d() { if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function returnSpatial() { document.body.classList.remove('cw-2d-mode');invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
   workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
