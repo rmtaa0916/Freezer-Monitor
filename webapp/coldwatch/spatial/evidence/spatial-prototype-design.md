@@ -1,0 +1,7 @@
+# Spatial prototype — bounded design pass
+
+Baseline 4ef22b24f56673d43cbe22ab868899b82af6fd1f. The existing scene was an isolated primitive cabinet on a platform. This pass uses original procedural rounded geometry for an upright ULT exterior, conceptual camera housing and pedestal, and a cutaway room with floor, walls, lighting strips and worktop. These are NOT a measured facility, verified manufacturer CAD, actual camera pose or live sensor states. Existing advisory display texture remains feed-driven. No image, backend, threshold, authorization or notification changes.
+
+Research applied: Three.js RoundedBoxGeometry (https://threejs.org/docs/pages/RoundedBoxGeometry.html); responsive canvas sizing (https://threejs.org/manual/pages/responsive.html); on-demand rendering (https://threejs.org/manual/pages/rendering-on-demand.html); MDN reduced motion (https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/%40media/prefers-reduced-motion). No new dependency, external asset host or GPU texture transcoding. Purposeful task presets: room, freezer, camera, display. Existing five operational workspaces and triage/evidence/incident overlay remain. Geometry and material budgets are source-level counts, not physical GPU performance.
+
+Acceptance: exact baseline/candidate browser captures with synthetic feed, mesh contracts, focus transitions, reduced motion, screen sizing, no rendering in 2D, and existing triage/incident tests. Physical Android, real Apps Script HTML Service redeployment, device thermal and FPS measurements are independent gates.

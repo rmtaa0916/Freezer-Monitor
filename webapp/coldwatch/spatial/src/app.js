@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gsap } from 'gsap';
 import { adaptDashboard, validObservation } from './data/adapter.js';
 import { WORKSPACES } from './navigation/workspaces.js';
-import { chooseQuality } from './performance/quality.js';
+import { makePrototypeAssets, assetSummary, cameraPose, motionSeconds, prototypeQuality, FOCUS_VIEWS, FOCUS_BY_WORKSPACE, PROTOTYPE_LABEL } from './scene/prototype.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
 import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import './styles.css';
@@ -30,16 +30,16 @@ root.innerHTML = `
     <div class="cw-top-meta"><span class="cw-facility">LUNG CENTER OF THE PHILIPPINES <i></i> BIOREPOSITORY</span><span class="cw-clock" id="cw-clock">— PHT</span><button class="cw-mode-button" id="cw-2d" type="button">2D MONITOR</button></div>
   </header>
   <main class="cw-stage" id="spatial-main" aria-label="Spatial freezer monitoring">
-    <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
-    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA <span>•</span> Spatial equipment view</p></div>
-    <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
+    <canvas class="cw-canvas" aria-label="Conceptual laboratory, freezer and camera visualization. Drag to orbit, pinch or scroll to zoom." tabindex="0"></canvas>
+    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Cold chain <em>context</em></h1><p>Conceptual environment · not a measured facility layout</p></div>
+    <div class="cw-scene-focus" role="group" aria-label="Spatial focus"><button type="button" data-focus="room" aria-pressed="true">Room</button><button type="button" data-focus="freezer" aria-pressed="false">Freezer</button><button type="button" data-focus="camera" aria-pressed="false">Camera</button><button type="button" data-focus="display" aria-pressed="false">Display</button></div><div class="cw-focus-note" id="cw-focus-note">Room context · conceptual layout</div><div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
     <div class="cw-hotspots" aria-label="Equipment hotspots"></div>
     <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
       <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
       <div class="cw-panel-content" id="cw-panel-content"></div>
     </aside>
     <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">LATEST DIGITS <i>ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small></div>
-    <div class="cw-instrument-label"><span>MODEL RENDER</span><b>HAIER / DW-86L728JA</b><small>Conceptual visualization · not a validated engineering model</small></div>
+    <div class="cw-instrument-label"><span>MODEL RENDER</span><b>UPRIGHT ULT / CAMERA CONCEPT</b><small>Illustrative exterior and camera placement · not a validated engineering model</small></div>
     <div class="cw-axis-label" aria-hidden="true">OBSERVATION LAYER <span>01—05</span></div>
     <nav class="cw-workspaces" aria-label="Spatial workspaces"></nav>
     <div class="cw-view-controls" aria-label="Camera controls"><button type="button" data-cam="left" aria-label="Orbit left">←</button><button type="button" data-cam="up" aria-label="Orbit up">↑</button><button type="button" data-cam="down" aria-label="Orbit down">↓</button><button type="button" data-cam="right" aria-label="Orbit right">→</button><button type="button" data-cam="zoom-in" aria-label="Zoom in">+</button><button type="button" data-cam="zoom-out" aria-label="Zoom out">−</button><button type="button" data-cam="reset" aria-label="Reset camera view">⟲</button></div>
@@ -56,7 +56,8 @@ const panel = $('.cw-panel-content');
 let dashboard = adaptDashboard();
 let activeWorkspace = 'overview';
 let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
-let gridLight, rimLight, floorMaterial, platformMaterial;
+let gridLight, rimLight, floorMaterial, platformMaterial, prototypeAssets;
+let activeFocus='room';
 let animation = null;
 let renderHandle = 0;
 let replayTimer = 0;
@@ -74,7 +75,8 @@ let startupMs = null;
 let navigationMs = null;
 let navigationStartedAt = null;
 const longTasks = [];
-let quality = chooseQuality();
+function measureQuality(){return prototypeQuality({width:Math.max(1,canvas.clientWidth||root.clientWidth),height:Math.max(1,canvas.clientHeight||root.clientHeight),dpr:devicePixelRatio||1,memory:navigator.deviceMemory||4,recovery:recoveryQualityApplied});}
+let quality = measureQuality();
 const raycaster = new THREE.Raycaster();
 const hotspotOcclusionRaycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -90,7 +92,7 @@ if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
 const hotspotSpecs = [
   { id: 'display', label: 'Advisory display', position: [0.34, 1.73, 0.67], workspace: 'telemetry', detail: 'The rendering mirrors only the latest readable two-digit observation. It does not control the freezer.' },
   { id: 'door', label: 'Outer door', position: [-0.37, 1.12, 0.55], workspace: 'inspect', detail: 'Conceptual external door and seal area. Door state is not reported by the monitoring system.' },
-  { id: 'camera', label: 'Saved camera view', position: [0.51, 1.47, 0.67], workspace: 'inspect', detail: 'The dashboard may provide a saved snapshot. Its timestamp and freshness remain explicit.' },
+  { id: 'camera', label: 'Camera concept', position: [1.65, 1.72, 1.32], workspace: 'inspect', detail: 'Illustrative camera housing and placement. The saved image is the actual observation when available; no camera pose or field of view is verified.' },
   { id: 'base', label: 'Equipment base', position: [0.32, 0.13, 0.56], workspace: 'overview', detail: 'External support geometry is illustrative. No compressor, chamber or internal hardware is shown as live telemetry.' },
 ];
 
@@ -121,43 +123,15 @@ function makeSurface(color, roughness = .7, metalness = .12) {
 }
 
 function createFreezer() {
-  const group = new THREE.Group(); group.name = 'Haier conceptual external model';
-  const shell = makeSurface('#bdc8c8', .42, .28);
-  const front = makeSurface('#dbe2df', .36, .22);
-  const side = makeSurface('#9eacad', .52, .3);
-  const trim = makeSurface('#56666a', .32, .5);
-  const dark = makeSurface('#111c22', .27, .28);
-  const steel = new THREE.MeshStandardMaterial({ color: '#87999a', metalness: .82, roughness: .24 });
-  addBox(group, 'cabinet carcass', [1.05, 1.94, .96], [0, 1.0, 0], shell);
-  addBox(group, 'front door panel', [.975, 1.78, .055], [-.005, 1.04, .495], front);
-  addBox(group, 'door perimeter shadow', [1.002, 1.813, .02], [-.005, 1.04, .51], trim);
-  addBox(group, 'door face', [.955, 1.755, .025], [-.005, 1.04, .531], front);
-  addBox(group, 'lower service panel', [.78, .24, .018], [-.04, .22, .54], side);
-  addBox(group, 'upper control housing', [.36, .28, .1], [.29, 1.71, .555], trim);
-  addBox(group, 'display glass', [.30, .178, .015], [.29, 1.72, .614], dark);
-  const bezel = addBox(group, 'display rim', [.34, .215, .026], [.29, 1.72, .595], steel, { noHit: true });
-  bezel.renderOrder = 2;
+  prototypeAssets=makePrototypeAssets({shadows:quality.shadows});
+  const group=prototypeAssets.freezer;
+  scene.add(prototypeAssets.room,prototypeAssets.camera,group);
+  solidMeshes.push(...prototypeAssets.solid);freezer=group;
   displayCanvas = document.createElement('canvas'); displayCanvas.width = 512; displayCanvas.height = 256;
   displayContext = displayCanvas.getContext('2d', { alpha: false });
   displayTexture = new THREE.CanvasTexture(displayCanvas); displayTexture.colorSpace = THREE.SRGBColorSpace;
   const displayFace = new THREE.Mesh(new THREE.PlaneGeometry(.282, .161), new THREE.MeshBasicMaterial({ map: displayTexture }));
-  displayFace.position.set(.29, 1.72, .624); displayFace.name = 'advisory digit visualization'; group.add(displayFace);
-  // Handle sits on the right door edge; it is a conceptual external feature.
-  addBox(group, 'handle upper anchor', [.075, .065, .07], [.401, 1.2, .565], steel);
-  addBox(group, 'handle lower anchor', [.075, .065, .07], [.401, .48, .565], steel);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .68, 12), steel);
-  handle.name = 'vertical pull handle'; handle.position.set(.43, .84, .59); group.add(handle); solidMeshes.push(handle);
-  // Discrete ventilation louvers are external geometry only.
-  const ventMat = makeSurface('#5b696b', .58, .18);
-  for (let i = 0; i < 7; i++) addBox(group, `vent louver ${i + 1}`, [.49, .012, .024], [-.07, .11 + i * .026, .552], ventMat, { noHit: true });
-  // Four small feet are visible below the body. No internal machine parts are modeled.
-  for (const x of [-.4, .4]) for (const z of [-.37, .37]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .08, 16), trim);
-    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, .035, z); wheel.name = 'illustrative caster'; group.add(wheel);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .11, 10), steel); stem.position.set(x, .105, z); group.add(stem);
-  }
-  // The exterior dimensions determine the silhouette, not a validated CAD model.
-  group.scale.set(1, 1, 1); scene.add(group); freezer = group;
+  displayFace.position.set(.29, 1.72, .624); displayFace.name = 'FREEZER_DISPLAY'; group.add(displayFace);
   for (const spec of hotspotSpecs) {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), new THREE.MeshBasicMaterial({ color: '#a6d3d1', transparent: true, opacity: .82 }));
     marker.position.set(...spec.position); marker.userData.hotspot = spec.id; group.add(marker); hotspotObjects.set(spec.id, marker);
@@ -168,26 +142,23 @@ function createFreezer() {
 }
 
 function createScene() {
-  scene = new THREE.Scene(); scene.background = new THREE.Color('#091116');
-  scene.fog = new THREE.FogExp2('#091116', .027);
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#15262c');
+  scene.fog = new THREE.FogExp2('#15262c', .012);
   camera = new THREE.PerspectiveCamera(38, 1, .1, 60);
-  camera.position.set(...WORKSPACES[0].position);
+  const initial=cameraPose('room',Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)));camera.position.set(...initial.position);camera.fov=initial.fov;
   renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(root.clientWidth, root.clientHeight, false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
+  quality=measureQuality();renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const hemi = new THREE.HemisphereLight('#bfd6d5', '#172127', 2.05); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#eef5ef', 3.1); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
-  rimLight = new THREE.PointLight('#58c5c5', 22, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
-  gridLight = new THREE.PointLight('#258992', 10, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), makeSurface('#121c21', .58, .36)); floor.rotation.x = -Math.PI / 2; floor.position.y = -.012; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(28, 56, '#2c686b', '#203438'); grid.position.y = -.004; grid.material.transparent = true; grid.material.opacity = .23; scene.add(grid);
-  const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.17, .11, 80), makeSurface('#202d31', .31, .72)); platform.position.set(0, .02, 0); platform.receiveShadow = true; platform.castShadow = true; platformMaterial = platform.material; scene.add(platform);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, .014, 8, 100), new THREE.MeshBasicMaterial({ color: '#4caaac', transparent: true, opacity: .72 })); ring.rotation.x = Math.PI / 2; ring.position.y = .083; scene.add(ring);
-  const smallRing = new THREE.Mesh(new THREE.TorusGeometry(1.28, .006, 6, 100), new THREE.MeshBasicMaterial({ color: '#42797b', transparent: true, opacity: .34 })); smallRing.rotation.x = Math.PI / 2; smallRing.position.y = .004; scene.add(smallRing);
+  const hemi = new THREE.HemisphereLight('#d5e7e4', '#566367', 2.25); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#f3f5e9', 2.6); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
+  rimLight = new THREE.PointLight('#b6e1e2', 8, 8, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
+  gridLight = new THREE.PointLight('#e2f0ea', 5, 7, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   createFreezer();
-  controls = new OrbitControls(camera, canvas); controls.target.set(0, 1, 0); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
+  controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 1.7; controls.maxDistance = 13; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.minAzimuthAngle=-Math.PI*.49;controls.maxAzimuthAngle=Math.PI*.49; controls.enablePan = false; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
   controls.addEventListener('change', invalidate);
+  controls.addEventListener('start',cancelMotion);
+  controls.update();onResize();
   window.addEventListener('resize', onResize, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
   canvas.addEventListener('webglcontextlost', onContextLost, false);
@@ -200,26 +171,28 @@ function createScene() {
 
 function onResize() {
   if (!renderer || !camera) return;
-  const w = root.clientWidth, h = root.clientHeight;
+  if(document.body.classList.contains('cw-2d-mode'))return;
+  const w = Math.max(1,canvas.clientWidth), h = Math.max(1,canvas.clientHeight);
   camera.aspect = Math.max(.1, w / Math.max(1, h)); camera.updateProjectionMatrix();
-  quality = chooseQuality(); renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(w, h, false); invalidate(); positionHotspots();
+  quality=measureQuality();renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.setSize(w,h,false);invalidate();positionHotspots();
 }
 
 function renderFrame() {
-  renderHandle = 0; if (disposed || document.hidden || !renderer || root.dataset.renderer !== 'ready') return;
+  renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
   const now = performance.now(); if (lastFrameAt) { frameIntervals.push(now - lastFrameAt); if (frameIntervals.length > 500) frameIntervals.shift(); } lastFrameAt = now;
   const moving = controls.update(); renderer.render(scene, camera); positionHotspots();
   if (moving) invalidate();
 }
-function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
+    cancelMotion();
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
     if (renderHandle) cancelAnimationFrame(renderHandle); renderHandle = 0; lastFrameAt = 0;
   } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
 function onContextLost(event) {
-  event.preventDefault(); contextLossCount++;
+  event.preventDefault(); contextLossCount++; cancelMotion();stopReplay();lastFrameAt=0;
   cancelAnimationFrame(renderHandle); renderHandle = 0;
   root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false;
   $('#cw-live-status').textContent = 'Spatial renderer paused after graphics context loss. Monitoring readings remain available.';
@@ -236,7 +209,7 @@ function onContextRestored() {
     quality = { ...quality, name: 'recovery', pixelRatio: Math.min(quality.pixelRatio, decision.pixelRatio), shadows: decision.shadows };
     renderer.setPixelRatio(quality.pixelRatio); renderer.shadowMap.enabled = false;
     scene.traverse(object => { if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; } if (object.isLight) object.castShadow = false; });
-    renderer.setSize(root.clientWidth, root.clientHeight, false); recoveryQualityApplied = true;
+    renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false); recoveryQualityApplied = true;
   }
   root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true; invalidate();
 }
@@ -254,8 +227,8 @@ function onPointerUp(event) {
 
 function positionHotspots() {
   if (!camera || !freezer) return;
-  const rect = root.getBoundingClientRect();
-  const hudRects = ['.cw-topbar', '.cw-scene-title', '.cw-panel', '.cw-readout', '.cw-instrument-label', '.cw-axis-label', '.cw-workspaces', '.cw-view-controls', '.cw-orbit-hint']
+  const rect = root.getBoundingClientRect();const view=canvas.getBoundingClientRect();
+  const hudRects = ['.cw-topbar', '.cw-scene-title', '.cw-panel', '.cw-readout', '.cw-instrument-label', '.cw-axis-label', '.cw-workspaces', '.cw-view-controls', '.cw-orbit-hint', '.cw-scene-focus', '.cw-focus-note']
     .map(selector => root.querySelector(selector))
     .filter(element => element && !element.hidden && getComputedStyle(element).display !== 'none')
     .map(element => { const box = element.getBoundingClientRect(); return { left: box.left - rect.left, top: box.top - rect.top, right: box.right - rect.left, bottom: box.bottom - rect.top }; })
@@ -263,7 +236,7 @@ function positionHotspots() {
   const placed = [];
   for (const spec of hotspotSpecs) {
     const marker = hotspotObjects.get(spec.id); const world = marker.getWorldPosition(new THREE.Vector3());
-    const screen = world.clone().project(camera); const x = (screen.x + 1) * .5 * rect.width; const y = (-screen.y + 1) * .5 * rect.height;
+    const screen = world.clone().project(camera); const x = view.left-rect.left+(screen.x+1)*.5*view.width;const y=view.top-rect.top+(-screen.y+1)*.5*view.height;
     let visible = screen.z > -1 && screen.z < 1 && x > 10 && x < rect.width - 10 && y > 10 && y < rect.height - 10;
     if (visible) {
       const direction = world.clone().sub(camera.position).normalize(); hotspotOcclusionRaycaster.set(camera.position, direction); hotspotOcclusionRaycaster.far = camera.position.distanceTo(world) - .08;
@@ -283,23 +256,28 @@ function positionHotspots() {
 
 function showHotspot(id) {
   const spec = hotspotSpecs.find(item => item.id === id); if (!spec) return;
-  navigate(spec.workspace);
+  navigate(spec.workspace,{focus:id==='camera'?'camera':id==='display'?'display':id==='door'?'freezer':'room'});
   setTimeout(() => { const el = root.querySelector(`[data-hotspot="${CSS.escape(id)}"]`); if (el) el.focus({ preventScroll: true }); }, reducedMotion.matches ? 0 : 750);
 }
 
+function cancelMotion(){if(animation){animation.kill();animation=null;}}
+function setFocus(id,options={}){
+ const focus=FOCUS_VIEWS[id]?id:'room';activeFocus=focus;root.dataset.focus=focus;
+ root.querySelectorAll('[data-focus]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.focus===focus)));
+ $('#cw-focus-note').textContent=FOCUS_VIEWS[focus].label+' · '+(focus==='camera'?'illustrative placement, not live camera pose':focus==='display'?'recorded advisory digits only':'conceptual exterior / layout');
+ cancelMotion();if(!camera||!controls||options.noCamera||document.body.classList.contains('cw-2d-mode'))return;
+ const pose=cameraPose(focus,camera.aspect);const duration=motionSeconds(reducedMotion.matches||options.instant);
+ navigationStartedAt=performance.now();
+ if(!duration){camera.position.set(...pose.position);controls.target.set(...pose.target);camera.fov=pose.fov;camera.updateProjectionMatrix();controls.update();navigationMs=0;invalidate();return;}
+ animation=gsap.timeline({onUpdate:invalidate,onComplete:()=>{navigationMs=performance.now()-navigationStartedAt;animation=null;invalidate();}});
+ animation.to(camera.position,{x:pose.position[0],y:pose.position[1],z:pose.position[2],duration,ease:'power2.inOut'},0);
+ animation.to(controls.target,{x:pose.target[0],y:pose.target[1],z:pose.target[2],duration,ease:'power2.inOut'},0);
+ animation.to(camera,{fov:pose.fov,duration,ease:'power2.inOut',onUpdate:()=>camera.updateProjectionMatrix()},0);
+}
 function navigate(id, options = {}) {
-  const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
-  if (animation) animation.kill();
-  navigationStartedAt = performance.now();
-  activeWorkspace = id; root.dataset.workspace = id; setWorkspaceNav(); updatePanel();
-  if (!options.noCamera && camera && controls) {
-    const duration = reducedMotion.matches ? .01 : 1.08;
-    animation = gsap.timeline({ onUpdate: invalidate, onComplete: () => { navigationMs = performance.now() - navigationStartedAt; animation = null; invalidate(); } });
-    animation.to(camera.position, { x: destination.position[0], y: destination.position[1], z: destination.position[2], duration, ease: 'power3.inOut' }, 0);
-    animation.to(controls.target, { x: destination.target[0], y: destination.target[1], z: destination.target[2], duration, ease: 'power3.inOut' }, 0);
-    animation.to(camera, { fov: id === 'inspect' ? 33 : 38, duration, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
-  }
-  invalidate();
+ const destination=WORKSPACES.find(w=>w.id===id);if(!destination)return;
+ activeWorkspace=id;root.dataset.workspace=id;setWorkspaceNav();updatePanel();
+ setFocus(options.focus||FOCUS_BY_WORKSPACE[id],options);invalidate();
 }
 
 function fmtTime(value) {
@@ -361,7 +339,7 @@ function cameraStateLabel() {
 function renderInspect() {
   const snap = dashboard.snapshot; const validImage = snap && typeof snap.base64 === 'string' && snap.base64.length < 1400000;
   const image = validImage ? `<div class="cw-snapshot"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"><span>${esc(cameraStateLabel())} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
-  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · visual proportions informed by manufacturer dimensions. No internal assembly is represented.</div>`;
+  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Conceptual upright ULT freezer, camera and room. Physical dimensions, camera placement and internal assembly are not verified.</div>`;
 }
 function renderTelemetry() {
   const hours = activeWorkspace === 'telemetry' ? 24 : 6;
@@ -454,7 +432,7 @@ function applyState(state) {
   root.dataset.tone = h.tone || 'warn';
   const color = h.tone === 'bad' ? '#de716b' : h.tone === 'warn' ? '#d1aa61' : '#5dc2bc';
   if (scene) scene.userData.accent = color;
-  if (rimLight) rimLight.color.set(color); if (gridLight) gridLight.color.set(color);
+  // Keep environmental light neutral; the recorded advisory state belongs to the display and UI.
   const signalText = h.tone === 'bad' ? 'ALERT / CONNECTION EXCEPTION' : h.tone === 'warn' ? 'OBSERVATION / CHECK STATUS' : 'FEED / AVAILABLE';
   $('#cw-reading-state').textContent = dashboard.readingAvailable ? h.name : h.name;
   $('#cw-reading-time').textContent = dashboard.latest ? `RECORDED ${fmtTime(dashboard.latest.time)}` : 'NO OBSERVATION AVAILABLE';
@@ -472,24 +450,27 @@ function performanceSnapshot() {
   const sorted = [...frameIntervals]; const result = { quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, frameCount: sorted.length, p50Ms: percentile(sorted, .5), p95Ms: percentile(sorted, .95), p99Ms: percentile(sorted, .99), triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
   window.__COLDWATCH_SPATIAL_PERF__ = result; return result;
 }
-function captureFrame() { if (renderer && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
+function captureFrame() { if (renderer && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode')) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
 
-function use2d() { document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
-function returnSpatial() { document.body.classList.remove('cw-2d-mode'); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
+function use2d() { cancelMotion();stopReplay();if(renderHandle)cancelAnimationFrame(renderHandle);renderHandle=0;lastFrameAt=0;document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function returnSpatial() { document.body.classList.remove('cw-2d-mode');requestAnimationFrame(()=>{onResize();setFocus(activeFocus,{instant:true});}); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
+  root.querySelectorAll('[data-focus]').forEach(button=>button.addEventListener('click',()=>{const focus=button.dataset.focus;navigate(FOCUS_VIEWS[focus].workspace,{focus});}));
+  reducedMotion.addEventListener?.('change',()=>{if(reducedMotion.matches)setFocus(activeFocus,{instant:true});});
   workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
   $('#cw-2d').addEventListener('click', () => document.body.classList.contains('cw-2d-mode') ? returnSpatial() : use2d());
   $('#cw-fallback-button').addEventListener('click', use2d);
   root.querySelectorAll('[data-cam]').forEach(button => button.addEventListener('click', () => {
     if (!camera || !controls) return;
+    cancelMotion();
     const offset = camera.position.clone().sub(controls.target);
     const spherical = new THREE.Spherical().setFromVector3(offset);
     switch (button.dataset.cam) {
       case 'left': spherical.theta += .17; break; case 'right': spherical.theta -= .17; break;
       case 'up': spherical.phi = Math.max(.3, spherical.phi - .12); break; case 'down': spherical.phi = Math.min(Math.PI * .48, spherical.phi + .12); break;
-      case 'zoom-in': spherical.radius = Math.max(2.8, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(10, spherical.radius * 1.12); break;
-      case 'reset': navigate(activeWorkspace); return;
+      case 'zoom-in': spherical.radius = Math.max(1.7, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(13, spherical.radius * 1.12); break;
+      case 'reset': setFocus(activeFocus); return;
     } camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical)); controls.update(); invalidate();
   }));
   canvas.addEventListener('keydown', event => {
@@ -527,4 +508,4 @@ function bootstrap() {
 }
 
 bootstrap();
-window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };
+window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, getFocus:()=>activeFocus, focus:(id)=>{if(FOCUS_VIEWS[id])navigate(FOCUS_VIEWS[id].workspace,{focus:id});}, prototypeSummary:()=>prototypeAssets?{label:PROTOTYPE_LABEL,...assetSummary([prototypeAssets.room,prototypeAssets.freezer,prototypeAssets.camera])}:null, cameraState:()=>({focus:activeFocus,moving:!!animation,position:camera?.position.toArray()||null,target:controls?.target.toArray()||null,aspect:camera?.aspect||null}), use2d };
