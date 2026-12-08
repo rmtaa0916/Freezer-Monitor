@@ -29,3 +29,7 @@ This is an experimental system. Do not replace the independent laboratory alarm 
 ## Apps Script rendering compatibility
 
 Production starts with the independent 2D monitor. WebGL initializes only when the viewer selects **3D spatial view**. If WebGL 2 is unsupported, startup fails or the graphics context is lost, the monitor stays available or returns automatically. Reopen spatial view after graphics recovery. All licensed dependencies remain inline; no CDN or extra permission is required. The offline spatial demo keeps its original startup. The full engine remains in the HTML; download size is not reduced. Actual Apps Script deployment and physical-device testing are still required.
+
+### HTML Service parser compatibility
+
+The compiled spatial engine is transported as UTF-8 Base64 in a hidden HTML element. A separate small controller validates its length, decodes it, and inserts a classic script when 3D is requested. This avoids HTML Service rewriting the shader-rich JavaScript bundle. No CDN, eval, or new OAuth permission is required. The controller displays errors rather than leaving the button inert. The encoded artifact is larger than the previous inline bundle; a live deployment is required to confirm delivery.
