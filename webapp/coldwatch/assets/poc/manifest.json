@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "mode": "SYNTHETIC_TEST_ONLY",
+  "model": "freezer-fixture.glb",
+  "bytes": 2012,
+  "nodes": [
+    "FREEZER_TEST_ROOT",
+    "CABINET_TEST",
+    "DISPLAY_TEST"
+  ],
+  "units": "metres",
+  "source": "Original generated geometric fixture; not accurate equipment representation",
+  "telemetry": "Synthetic inputs only; never current freezer readings"
+}
