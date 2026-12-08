@@ -31,7 +31,7 @@ root.innerHTML = `
   </header>
   <main class="cw-stage" id="spatial-main" aria-label="Spatial freezer monitoring">
     <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
-    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA <span>•</span> Spatial equipment view</p></div>
+    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA reference <span>•</span> Illustrative equipment view</p></div>
     <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
     <div class="cw-hotspots" aria-label="Equipment hotspots"></div>
     <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
@@ -88,10 +88,10 @@ if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
 }
 
 const hotspotSpecs = [
-  { id: 'display', label: 'Advisory display', position: [0.34, 1.73, 0.67], workspace: 'telemetry', detail: 'The rendering mirrors only the latest readable two-digit observation. It does not control the freezer.' },
-  { id: 'door', label: 'Outer door', position: [-0.37, 1.12, 0.55], workspace: 'inspect', detail: 'Conceptual external door and seal area. Door state is not reported by the monitoring system.' },
-  { id: 'camera', label: 'Saved camera view', position: [0.51, 1.47, 0.67], workspace: 'inspect', detail: 'The dashboard may provide a saved snapshot. Its timestamp and freshness remain explicit.' },
-  { id: 'base', label: 'Equipment base', position: [0.32, 0.13, 0.56], workspace: 'overview', detail: 'External support geometry is illustrative. No compressor, chamber or internal hardware is shown as live telemetry.' },
+  { id: 'display', label: 'Advisory display', position: [0.06, 1.36, 0.57], workspace: 'telemetry', detail: 'The rendering mirrors only the latest readable two-digit observation. It does not control the freezer.' },
+  { id: 'door', label: 'Outer door', position: [-0.46, 1.08, 0.54], workspace: 'inspect', detail: 'Conceptual external door and seal area. Door state is not reported by the monitoring system.' },
+  { id: 'camera', label: 'Saved camera view', position: [0.49, 1.55, 0.55], workspace: 'inspect', detail: 'The dashboard may provide a saved snapshot. Its timestamp and freshness remain explicit.' },
+  { id: 'base', label: 'Equipment base', position: [0.27, 0.27, 0.54], workspace: 'overview', detail: 'External support geometry is illustrative. No compressor, chamber or internal hardware is shown as live telemetry.' },
 ];
 
 function setWorkspaceNav() {
@@ -120,44 +120,67 @@ function makeSurface(color, roughness = .7, metalness = .12) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
+// Reference: Haier DW-86L728J/JA exterior, nominal W/D/H 1049/980/1980 mm.
+// Reference geometry, not a calibrated digital twin. No physical state inferred.
+function roundedOutline(w, h, r, leftRadius = r) {
+  const x=-w/2,y=-h/2,a=leftRadius,b=r,p=new THREE.Shape();
+  p.moveTo(x+a,y); p.lineTo(x+w-b,y); p.quadraticCurveTo(x+w,y,x+w,y+b);
+  p.lineTo(x+w,y+h-b); p.quadraticCurveTo(x+w,y+h,x+w-b,y+h);
+  p.lineTo(x+a,y+h); p.quadraticCurveTo(x,y+h,x,y+h-a);
+  p.lineTo(x,y+a); p.quadraticCurveTo(x,y,x+a,y); return p;
+}
 function createFreezer() {
-  const group = new THREE.Group(); group.name = 'Haier conceptual external model';
-  const shell = makeSurface('#bdc8c8', .42, .28);
-  const front = makeSurface('#dbe2df', .36, .22);
-  const side = makeSurface('#9eacad', .52, .3);
-  const trim = makeSurface('#56666a', .32, .5);
-  const dark = makeSurface('#111c22', .27, .28);
-  const steel = new THREE.MeshStandardMaterial({ color: '#87999a', metalness: .82, roughness: .24 });
-  addBox(group, 'cabinet carcass', [1.05, 1.94, .96], [0, 1.0, 0], shell);
-  addBox(group, 'front door panel', [.975, 1.78, .055], [-.005, 1.04, .495], front);
-  addBox(group, 'door perimeter shadow', [1.002, 1.813, .02], [-.005, 1.04, .51], trim);
-  addBox(group, 'door face', [.955, 1.755, .025], [-.005, 1.04, .531], front);
-  addBox(group, 'lower service panel', [.78, .24, .018], [-.04, .22, .54], side);
-  addBox(group, 'upper control housing', [.36, .28, .1], [.29, 1.71, .555], trim);
-  addBox(group, 'display glass', [.30, .178, .015], [.29, 1.72, .614], dark);
-  const bezel = addBox(group, 'display rim', [.34, .215, .026], [.29, 1.72, .595], steel, { noHit: true });
-  bezel.renderOrder = 2;
-  displayCanvas = document.createElement('canvas'); displayCanvas.width = 512; displayCanvas.height = 256;
-  displayContext = displayCanvas.getContext('2d', { alpha: false });
-  displayTexture = new THREE.CanvasTexture(displayCanvas); displayTexture.colorSpace = THREE.SRGBColorSpace;
-  const displayFace = new THREE.Mesh(new THREE.PlaneGeometry(.282, .161), new THREE.MeshBasicMaterial({ map: displayTexture }));
-  displayFace.position.set(.29, 1.72, .624); displayFace.name = 'advisory digit visualization'; group.add(displayFace);
-  // Handle sits on the right door edge; it is a conceptual external feature.
-  addBox(group, 'handle upper anchor', [.075, .065, .07], [.401, 1.2, .565], steel);
-  addBox(group, 'handle lower anchor', [.075, .065, .07], [.401, .48, .565], steel);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .68, 12), steel);
-  handle.name = 'vertical pull handle'; handle.position.set(.43, .84, .59); group.add(handle); solidMeshes.push(handle);
-  // Discrete ventilation louvers are external geometry only.
-  const ventMat = makeSurface('#5b696b', .58, .18);
-  for (let i = 0; i < 7; i++) addBox(group, `vent louver ${i + 1}`, [.49, .012, .024], [-.07, .11 + i * .026, .552], ventMat, { noHit: true });
-  // Four small feet are visible below the body. No internal machine parts are modeled.
-  for (const x of [-.4, .4]) for (const z of [-.37, .37]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .08, 16), trim);
-    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, .035, z); wheel.name = 'illustrative caster'; group.add(wheel);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .11, 10), steel); stem.position.set(x, .105, z); group.add(stem);
+  const group = new THREE.Group(); group.name = 'Haier DW-86L728JA reference exterior';
+  const shell = makeSurface('#e4e8e7', .46, .12), front=makeSurface('#eef0ed', .39, .12);
+  const navy=makeSurface('#193b63', .36, .15), inset=makeSurface('#10263f', .48, .1);
+  const dark=makeSurface('#111a21', .65, .06), steel=makeSurface('#b3bdc3', .32, .56);
+  const rubber=makeSurface('#4b5051', .8, .02);
+  const part=(name,shape,depth,xyz,mat,bevel=.003)=>{
+    const geom=new THREE.ExtrudeGeometry(shape,{depth,steps:1,curveSegments:8,bevelEnabled:bevel>0,bevelSegments:1,bevelSize:bevel,bevelThickness:bevel});
+    const m=new THREE.Mesh(geom,mat);m.name=name;m.position.set(...xyz);
+    m.castShadow=quality.shadows;m.receiveShadow=true;group.add(m);solidMeshes.push(m);return m;
+  };
+  // Closed, insulated upright cabinet; blue lower service plinth is not a second door.
+  addBox(group,'insulated cabinet',[1.02,1.86,.84],[0,1.12,-.045],shell);
+  addBox(group,'navy compressor plinth',[1.028,.38,.866],[0,.32,-.042],navy);
+  part('door gasket shadow',roundedOutline(.996,1.49,.019),.018,[0,1.24,.376],rubber);
+  part('white insulated front door',roundedOutline(.986,1.478,.023),.045,[0,1.24,.391],front,.008);
+  // Horizontal D-ended control housing: square latch side, rounded right end.
+  part('navy horizontal control fascia',roundedOutline(.76,.265,.131,.008),.035,[-.095,1.36,.445],navy,.006);
+  part('recessed controller bezel',roundedOutline(.655,.183,.09,.006),.008,[-.087,1.36,.481],inset,.003);
+  displayCanvas=document.createElement('canvas');displayCanvas.width=768;displayCanvas.height=224;
+  displayContext=displayCanvas.getContext('2d',{alpha:false});
+  displayTexture=new THREE.CanvasTexture(displayCanvas);displayTexture.colorSpace=THREE.SRGBColorSpace;
+  const displayFace=new THREE.Mesh(new THREE.PlaneGeometry(.594,.161),new THREE.MeshBasicMaterial({map:displayTexture}));
+  displayFace.position.set(-.091,1.36,.494);displayFace.name='controller face — advisory reading only';group.add(displayFace);
+  // Left D-shaped latch grip with open center, not a generic refrigerator pull bar.
+  const grip=roundedOutline(.105,.295,.046,.046);
+  const hole=new THREE.Path();const hx=.023,hy=.103;
+  hole.moveTo(-hx,-hy+.018);hole.quadraticCurveTo(-hx,-hy,0,-hy);hole.quadraticCurveTo(hx,-hy,hx,-hy+.018);
+  hole.lineTo(hx,hy-.018);hole.quadraticCurveTo(hx,hy,0,hy);hole.quadraticCurveTo(-hx,hy,-hx,hy-.018);hole.lineTo(-hx,-hy+.018);
+  grip.holes.push(hole);
+  part('left locking handle',grip,.044,[-.464,1.36,.459],navy,.004);
+  addBox(group,'handle latch mount',[.075,.08,.046],[-.443,1.25,.447],inset);
+  for(const y of [.66,1.27,1.86])addBox(group,'right door hinge',[.024,.076,.064],[.506,y,.407],steel);
+  // Dark recessed ventilation bays; louvers have real depth and narrow spacing.
+  addBox(group,'front air intake recess',[.59,.29,.015],[-.145,.32,.399],dark);
+  for(let i=0;i<11;i++)addBox(group,'front vent slat '+i,[.573,.010,.017],[-.145,.196+i*.024,.41],navy,{noHit:true});
+  addBox(group,'front service cover',[.23,.285,.009],[.292,.32,.399],navy);
+  addBox(group,'left air intake recess',[.012,.28,.63],[-.519,.32,-.07],dark);
+  for(let i=0;i<11;i++)addBox(group,'side vent slat '+i,[.015,.010,.62],[-.526,.196+i*.024,-.07],navy,{noHit:true});
+  for(const x of [-.4,.4])for(const z of [-.35,.31]){
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.041,.041,.054,12),dark);
+    wheel.rotation.z=Math.PI/2;wheel.position.set(x,.10,z);wheel.name='illustrative caster';group.add(wheel);
   }
-  // The exterior dimensions determine the silhouette, not a validated CAD model.
-  group.scale.set(1, 1, 1); scene.add(group); freezer = group;
+  // Small static nameplate, separate from telemetry texture.
+  const logoCanvas=document.createElement('canvas');logoCanvas.width=256;logoCanvas.height=96;
+  const lc=logoCanvas.getContext('2d');lc.fillStyle='#edf1f1';lc.fillRect(0,0,256,96);
+  lc.fillStyle='#174572';lc.font='bold 54px Arial';lc.fillText('Haier',16,57);
+  lc.fillStyle='#48515b';lc.font='16px Arial';lc.fillText('BIOMEDICAL',18,80);
+  const logoTexture=new THREE.CanvasTexture(logoCanvas);logoTexture.colorSpace=THREE.SRGBColorSpace;
+  const logo=new THREE.Mesh(new THREE.PlaneGeometry(.143,.054),new THREE.MeshBasicMaterial({map:logoTexture}));
+  logo.name='reference nameplate';logo.position.set(-.337,1.884,.446);group.add(logo);
+  scene.add(group);freezer=group;
   for (const spec of hotspotSpecs) {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), new THREE.MeshBasicMaterial({ color: '#a6d3d1', transparent: true, opacity: .82 }));
     marker.position.set(...spec.position); marker.userData.hotspot = spec.id; group.add(marker); hotspotObjects.set(spec.id, marker);
@@ -308,15 +331,23 @@ function fmtTime(value) {
 }
 function updateDisplay(row = dashboard.latest, current = dashboard.readingAvailable) {
   if (!displayContext) return;
-  const status = dashboard.health?.tone || 'warn';
-  displayContext.fillStyle = '#081419'; displayContext.fillRect(0, 0, 512, 256);
-  displayContext.fillStyle = status === 'bad' ? '#d37568' : status === 'warn' ? '#d6b56c' : '#69bdb3';
-  displayContext.fillRect(26, 29, 7, 198);
-  displayContext.font = '600 28px system-ui'; displayContext.fillText('DIGIT ADVISORY', 58, 58);
-  displayContext.fillStyle = '#dce9e7'; displayContext.font = '700 106px ui-monospace, monospace';
-  displayContext.fillText(current && Number.isInteger(row?.value) ? String(row.value).padStart(2, '0') : '— —', 55, 171);
-  displayContext.fillStyle = '#91aaa9'; displayContext.font = '22px system-ui'; displayContext.fillText(current ? 'OBSERVATION' : String(dashboard.health?.name || 'NO CURRENT READING').toUpperCase(), 58, 211);
-  displayTexture?.needsUpdate && (displayTexture.needsUpdate = true);
+  const ctx=displayContext,valid=current&&Number.isInteger(row?.value)&&row.value>=0&&row.value<=99;
+  ctx.fillStyle='#aeb9c3';ctx.fillRect(0,0,768,224);
+  ctx.fillStyle='#d5dce1';ctx.fillRect(7,7,754,210);
+  ctx.fillStyle='#304052';ctx.font='bold 19px Arial';ctx.fillText('ULTRA-LOW',19,96);ctx.fillText('TEMPERATURE FREEZER',19,120);
+  // Static fascia artwork only. Secondary hardware indicators are not measured.
+  ctx.fillStyle='#89939e';ctx.fillRect(253,25,2,174);
+  ctx.fillStyle='#dce2e6';ctx.fillRect(268,25,56,174);
+  ctx.fillStyle='#566477';ctx.font='14px Arial';ctx.fillText('ALARM',271,49);
+  for(let i=0;i<4;i++){ctx.fillStyle='#485363';ctx.beginPath();ctx.arc(295,70+i*31,5,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#102029';ctx.fillRect(342,31,214,127);
+  ctx.fillStyle=valid?'#ffb4a8':'#a5b0b6';ctx.font='bold 63px monospace';ctx.textAlign='center';
+  ctx.fillText(valid?(row.value===0?'0':'−'+row.value):'—',449,116);
+  ctx.font='bold 19px Arial';ctx.fillText('°C',449,143);
+  ctx.textAlign='left';ctx.fillStyle='#4a596a';ctx.font='13px Arial';ctx.fillText('CAMERA ADVISORY',358,182);
+  for(let i=0;i<3;i++){ctx.fillStyle='#aab3bd';ctx.beginPath();ctx.roundRect(579,39+i*49,48,32,6);ctx.fill();}
+  ctx.fillStyle='#586677';ctx.font='14px Arial';ctx.fillText('SET',640,59);ctx.fillText('▲',640,108);ctx.fillText('▼',640,157);
+  ctx.fillStyle='#303d4c';ctx.font='12px Arial';ctx.fillText('REFERENCE',581,202);
   if (displayTexture) displayTexture.needsUpdate = true;
   invalidate();
 }
