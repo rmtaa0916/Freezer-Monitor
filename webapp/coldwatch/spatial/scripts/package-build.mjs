@@ -1,0 +1,51 @@
+import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..');
+const webapp = resolve(root, '..');
+const dist = resolve(root, 'dist');
+const source = await readFile(resolve(webapp, 'Index.html'), 'utf8');
+const bundle = await readFile(resolve(dist, 'bundle/coldwatch-spatial.js'), 'utf8');
+const css = await readFile(resolve(dist, 'bundle/coldwatch-spatial.css'), 'utf8');
+
+function makePage({ demo }) {
+  let html = source;
+  const required = [
+    ['<body>', '<body><div id="cw-spatial" class="cw-spatial-app" aria-label="Coldwatch spatial dashboard"></div>'],
+    ['<a class="skip" href="#main">Skip to dashboard</a>', '<a class="skip" href="#spatial-main">Skip to spatial monitor</a>'],
+    ['<div class="console">', '<div class="console legacy-shell">'],
+    ['const demo=!!window.__COLDWATCH_PREVIEW_FRAME__;', 'const demo=!!window.__COLDWATCH_DEMO__||!!window.__COLDWATCH_PREVIEW_FRAME__;'],
+    ['noteReadingUpdate(latest,h)}', "noteReadingUpdate(latest,h);window.dispatchEvent(new CustomEvent('cw:dashboard',{detail:{data,failed,health:h}}))}"],
+    ['window.addEventListener(\'resize\',renderChart);', "window.__coldwatchSpatialGetState=()=>{const rows=data?.rows||[],latest=rows.at(-1),health=healthFor(latest,Date.now(),data?.threshold??79,failed);return{data,failed,health}};window.addEventListener('resize',renderChart);"],
+  ];
+  for (const [needle, replacement] of required) {
+    if (!html.includes(needle)) throw new Error(`Expected integration anchor missing: ${needle.slice(0, 80)}`);
+    html = html.replace(needle, replacement);
+  }
+  const chartPointAnchor = "let dot=svg('circle',{cx:px(r.time)";
+  if (!html.includes(chartPointAnchor)) throw new Error('Expected existing chart point renderer anchor missing');
+  html = html.replace(chartPointAnchor, "let dot=svg('circle',{'data-row-index':data?.rows?.indexOf(r)??-1,cx:px(r.time)");
+  html = html.replace('</head>', () => `<style id="cw-spatial-styles">${css}</style></head>`);
+  if (demo) html = html.replace('</head>', () => '<script>window.__COLDWATCH_DEMO__=true;</script></head>');
+  // Replace through a callback so `$&`, `$'`, and `$\`` inside minified Three.js
+  // are not expanded as String.replace substitution tokens.
+  const inlineBundle = bundle.replace(/<\/script/gi, '<\\/script');
+  html = html.replace('</body>', () => `<script>${inlineBundle}</script></body>`);
+  return html;
+}
+
+await mkdir(resolve(dist, 'apps-script'), { recursive: true });
+await writeFile(resolve(dist, 'Coldwatch-Spatial.html'), makePage({ demo: true }));
+await writeFile(resolve(dist, 'apps-script/Index.html'), makePage({ demo: false }));
+const offlineSize = (await stat(resolve(dist, 'Coldwatch-Spatial.html'))).size;
+const appsSize = (await stat(resolve(dist, 'apps-script/Index.html'))).size;
+const bundleSize = (await stat(resolve(dist, 'bundle/coldwatch-spatial.js'))).size;
+const cssSize = Buffer.byteLength(css);
+const offlineHtml = await readFile(resolve(dist, 'Coldwatch-Spatial.html'));
+const appsScriptHtml = await readFile(resolve(dist, 'apps-script/Index.html'));
+const sizes = { offlineHtmlBytes: offlineSize, offlineHtmlGzipBytes: gzipSync(offlineHtml).byteLength, appsScriptHtmlBytes: appsSize, appsScriptHtmlGzipBytes: gzipSync(appsScriptHtml).byteLength, spatialBundleBytes: bundleSize, embeddedCssBytes: cssSize };
+await writeFile(resolve(dist, 'build-report.json'), JSON.stringify({ generatedAt: new Date().toISOString(), ...sizes, threeVersion: JSON.parse(await readFile(resolve(root, 'node_modules/three/package.json'), 'utf8')).version, note: 'Production Apps Script HTML is a single self-contained file. Size is measured; Google does not publish an individual HTML source-size limit.' }, null, 2) + '\n');
+console.log(JSON.stringify(sizes, null, 2));

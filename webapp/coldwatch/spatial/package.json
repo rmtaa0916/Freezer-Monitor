@@ -1,0 +1,30 @@
+{
+  "name": "coldwatch-spatial",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Spatial WebGL presentation layer for Coldwatch freezer monitoring",
+  "type": "module",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "vite build && node scripts/package-build.mjs",
+    "dev": "vite --host 0.0.0.0",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:dashboard": "node tests/dashboard-matrix.mjs",
+    "report": "node scripts/report.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "gsap": "3.15.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2",
+    "vite": "8.4.1"
+  }
+}

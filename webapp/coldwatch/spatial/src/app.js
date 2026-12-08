@@ -1,0 +1,493 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { gsap } from 'gsap';
+import { adaptDashboard, validObservation } from './data/adapter.js';
+import { WORKSPACES } from './navigation/workspaces.js';
+import { chooseQuality } from './performance/quality.js';
+import './styles.css';
+
+const root = document.querySelector('#cw-spatial');
+if (!root) throw new Error('Coldwatch spatial mount is missing');
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const icon = name => ({
+  overview: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7H10v7H4a1 1 0 0 1-1-1z"/>',
+  inspect: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/><path d="M11 8v6M8 11h6"/>',
+  telemetry: '<path d="M3 12h3l3-8 5 16 3-8h4"/>',
+  alerts: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+  replay: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+}[name] || '');
+
+root.innerHTML = `
+  <div class="cw-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header class="cw-topbar">
+    <a class="cw-brand" href="#spatial-main" aria-label="Coldwatch spatial overview">
+      <span class="cw-brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M8.7 3.9l3.3 1.9 3.3-1.9M8.7 20.1l3.3-1.9 3.3 1.9M3.2 10.8l3.3 1.2-1.2 3.3M18.7 8.7l1.2 3.3-3.3 1.2M3.2 13.2l3.3-1.2-1.2-3.3m13.4 6.6 3.3 1.2-1.2 3.3"/></svg></span>
+      <span><b>COLDWATCH</b><small>SPATIAL MONITORING</small></span>
+    </a>
+    <div class="cw-top-meta"><span class="cw-facility">LUNG CENTER OF THE PHILIPPINES <i></i> BIOREPOSITORY</span><span class="cw-clock" id="cw-clock">— PHT</span><button class="cw-mode-button" id="cw-2d" type="button">2D MONITOR</button></div>
+  </header>
+  <main class="cw-stage" id="spatial-main" aria-label="Spatial freezer monitoring">
+    <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
+    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA <span>•</span> Spatial equipment view</p></div>
+    <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
+    <div class="cw-hotspots" aria-label="Equipment hotspots"></div>
+    <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
+      <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
+      <div class="cw-panel-content" id="cw-panel-content"></div>
+    </aside>
+    <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">LATEST DIGITS <i>ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small></div>
+    <div class="cw-instrument-label"><span>MODEL RENDER</span><b>HAIER / DW-86L728JA</b><small>Conceptual visualization · not a validated engineering model</small></div>
+    <div class="cw-axis-label" aria-hidden="true">OBSERVATION LAYER <span>01—05</span></div>
+    <nav class="cw-workspaces" aria-label="Spatial workspaces"></nav>
+    <div class="cw-view-controls" aria-label="Camera controls"><button type="button" data-cam="left" aria-label="Orbit left">←</button><button type="button" data-cam="up" aria-label="Orbit up">↑</button><button type="button" data-cam="down" aria-label="Orbit down">↓</button><button type="button" data-cam="right" aria-label="Orbit right">→</button><button type="button" data-cam="zoom-in" aria-label="Zoom in">+</button><button type="button" data-cam="zoom-out" aria-label="Zoom out">−</button><button type="button" data-cam="reset" aria-label="Reset camera view">⟲</button></div>
+    <div class="cw-webgl-fallback" hidden><strong>Spatial view unavailable</strong><span>Use the accessible 2D monitor for readings, history and camera observations.</span><button type="button" id="cw-fallback-button">OPEN 2D MONITOR</button></div>
+  </main>
+  <div class="cw-screen-reader" id="cw-live-status" aria-live="assertive"></div>
+  <div class="cw-source-note">Visualization reads the existing advisory feed. Confirm equipment conditions at the freezer.</div>
+`;
+
+const $ = selector => root.querySelector(selector);
+const canvas = $('.cw-canvas');
+const workspaceNav = $('.cw-workspaces');
+const panel = $('.cw-panel-content');
+let dashboard = adaptDashboard();
+let activeWorkspace = 'overview';
+let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
+let gridLight, rimLight, floorMaterial, platformMaterial;
+let animation = null;
+let renderHandle = 0;
+let replayTimer = 0;
+let replayIndex = -1;
+let replayPlaying = false;
+let selectedRow = null;
+let selectedRowIndex = null;
+let disposed = false;
+let lastFrameAt = 0;
+let frameIntervals = [];
+let startupMs = null;
+let navigationMs = null;
+let navigationStartedAt = null;
+const longTasks = [];
+let quality = chooseQuality();
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const solidMeshes = [];
+const hotspotObjects = new Map();
+const hotspotLabels = new Map();
+const selectableObjects = [];
+const clock = new THREE.Clock();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
+  try { new PerformanceObserver(list => { for (const item of list.getEntries()) longTasks.push({ startTime: item.startTime, duration: item.duration }); }).observe({ type: 'longtask', buffered: true }); } catch { /* Long task timing is optional. */ }
+}
+
+const hotspotSpecs = [
+  { id: 'display', label: 'Advisory display', position: [0.34, 1.73, 0.67], workspace: 'telemetry', detail: 'The rendering mirrors only the latest readable two-digit observation. It does not control the freezer.' },
+  { id: 'door', label: 'Outer door', position: [-0.37, 1.12, 0.55], workspace: 'inspect', detail: 'Conceptual external door and seal area. Door state is not reported by the monitoring system.' },
+  { id: 'camera', label: 'Saved camera view', position: [0.51, 1.47, 0.67], workspace: 'inspect', detail: 'The dashboard may provide a saved snapshot. Its timestamp and freshness remain explicit.' },
+  { id: 'base', label: 'Equipment base', position: [0.32, 0.13, 0.56], workspace: 'overview', detail: 'External support geometry is illustrative. No compressor, chamber or internal hardware is shown as live telemetry.' },
+];
+
+function setWorkspaceNav() {
+  workspaceNav.innerHTML = WORKSPACES.map(w => `<button type="button" class="cw-workspace ${w.id === activeWorkspace ? 'is-active' : ''}" data-workspace="${w.id}" aria-current="${w.id === activeWorkspace ? 'page' : 'false'}"><span class="cw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon(w.id)}</svg></span><span class="cw-nav-text">${w.name}</span><small>${w.index}</small></button>`).join('');
+}
+
+function createLabelCanvas(title, subtitle) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = 'rgba(9,20,27,.94)'; ctx.strokeStyle = 'rgba(150,199,205,.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e7f0ef'; ctx.font = '600 28px system-ui'; ctx.fillText(title, 24, 52);
+  ctx.fillStyle = '#86a5a9'; ctx.font = '16px system-ui'; ctx.fillText(subtitle, 24, 86);
+  return new THREE.CanvasTexture(c);
+}
+
+function addBox(parent, name, size, position, material, opts = {}) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+  mesh.name = name; mesh.position.set(...position); mesh.castShadow = quality.shadows; mesh.receiveShadow = true;
+  if (opts.rotation) mesh.rotation.set(...opts.rotation);
+  parent.add(mesh); if (!opts.noHit) solidMeshes.push(mesh); return mesh;
+}
+
+function makeSurface(color, roughness = .7, metalness = .12) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+
+function createFreezer() {
+  const group = new THREE.Group(); group.name = 'Haier conceptual external model';
+  const shell = makeSurface('#bdc8c8', .42, .28);
+  const front = makeSurface('#dbe2df', .36, .22);
+  const side = makeSurface('#9eacad', .52, .3);
+  const trim = makeSurface('#56666a', .32, .5);
+  const dark = makeSurface('#111c22', .27, .28);
+  const steel = new THREE.MeshStandardMaterial({ color: '#87999a', metalness: .82, roughness: .24 });
+  addBox(group, 'cabinet carcass', [1.05, 1.94, .96], [0, 1.0, 0], shell);
+  addBox(group, 'front door panel', [.975, 1.78, .055], [-.005, 1.04, .495], front);
+  addBox(group, 'door perimeter shadow', [1.002, 1.813, .02], [-.005, 1.04, .51], trim);
+  addBox(group, 'door face', [.955, 1.755, .025], [-.005, 1.04, .531], front);
+  addBox(group, 'lower service panel', [.78, .24, .018], [-.04, .22, .54], side);
+  addBox(group, 'upper control housing', [.36, .28, .1], [.29, 1.71, .555], trim);
+  addBox(group, 'display glass', [.30, .178, .015], [.29, 1.72, .614], dark);
+  const bezel = addBox(group, 'display rim', [.34, .215, .026], [.29, 1.72, .595], steel, { noHit: true });
+  bezel.renderOrder = 2;
+  displayCanvas = document.createElement('canvas'); displayCanvas.width = 512; displayCanvas.height = 256;
+  displayContext = displayCanvas.getContext('2d', { alpha: false });
+  displayTexture = new THREE.CanvasTexture(displayCanvas); displayTexture.colorSpace = THREE.SRGBColorSpace;
+  const displayFace = new THREE.Mesh(new THREE.PlaneGeometry(.282, .161), new THREE.MeshBasicMaterial({ map: displayTexture }));
+  displayFace.position.set(.29, 1.72, .624); displayFace.name = 'advisory digit visualization'; group.add(displayFace);
+  // Handle sits on the right door edge; it is a conceptual external feature.
+  addBox(group, 'handle upper anchor', [.075, .065, .07], [.401, 1.2, .565], steel);
+  addBox(group, 'handle lower anchor', [.075, .065, .07], [.401, .48, .565], steel);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .68, 12), steel);
+  handle.name = 'vertical pull handle'; handle.position.set(.43, .84, .59); group.add(handle); solidMeshes.push(handle);
+  // Discrete ventilation louvers are external geometry only.
+  const ventMat = makeSurface('#5b696b', .58, .18);
+  for (let i = 0; i < 7; i++) addBox(group, `vent louver ${i + 1}`, [.49, .012, .024], [-.07, .11 + i * .026, .552], ventMat, { noHit: true });
+  // Four small feet are visible below the body. No internal machine parts are modeled.
+  for (const x of [-.4, .4]) for (const z of [-.37, .37]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .08, 16), trim);
+    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, .035, z); wheel.name = 'illustrative caster'; group.add(wheel);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.022, .026, .11, 10), steel); stem.position.set(x, .105, z); group.add(stem);
+  }
+  // The exterior dimensions determine the silhouette, not a validated CAD model.
+  group.scale.set(1, 1, 1); scene.add(group); freezer = group;
+  for (const spec of hotspotSpecs) {
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), new THREE.MeshBasicMaterial({ color: '#a6d3d1', transparent: true, opacity: .82 }));
+    marker.position.set(...spec.position); marker.userData.hotspot = spec.id; group.add(marker); hotspotObjects.set(spec.id, marker);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.position.copy(marker.position); hit.userData.hotspot = spec.id; group.add(hit); selectableObjects.push(hit);
+  }
+  updateDisplay();
+}
+
+function createScene() {
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#091116');
+  scene.fog = new THREE.FogExp2('#091116', .027);
+  camera = new THREE.PerspectiveCamera(38, 1, .1, 60);
+  camera.position.set(...WORKSPACES[0].position);
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.pixelRatio > 1, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(root.clientWidth, root.clientHeight, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
+  renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const hemi = new THREE.HemisphereLight('#bfd6d5', '#172127', 2.05); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#eef5ef', 3.1); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
+  rimLight = new THREE.PointLight('#58c5c5', 22, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
+  gridLight = new THREE.PointLight('#258992', 10, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), makeSurface('#121c21', .58, .36)); floor.rotation.x = -Math.PI / 2; floor.position.y = -.012; floor.receiveShadow = true; scene.add(floor);
+  const grid = new THREE.GridHelper(28, 56, '#2c686b', '#203438'); grid.position.y = -.004; grid.material.transparent = true; grid.material.opacity = .23; scene.add(grid);
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.17, .11, 80), makeSurface('#202d31', .31, .72)); platform.position.set(0, .02, 0); platform.receiveShadow = true; platform.castShadow = true; platformMaterial = platform.material; scene.add(platform);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, .014, 8, 100), new THREE.MeshBasicMaterial({ color: '#4caaac', transparent: true, opacity: .72 })); ring.rotation.x = Math.PI / 2; ring.position.y = .083; scene.add(ring);
+  const smallRing = new THREE.Mesh(new THREE.TorusGeometry(1.28, .006, 6, 100), new THREE.MeshBasicMaterial({ color: '#42797b', transparent: true, opacity: .34 })); smallRing.rotation.x = Math.PI / 2; smallRing.position.y = .004; scene.add(smallRing);
+  createFreezer();
+  controls = new OrbitControls(camera, canvas); controls.target.set(0, 1, 0); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
+  controls.addEventListener('change', invalidate);
+  window.addEventListener('resize', onResize, { passive: true });
+  document.addEventListener('visibilitychange', onVisibility);
+  canvas.addEventListener('webglcontextlost', onContextLost, false);
+  canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointerup', onPointerUp);
+  scene.userData.accent = '#58c5c5';
+  root.dataset.renderer = 'ready';
+}
+
+function onResize() {
+  if (!renderer || !camera) return;
+  const w = root.clientWidth, h = root.clientHeight;
+  camera.aspect = Math.max(.1, w / Math.max(1, h)); camera.updateProjectionMatrix();
+  quality = chooseQuality(); renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(w, h, false); invalidate(); positionHotspots();
+}
+
+function renderFrame() {
+  renderHandle = 0; if (disposed || document.hidden || !renderer) return;
+  const now = performance.now(); if (lastFrameAt) { frameIntervals.push(now - lastFrameAt); if (frameIntervals.length > 500) frameIntervals.shift(); } lastFrameAt = now;
+  const moving = controls.update(); renderer.render(scene, camera); positionHotspots();
+  if (moving) invalidate();
+}
+function invalidate() { if (!disposed && !document.hidden && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function onVisibility() {
+  if (document.hidden) {
+    if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
+    if (renderHandle) cancelAnimationFrame(renderHandle); renderHandle = 0; lastFrameAt = 0;
+  } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
+}
+function onContextLost(event) { event.preventDefault(); cancelAnimationFrame(renderHandle); renderHandle = 0; root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false; $('#cw-live-status').textContent = 'Spatial renderer paused after graphics context loss.'; }
+function onContextRestored() { root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true; invalidate(); }
+
+let pointerStart = null;
+function onPointerDown(event) { pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
+function onPointerUp(event) {
+  if (!pointerStart || Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 6 || performance.now() - pointerStart.time > 700) { pointerStart = null; return; }
+  pointerStart = null; if (!camera || !selectableObjects.length) return; const rect = canvas.getBoundingClientRect();
+  pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const selected = raycaster.intersectObjects(selectableObjects, false)[0]?.object?.userData?.hotspot;
+  if (selected) showHotspot(selected);
+}
+
+function positionHotspots() {
+  if (!camera || !freezer) return;
+  const rect = root.getBoundingClientRect();
+  for (const spec of hotspotSpecs) {
+    const marker = hotspotObjects.get(spec.id); const world = marker.getWorldPosition(new THREE.Vector3());
+    const screen = world.clone().project(camera); const x = (screen.x + 1) * .5 * rect.width; const y = (-screen.y + 1) * .5 * rect.height;
+    let visible = screen.z > -1 && screen.z < 1 && x > 10 && x < rect.width - 10 && y > 10 && y < rect.height - 10;
+    if (visible) {
+      const direction = world.clone().sub(camera.position).normalize(); raycaster.set(camera.position, direction); raycaster.far = camera.position.distanceTo(world) - .08;
+      visible = raycaster.intersectObjects(solidMeshes, false).length === 0;
+    }
+    let label = hotspotLabels.get(spec.id);
+    if (!label) { label = document.createElement('button'); label.type = 'button'; label.className = 'cw-hotspot'; label.dataset.hotspot = spec.id; label.textContent = spec.label; label.addEventListener('click', () => showHotspot(spec.id)); $('.cw-hotspots').append(label); hotspotLabels.set(spec.id, label); }
+    label.hidden = !visible; if (visible) label.style.transform = `translate(${Math.round(x + (x > rect.width * .65 ? -125 : 16))}px, ${Math.round(y - 12)}px)`;
+  }
+}
+
+function showHotspot(id) {
+  const spec = hotspotSpecs.find(item => item.id === id); if (!spec) return;
+  navigate(spec.workspace);
+  setTimeout(() => { const el = root.querySelector(`[data-hotspot="${CSS.escape(id)}"]`); if (el) el.focus({ preventScroll: true }); }, reducedMotion.matches ? 0 : 750);
+}
+
+function navigate(id, options = {}) {
+  const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
+  if (animation) animation.kill();
+  navigationStartedAt = performance.now();
+  activeWorkspace = id; root.dataset.workspace = id; setWorkspaceNav(); updatePanel();
+  if (!options.noCamera && camera && controls) {
+    const duration = reducedMotion.matches ? .01 : 1.08;
+    animation = gsap.timeline({ onUpdate: invalidate, onComplete: () => { navigationMs = performance.now() - navigationStartedAt; animation = null; invalidate(); } });
+    animation.to(camera.position, { x: destination.position[0], y: destination.position[1], z: destination.position[2], duration, ease: 'power3.inOut' }, 0);
+    animation.to(controls.target, { x: destination.target[0], y: destination.target[1], z: destination.target[2], duration, ease: 'power3.inOut' }, 0);
+    animation.to(camera, { fov: id === 'inspect' ? 33 : 38, duration, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
+  }
+  invalidate();
+}
+
+function fmtTime(value) {
+  if (!Number.isFinite(value)) return 'Time unavailable';
+  return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(value)) + ' PHT';
+}
+function updateDisplay(row = dashboard.latest, current = dashboard.readingAvailable) {
+  if (!displayContext) return;
+  const status = dashboard.health?.tone || 'warn';
+  displayContext.fillStyle = '#081419'; displayContext.fillRect(0, 0, 512, 256);
+  displayContext.fillStyle = status === 'bad' ? '#d37568' : status === 'warn' ? '#d6b56c' : '#69bdb3';
+  displayContext.fillRect(26, 29, 7, 198);
+  displayContext.font = '600 28px system-ui'; displayContext.fillText('DIGIT ADVISORY', 58, 58);
+  displayContext.fillStyle = '#dce9e7'; displayContext.font = '700 106px ui-monospace, monospace';
+  displayContext.fillText(current && Number.isInteger(row?.value) ? String(row.value).padStart(2, '0') : '— —', 55, 171);
+  displayContext.fillStyle = '#91aaa9'; displayContext.font = '22px system-ui'; displayContext.fillText(current ? 'OBSERVATION' : String(dashboard.health?.name || 'NO CURRENT READING').toUpperCase(), 58, 211);
+  displayTexture?.needsUpdate && (displayTexture.needsUpdate = true);
+  if (displayTexture) displayTexture.needsUpdate = true;
+  invalidate();
+}
+
+function trendSvg(rows, large = false, focusIndex = null) {
+  const width = 500, height = large ? 230 : 112, top = 14, bottom = large ? 28 : 16, left = 28, right = 10;
+  const end = rows.at(-1)?.time || Date.now(), rangeMs = (activeWorkspace === 'telemetry' ? 24 : 6) * 3600000, start = end - rangeMs;
+  const visible = rows.filter(r => Number.isFinite(r?.time) && r.time >= start && r.time <= end);
+  const good = visible.filter(validObservation); const threshold = dashboard.threshold;
+  let low = threshold === null ? 60 : Math.max(0, threshold - 10), high = threshold === null ? 99 : Math.min(99, threshold + 10);
+  for (const r of good) { low = Math.min(low, r.value - 2); high = Math.max(high, r.value + 2); }
+  low = Math.max(0, low); high = Math.min(99, high); if (high <= low) high = low + 1;
+  const x = t => left + (t - start) / rangeMs * (width - left - right), y = v => top + (high - v) / (high - low) * (height - top - bottom);
+  let path = '', previous = null;
+  for (const row of visible) {
+    if (!validObservation(row)) { previous = null; continue; }
+    path += (previous && row.time - previous.time <= 450000 ? ' L' : ' M') + x(row.time).toFixed(1) + ' ' + y(row.value).toFixed(1); previous = row;
+  }
+  const lines = Array.from({ length: 4 }, (_, i) => { const v = low + (high - low) * i / 3; return `<line x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 7}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`; }).join('');
+  const thresholdLine = threshold !== null ? `<line class="threshold" x1="${left}" x2="${width - right}" y1="${y(threshold)}" y2="${y(threshold)}"/><text class="threshold-label" x="${width - right - 2}" y="${y(threshold) - 5}" text-anchor="end">ALERT SETTING</text>` : '';
+  const dots = good.map(r => {
+    const index = dashboard.rows.indexOf(r); const selected = index === focusIndex;
+    return `<circle tabindex="0" role="button" aria-label="Observation ${r.value} at ${esc(fmtTime(r.time))}" data-row-time="${r.time}" data-row-index="${index}" cx="${x(r.time)}" cy="${y(r.value)}" r="${selected ? 5 : 3}" class="${selected ? 'is-selected ' : ''}${threshold !== null && r.value <= threshold ? 'is-alert' : ''}"/>`;
+  }).join('');
+  return `<svg class="cw-chart ${large ? 'cw-chart-large' : ''}" viewBox="0 0 ${width} ${height}" role="group" aria-label="Historical advisory observations. Gaps remain where a reading is unavailable or delayed."><g class="grid-lines">${lines}</g>${thresholdLine}<path class="cw-chart-line" d="${path}"/>${dots}<text x="${left}" y="${height - 4}">${esc(visible.length ? fmtTime(visible[0].time) : 'No observations')}</text><text x="${width - right}" y="${height - 4}" text-anchor="end">${esc(visible.length ? fmtTime(visible.at(-1).time) : '')}</text></svg>`;
+}
+
+function renderOverview() {
+  const health = dashboard.health; const latest = dashboard.latest;
+  return `<div class="cw-status-block" data-tone="${esc(health.tone)}"><span class="cw-status-overline">MONITORING STATUS</span><strong>${esc(health.name)}</strong><small>${esc(health.detail || 'Feed connected; readings remain advisory.')}</small></div>
+    <div class="cw-reading-row"><div><span class="cw-mini-label">LATEST DIGITS</span><strong>${dashboard.readingAvailable ? esc(latest.value) : '—'}</strong><small>${dashboard.readingAvailable ? 'From freezer display · sign not independently read' : 'No current reading'}</small></div><div class="cw-reading-mark" aria-hidden="true">▱</div></div>
+    <div class="cw-mini-trend"><div class="cw-section-caption"><span>RECENT TREND</span><small>${dashboard.intervalMinutes ? `~${dashboard.intervalMinutes} MIN INTERVAL` : 'HISTORICAL'}</small></div>${trendSvg(dashboard.rows)}</div>
+    <div class="cw-facts"><div><span>ALERT SETTING</span><b>${dashboard.threshold === null ? 'Unavailable' : `${dashboard.threshold} or lower`}</b></div><div><span>CAMERA IMAGE</span><b>${cameraStateLabel()}</b></div><div><span>LAST OBSERVATION</span><b>${latest ? esc(fmtTime(latest.time)) : 'None available'}</b></div></div>
+    <div class="cw-hint">Spatial effects reflect the advisory state. They do not change or send operational alerts.</div>`;
+}
+function cameraStateLabel() {
+  const snap = dashboard.snapshot;
+  if (!snap) return 'No snapshot';
+  const age = Date.now() - (snap.captureAt || snap.updatedAt || 0);
+  return snap.latest === true && snap.clockOk === true && age < 10 * 60000 ? 'Latest saved image' : 'Saved image · check time';
+}
+function renderInspect() {
+  const snap = dashboard.snapshot; const validImage = snap && typeof snap.base64 === 'string' && snap.base64.length < 1400000;
+  const image = validImage ? `<div class="cw-snapshot"><img alt="Saved freezer camera snapshot" src="data:image/jpeg;base64,${snap.base64}"><span>${esc(cameraStateLabel())} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
+  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${image}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · visual proportions informed by manufacturer dimensions. No internal assembly is represented.</div>`;
+}
+function renderTelemetry() {
+  const hours = activeWorkspace === 'telemetry' ? 24 : 6;
+  return `<div class="cw-section-caption"><span>ADVISORY HISTORY</span><small>LAST ${hours} HOURS</small></div><div class="cw-large-trend">${trendSvg(dashboard.rows, true, selectedRowIndex)}</div><div class="cw-chart-readout" aria-live="polite"><span>${selectedRow ? esc(fmtTime(selectedRow.time)) : 'Select an observation'}</span><strong>${selectedRow && validObservation(selectedRow) ? `DIGITS ${esc(selectedRow.value)}` : selectedRow ? 'READING UNAVAILABLE' : 'NO POINT SELECTED'}</strong></div><div class="cw-observation-stats"><div><b>${dashboard.rows.length}</b><span>OBSERVATIONS</span></div><div><b>${dashboard.rows.filter(validObservation).length}</b><span>AVAILABLE DIGITS</span></div><div><b>${dashboard.rows.filter(r => !validObservation(r)).length}</b><span>GAPS / UNAVAILABLE</span></div></div><div class="cw-chart-footnote">Gaps show unavailable observations or longer intervals. No synthetic points are interpolated.</div>`;
+}
+function renderAlerts() {
+  const eventRows = dashboard.rows.filter(r => (r.events || []).length || r.visibility !== 'AVAILABLE_ADVISORY').slice().reverse().slice(0, 30);
+  const eventNames = {
+    WOULD_ALERT_AT_OR_BELOW_THRESHOLD: 'Configured alert setting reached', WOULD_ALERT_BELOW_THRESHOLD: 'Configured threshold event',
+    ADVISORY_EMAIL_SUBMITTED: 'Advisory email submitted', RECOVERED: 'Monitoring recovered',
+    MONITORING_LOST: 'Monitoring unavailable',
+  };
+  return `<div class="cw-alert-current" data-tone="${esc(dashboard.health.tone)}"><span>NOW</span><b>${esc(dashboard.health.name)}</b><small>${esc(dashboard.health.detail || 'No active dashboard health exception.')}</small></div><div class="cw-section-caption"><span>RECORDED EVENTS</span><small>${eventRows.length}${dashboard.truncated ? '+' : ''} ITEMS</small></div><div class="cw-event-list">${eventRows.length ? eventRows.map(row => `<article><time>${esc(fmtTime(row.time))}</time><strong>${(row.events || []).map(x => esc(eventNames[x] || x.replaceAll('_', ' ').toLowerCase())).join(' · ') || `Observation ${esc(row.visibility)}`}</strong><small>${validObservation(row) ? `Display digits ${esc(row.value)}` : `Visibility ${esc(row.visibility || 'Unavailable')}`} · ${esc(row.reason || 'No reason detail')}</small></article>`).join('') : '<div class="cw-no-events">No events recorded in the returned history.</div>'}</div><div class="cw-hint">This view presents existing recorded events. It does not evaluate notification rules.</div>`;
+}
+function renderReplay() {
+  const rows = dashboard.rows;
+  const index = selectedRowIndex ?? (selectedRow ? rows.indexOf(selectedRow) : rows.length - 1);
+  const row = rows[index] || null;
+  return `<div class="cw-replay-readout"><span>HISTORICAL OBSERVATION</span><strong>${row && validObservation(row) ? esc(row.value) : '—'}</strong><time>${row ? esc(fmtTime(row.time)) : 'No observations available'}</time><small>${row && validObservation(row) ? 'Exact stored digits · no intermediate values' : row ? `Visibility ${esc(row.visibility || 'Unavailable')}` : 'Waiting for dashboard data'}</small></div><div class="cw-replay-controls"><button type="button" data-replay="prev" aria-label="Previous observation">|‹</button><button type="button" data-replay="toggle" aria-label="${replayPlaying ? 'Pause replay' : 'Play replay'}">${replayPlaying ? 'Ⅱ' : '▶'}</button><button type="button" data-replay="next" aria-label="Next observation">›|</button><label>PACE<select id="cw-replay-speed"><option value="2200">0.5×</option><option value="1200" selected>1×</option><option value="650">2×</option></select></label></div><label class="cw-timeline-label" for="cw-timeline"><span>${index >= 0 ? `${index + 1} / ${rows.length}` : 'No observations'}</span><span>${dashboard.truncated ? 'RETURNED HISTORY' : 'AVAILABLE HISTORY'}</span></label><input id="cw-timeline" type="range" min="0" max="${Math.max(0, rows.length - 1)}" value="${Math.max(0, index)}" ${rows.length < 2 ? 'disabled' : ''} aria-label="Select historical observation"><div class="cw-replay-note">Scrubbing selects recorded observations, including gaps. Replay changes only the visualized historical point.</div><div class="cw-replay-context">${trendSvg(rows, true, row?.time)}</div>`;
+}
+
+function updatePanel() {
+  const workspace = WORKSPACES.find(w => w.id === activeWorkspace);
+  $('#cw-panel-kicker').textContent = `${workspace.index} / ${activeWorkspace.toUpperCase()} VIEW`;
+  $('#cw-panel-title').textContent = ({ overview: 'At a glance', inspect: 'Equipment inspection', telemetry: 'Instrument history', alerts: 'Alert history', replay: 'Historical replay' })[activeWorkspace];
+  const renderers = { overview: renderOverview, inspect: renderInspect, telemetry: renderTelemetry, alerts: renderAlerts, replay: renderReplay };
+  panel.innerHTML = renderers[activeWorkspace]();
+  bindPanelControls();
+  const signal = $('#cw-signal'); signal.dataset.tone = dashboard.failed ? 'bad' : dashboard.connected ? dashboard.health.tone : 'warn';
+  signal.innerHTML = `<i></i><span>${esc(dashboard.failed ? 'CONNECTION LOST' : dashboard.connected ? dashboard.health.name.toUpperCase() : 'CONNECTING')}</span>`;
+}
+
+function bindPanelControls() {
+  panel.querySelectorAll('.cw-chart').forEach(chart => {
+    const selectIndex = index => {
+      const row = dashboard.rows[index]; if (!row) return;
+      selectedRow = row; selectedRowIndex = index; updatePanel();
+    };
+    chart.addEventListener('click', event => {
+      const rects = [...chart.querySelectorAll('circle[data-row-index]')].map(dot => ({ dot, rect: dot.getBoundingClientRect() }));
+      if (!rects.length) return;
+      const nearest = rects.map(item => ({ ...item, distance: Math.hypot(event.clientX - (item.rect.left + item.rect.width / 2), event.clientY - (item.rect.top + item.rect.height / 2)) })).sort((a, b) => a.distance - b.distance)[0];
+      if (nearest.distance <= 36) selectIndex(Number(nearest.dot.dataset.rowIndex));
+    });
+    chart.querySelectorAll('circle[data-row-index]').forEach(circle => circle.addEventListener('keydown', event => {
+      const index = Number(circle.dataset.rowIndex);
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectIndex(index); }
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); selectIndex(Math.max(0, Math.min(dashboard.rows.length - 1, index + (event.key === 'ArrowLeft' ? -1 : 1)))); }
+    }));
+  });
+  panel.querySelectorAll('[data-hotspot]').forEach(button => button.addEventListener('click', () => showHotspot(button.dataset.hotspot)));
+  panel.querySelectorAll('[data-replay]').forEach(button => button.addEventListener('click', () => replayAction(button.dataset.replay)));
+  const timeline = $('#cw-timeline'); if (timeline) timeline.addEventListener('input', () => { stopReplay(); replayIndex = Number(timeline.value); selectedRowIndex = replayIndex; selectedRow = dashboard.rows[replayIndex] || null; updateDisplay(selectedRow, selectedRow ? validObservation(selectedRow) : false); updatePanel(); announceReplay(); });
+  const speed = $('#cw-replay-speed'); if (speed) speed.addEventListener('change', () => { if (replayPlaying) { stopReplay(); startReplay(); } });
+}
+
+function replayAction(action) {
+  if (action === 'toggle') { replayPlaying ? stopReplay() : startReplay(); updatePanel(); return; }
+  stopReplay();
+  const rows = dashboard.rows; if (!rows.length) return;
+  if (replayIndex < 0) replayIndex = selectedRowIndex ?? (selectedRow ? rows.indexOf(selectedRow) : rows.length - 1);
+  replayIndex = action === 'prev' ? Math.max(0, replayIndex - 1) : Math.min(rows.length - 1, replayIndex + 1);
+  selectedRowIndex = replayIndex; selectedRow = rows[replayIndex]; updateDisplay(selectedRow, validObservation(selectedRow)); updatePanel(); announceReplay();
+}
+function startReplay() {
+  if (dashboard.rows.length < 2) return;
+  replayPlaying = true; replayIndex = selectedRowIndex ?? (selectedRow ? Math.max(0, dashboard.rows.indexOf(selectedRow)) : 0);
+  selectedRowIndex = replayIndex; selectedRow = dashboard.rows[replayIndex]; updateDisplay(selectedRow, validObservation(selectedRow));
+  replayTimer = window.setInterval(() => {
+    replayIndex = (replayIndex + 1) % dashboard.rows.length; selectedRowIndex = replayIndex; selectedRow = dashboard.rows[replayIndex];
+    updateDisplay(selectedRow, validObservation(selectedRow)); updatePanel(); announceReplay();
+  }, Number($('#cw-replay-speed')?.value || 1200));
+  updatePanel();
+}
+function stopReplay() { replayPlaying = false; clearInterval(replayTimer); replayTimer = 0; }
+function announceReplay() { $('#cw-live-status').textContent = selectedRow ? `Replay selected ${validObservation(selectedRow) ? `digits ${selectedRow.value}` : 'unavailable observation'} at ${fmtTime(selectedRow.time)}.` : 'No historical observation selected.'; }
+
+function applyState(state) {
+  dashboard = adaptDashboard(state);
+  if (selectedRow) {
+    const index = selectedRowIndex;
+    const previous = dashboard.rows[index];
+    if (previous && previous.time === selectedRow.time && previous.visibility === selectedRow.visibility && previous.value === selectedRow.value) selectedRow = previous;
+    else {
+      selectedRowIndex = dashboard.rows.findIndex(r => r.time === selectedRow.time && r.visibility === selectedRow.visibility && r.value === selectedRow.value);
+      selectedRow = selectedRowIndex >= 0 ? dashboard.rows[selectedRowIndex] : null;
+    }
+  }
+  const h = dashboard.health;
+  root.dataset.tone = h.tone || 'warn';
+  const color = h.tone === 'bad' ? '#de716b' : h.tone === 'warn' ? '#d1aa61' : '#5dc2bc';
+  if (scene) scene.userData.accent = color;
+  if (rimLight) rimLight.color.set(color); if (gridLight) gridLight.color.set(color);
+  const signalText = h.tone === 'bad' ? 'ALERT / CONNECTION EXCEPTION' : h.tone === 'warn' ? 'OBSERVATION / CHECK STATUS' : 'FEED / AVAILABLE';
+  $('#cw-reading-state').textContent = dashboard.readingAvailable ? h.name : h.name;
+  $('#cw-reading-time').textContent = dashboard.latest ? `RECORDED ${fmtTime(dashboard.latest.time)}` : 'NO OBSERVATION AVAILABLE';
+  $('#cw-value').textContent = dashboard.readingAvailable ? String(dashboard.value) : '—';
+  $('#cw-live-status').textContent = `${signalText}. ${h.detail || ''}`;
+  updateDisplay(); updatePanel();
+  if (activeWorkspace === 'replay' && !replayPlaying && dashboard.rows.length) {
+    replayIndex = selectedRowIndex ?? Math.max(0, dashboard.rows.length - 1);
+  }
+}
+
+function clockUpdate() { $('#cw-clock').textContent = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()) + ' PHT'; }
+function percentile(values, p) { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]; }
+function performanceSnapshot() {
+  const sorted = [...frameIntervals]; const result = { quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, frameCount: sorted.length, p50Ms: percentile(sorted, .5), p95Ms: percentile(sorted, .95), p99Ms: percentile(sorted, .99), triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
+  window.__COLDWATCH_SPATIAL_PERF__ = result; return result;
+}
+function captureFrame() { if (renderer && !document.hidden) { controls.update(); renderer.render(scene, camera); positionHotspots(); } }
+
+function use2d() { document.body.classList.add('cw-2d-mode'); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function returnSpatial() { document.body.classList.remove('cw-2d-mode'); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
+function bindGlobal() {
+  setWorkspaceNav();
+  workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
+  $('#cw-2d').addEventListener('click', () => document.body.classList.contains('cw-2d-mode') ? returnSpatial() : use2d());
+  $('#cw-fallback-button').addEventListener('click', use2d);
+  root.querySelectorAll('[data-cam]').forEach(button => button.addEventListener('click', () => {
+    if (!camera || !controls) return;
+    const offset = camera.position.clone().sub(controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    switch (button.dataset.cam) {
+      case 'left': spherical.theta += .17; break; case 'right': spherical.theta -= .17; break;
+      case 'up': spherical.phi = Math.max(.3, spherical.phi - .12); break; case 'down': spherical.phi = Math.min(Math.PI * .48, spherical.phi + .12); break;
+      case 'zoom-in': spherical.radius = Math.max(2.8, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(10, spherical.radius * 1.12); break;
+      case 'reset': navigate(activeWorkspace); return;
+    } camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical)); controls.update(); invalidate();
+  }));
+  canvas.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-', '=', '0'].includes(event.key)) return;
+    event.preventDefault();
+    const direction = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', '0': 'reset' }[event.key];
+    root.querySelector(`[data-cam="${direction}"]`)?.click();
+  });
+  document.addEventListener('click', event => {
+    const point = event.target.closest('#chart circle[data-row-index]'); if (!point || !dashboard.rows.length) return;
+    selectedRowIndex = Number(point.dataset.rowIndex); selectedRow = dashboard.rows[selectedRowIndex] || null;
+    if (selectedRow) { if (activeWorkspace !== 'telemetry') navigate('telemetry'); else updatePanel(); }
+  });
+  window.addEventListener('cw:dashboard', event => applyState(event.detail));
+  window.addEventListener('resize', () => { if (document.body.classList.contains('cw-2d-mode')) return; invalidate(); }, { passive: true });
+}
+
+function bootstrap() {
+  const bootStartedAt = performance.now();
+  bindGlobal(); clockUpdate(); setInterval(clockUpdate, 1000);
+  const initial = window.__coldwatchSpatialGetState?.();
+  if (initial) applyState(initial);
+  else if (window.__COLDWATCH_DEMO__) {
+    const now = Date.now(); applyState({ data: { version: 1, generatedAt: now, threshold: 79, intervalMinutes: 5, rows: Array.from({ length: 34 }, (_, i) => ({ time: now - (33 - i) * 300000, value: i === 18 ? null : [84, 82, 81, 83, 80, 82, 81, 79, 78, 81, 83, 82][i % 12], visibility: i === 18 ? 'TEMPORARILY_UNAVAILABLE' : 'AVAILABLE_ADVISORY', events: i === 26 ? ['WOULD_ALERT_AT_OR_BELOW_THRESHOLD'] : [], reason: 'SYNTHETIC_FIXTURE', revision: 1, age: 12, capture: 'SYNTHETIC', alignment: 'SYNTHETIC', score: .99 })) }, health: { name: 'Sample data only', tone: 'warn', detail: 'Synthetic offline values; not actual freezer readings.', current: true }, failed: false });
+  }
+  try {
+    createScene(); updatePanel(); invalidate(); startupMs = performance.now() - bootStartedAt;
+  } catch (error) {
+    startupMs = performance.now() - bootStartedAt;
+    root.dataset.renderer = 'fallback';
+    $('.cw-webgl-fallback').hidden = false;
+    $('#cw-live-status').textContent = 'Spatial rendering is unavailable. The 2D dashboard remains available.';
+    console.warn('Coldwatch Spatial renderer initialization failed; 2D dashboard is available.', error);
+  }
+}
+
+bootstrap();
+window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };
