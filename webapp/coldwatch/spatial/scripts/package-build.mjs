@@ -7,7 +7,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 const webapp = resolve(root, '..');
 const dist = resolve(root, 'dist');
-const source = await readFile(resolve(webapp, 'Index.html'), 'utf8');
+// Keep the reviewed legacy dashboard shell separate from the generated Apps
+// Script entry point. The repository's webapp/coldwatch/Index.html is the
+// deployable artifact and is overwritten by this build.
+const source = await readFile(resolve(root, 'base/Index.html'), 'utf8');
 const bundlePath = resolve(dist, 'bundle/coldwatch-spatial.js');
 const compiledBundle = await readFile(bundlePath, 'utf8');
 const css = await readFile(resolve(dist, 'bundle/coldwatch-spatial.css'), 'utf8');
@@ -46,8 +49,11 @@ function makePage({ demo }) {
 }
 
 await mkdir(resolve(dist, 'apps-script'), { recursive: true });
-await writeFile(resolve(dist, 'Coldwatch-Spatial.html'), makePage({ demo: true }));
-await writeFile(resolve(dist, 'apps-script/Index.html'), makePage({ demo: false }));
+const demoPage = makePage({ demo: true });
+const productionPage = makePage({ demo: false });
+await writeFile(resolve(dist, 'Coldwatch-Spatial.html'), demoPage);
+await writeFile(resolve(dist, 'apps-script/Index.html'), productionPage);
+await writeFile(resolve(webapp, 'Index.html'), productionPage);
 const offlineSize = (await stat(resolve(dist, 'Coldwatch-Spatial.html'))).size;
 const appsSize = (await stat(resolve(dist, 'apps-script/Index.html'))).size;
 const bundleSize = (await stat(bundlePath)).size;

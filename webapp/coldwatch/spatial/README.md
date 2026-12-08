@@ -20,6 +20,8 @@ Build outputs:
 
 - `dist/Coldwatch-Spatial.html`: self-contained synthetic demonstration.
 - `dist/apps-script/Index.html`: self-contained production presentation page with the Apps Script bridge active.
+- `../Index.html`: the canonical Apps Script deployable entry point. It is regenerated from `base/Index.html` on every build and is the file that should be copied into the Apps Script editor.
+- `base/Index.html`: the preserved conventional dashboard shell used by the integration build. Edit this source shell only when changing the existing monitoring UI or integration contract.
 - `dist/build-report.json`: byte sizes and build details.
 - `evidence/screenshots/`: browser-rendered layouts and interaction states. These are viewport simulations, not physical-device captures.
 - `evidence/performance-report.json`: headless renderer status and whether valid performance measurements were available.
@@ -36,7 +38,7 @@ The apps-script artifact is 760,151 bytes (about 760 KB; 212,742 bytes gzip) in 
 - `src/hud/hotspot-layout.js` places hotspot labels outside HUD panels and other labels when space permits.
 - `src/performance/quality.js` caps pixel ratio based on viewport size and available-device memory hints; `src/performance/context-recovery.js` defines the reduced-quality retry and fallback policy.
 - `src/styles.css` defines the spatial shell, tablet/mobile layout, accessibility and the 2D transition.
-- `scripts/package-build.mjs` injects the bundled CSS and JavaScript into the current `webapp/coldwatch/Index.html` shell. It preserves the shell’s monitoring code and places synthetic-mode bootstrap before that code only in the offline artifact.
+- `scripts/package-build.mjs` injects the bundled CSS and JavaScript into `base/Index.html`, then writes the production artifact both to `dist/apps-script/Index.html` and the canonical `webapp/coldwatch/Index.html`. This prevents the repository's normal Apps Script entry point from remaining on the conventional dashboard after a spatial build. Synthetic mode is enabled only in the offline artifact.
 
 The incoming dashboard event carries the already-derived frontend health state. The spatial scene changes its light tone from that state; no WebGL code sends alerts. The instrument face shows the exact recognized two digits only when the existing dashboard marks the newest observation current and advisory. It displays no inferred minus sign or unit. Historical unavailable rows remain gaps in the trend. Duplicate timestamps remain distinct through row-index selection.
 
@@ -46,10 +48,10 @@ The legacy dashboard remains in the document so its current controls and code re
 
 No changes were made to `Code.gs`, `appsscript.json`, alert rules, triggers, authorization or snapshot capture. The production bundle embeds the current `Index.html` shell and a classic inline script; it does not require JavaScript modules, external model files, remote fonts or a CDN. The source contains the existing `google.script.run.getFreezerDashboard()` call, its success/failure handlers, timeout and refresh behavior.
 
-For review, inspect the generated file and compare its preserved backend-facing source with the checked-in page. For staging:
+For review, inspect `webapp/coldwatch/Index.html` or `dist/apps-script/Index.html`; both are generated from the same production page. For staging:
 
 1. Use a separate Apps Script project/deployment with restricted access, when an authorized staging project is available.
-2. Build from this branch and replace only that staging project's `Index.html` content with `dist/apps-script/Index.html`.
+2. Build from this branch and replace only that staging project's `Index.html` content with the repository's `webapp/coldwatch/Index.html` (identical to `dist/apps-script/Index.html`).
 3. Keep its `Code.gs`, scopes, execution identity and source spreadsheet consistent with the existing intended integration; do not change sharing to make the test convenient.
 4. Verify reads, snapshot display/freshness, errors/recovery, browser console, WebGL2 and the 2D mode in that staging deployment.
 5. Roll back by restoring the prior `Index.html` from the reviewed production baseline. No production deployment or staging test has been performed in this worktree.

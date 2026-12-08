@@ -4,7 +4,7 @@ The dashboard is a separate **read-only** Apps Script project. It is not the cap
 
 ## Preview
 
-The private local preview is intentionally excluded from this public repository. `Index.html` is the deployable application; it contains no embedded private photo, credentials or recipient addresses. Only the deployable files belong in Apps Script.
+The private local preview is intentionally excluded from this public repository. `Index.html` is the deployable spatial application; it contains no embedded private photo, credentials or recipient addresses. To regenerate it, run `npm ci` and `npm run build` in `webapp/coldwatch/spatial`. The maintained legacy dashboard shell is in `spatial/base/Index.html`; do not edit the generated `Index.html` by hand.
 
 ## Deploy or update the dashboard project
 
