@@ -1,0 +1,37 @@
+{
+  "mode": "CPU SVG geometry diagnostic; no WebGL acceptance",
+  "syntheticReading": "−82°C",
+  "sourceSha256": "8a31c88d93e9bcae56e9bd4371b5507b7d4713d4aa8ceef4c3e8311d99514d36",
+  "views": [
+    {
+      "name": "front",
+      "dimensionsM": [
+        1.05149999993667,
+        1.9910000082850456,
+        0.9819999987483026
+      ],
+      "meshes": 42,
+      "triangles": 2264,
+      "svgPaths": 584,
+      "file": "front.png",
+      "bytes": 35839,
+      "sha256": "335a25371f8690d6414a58d661dbcd3356188333a634c5630deadac829ec9cb2"
+    },
+    {
+      "name": "three-quarter",
+      "dimensionsM": [
+        1.05149999993667,
+        1.9910000082850456,
+        0.9819999987483026
+      ],
+      "meshes": 42,
+      "triangles": 2264,
+      "svgPaths": 974,
+      "file": "three-quarter.png",
+      "bytes": 43867,
+      "sha256": "98e8a03b6213898a6a0e2ff389b1d0ec2c4fdcc1b02615a56efc45d092e53a53"
+    }
+  ],
+  "errors": [],
+  "external": []
+}
