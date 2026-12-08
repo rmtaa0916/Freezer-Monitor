@@ -23,8 +23,16 @@ window.google={script:{run:run()}};
 </script>`;
 await mkdir(evidence,{recursive:true});
 const report={synthetic:true,viewports:[],screenshots:[],graphics:'unverified',checks:0};
-const browser=await chromium.launch({executablePath:exe,headless:true,timeout:15000,args:['--no-sandbox','--disable-dev-shm-usage','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-background-networking']});
-async function shot(p,name){const path=join(evidence,name+'.png');await p.screenshot({path,animations:'disabled',timeout:12000});const data=await readFile(path);report.screenshots.push({name:name+'.png',bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')});}
+const gpuArgs=process.env.CW_SOFTWARE_CAPTURE==='1'?['--disable-gpu']:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];
+const browser=await chromium.launch({executablePath:exe,headless:true,timeout:15000,args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking',...gpuArgs]});
+async function shot(p,name){
+ const path=join(evidence,name+'.png');let captureError=null;
+ try{await p.screenshot({path,animations:'disabled',timeout:10000});}
+ catch(e){captureError=String(e.message).slice(0,200);try{const c=await p.context().newCDPSession(p);try{const out=await c.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false});await writeFile(path,Buffer.from(out.data,'base64'));captureError=null;}finally{await c.detach();}}catch(e2){captureError+=' / '+String(e2.message).slice(0,160);}}
+ const dom=await p.evaluate(()=>({title:document.title,renderer:document.querySelector('#cw-spatial')?.dataset.renderer||null,viewport:{width:innerWidth,height:innerHeight},monitorVisible:!!document.querySelector('#value')?.getClientRects().length,triage:document.querySelector('#cw-triage')?.innerText||null,focus:[...document.querySelectorAll('[data-focus]')].map(b=>({label:b.innerText||b.textContent,pressed:b.getAttribute('aria-pressed')})),status:document.querySelector('#cw-deployment-status')?.textContent||null,roomPreview:document.querySelector('#preview svg')?.outerHTML||null}));
+ await writeFile(join(evidence,name+'.json'),JSON.stringify({...dom,captureError},null,2)+'\\n');
+ if(!captureError){const data=await readFile(path);report.screenshots.push({name:name+'.png',bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')});}else{(report.captureFailures??=[]).push({name,error:captureError});}
+}
 try{
  for(const [width,height] of [[1024,900],[390,844]]){
   for(const name of ['before','after']){
@@ -86,4 +94,4 @@ const r=new SVGRenderer();r.setSize(950,625);r.setQuality('low');const c=new T.P
  }catch(e){report.cpuGeometryPreview=false;report.previewError=String(e.message).slice(0,140);report.previewPageErrors=previewErrors.slice(0,3)}
  await context.close();
 }finally{await browser.close();await writeFile(join(evidence,'browser-evidence.json'),JSON.stringify(report,null,2)+'\n');}
-console.log('PROTOTYPE_BROWSER '+JSON.stringify({checks:report.checks,screenshots:report.screenshots.length,graphics:report.graphics,cpuGeometryPreview:report.cpuGeometryPreview,viewports:report.viewports.map(x=>[x.name,x.width,x.renderer]),previewError:report.previewError}));
+console.log('PROTOTYPE_BROWSER '+JSON.stringify({checks:report.checks,screenshots:report.screenshots.length,graphics:report.graphics,cpuGeometryPreview:report.cpuGeometryPreview,viewports:report.viewports.map(x=>[x.name,x.width,x.renderer]),previewError:report.previewError,captureFailures:report.captureFailures?.length||0}));
