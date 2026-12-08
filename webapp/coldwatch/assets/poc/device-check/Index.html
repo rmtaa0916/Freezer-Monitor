@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coldwatch v2 device check</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#101820;color:#e9eef4}*{box-sizing:border-box}body{margin:0 auto;padding:20px;max-width:780px}h1{font-size:24px;margin:0 0 8px}p{line-height:1.5;color:#b9c4cf}button{min-height:44px;padding:10px 15px;border:1px solid #657d94;border-radius:8px;background:#233847;color:#fff;font:inherit}button:disabled{opacity:.5}#view{height:min(52vh,420px);min-height:220px;background:#19232e;border-radius:10px;margin:16px 0;overflow:hidden;display:grid;place-items:center}canvas{display:block;width:100%;height:100%}#report{white-space:pre-wrap;overflow-wrap:anywhere;background:#1b2833;padding:12px;border-radius:8px;font:13px ui-monospace,monospace;line-height:1.6}.actions{display:flex;gap:8px;flex-wrap:wrap}.note{font-size:13px}
+</style></head><body><h1>Coldwatch 2.0 compatibility check</h1><p>Independent synthetic device test. This is not live freezer monitoring.</p><div class="actions"><button id="run">Run device check</button><button id="toggle" disabled>Toggle synthetic reading</button></div><div id="view">No graphics running</div><pre id="report" aria-live="polite">Ready.</pre><p class="note">No monitoring records, camera images, permissions or alerts are used. The test downloads public, version-pinned test assets and runs a short rendering benchmark.</p>
+<script>
+(function(){
+'use strict';
+const base='https://raw.githubusercontent.com/rmtaa0916/Freezer-Monitor/5c934f933aeb9e44ef6ea6cf9d34743951e43a41/webapp/coldwatch/assets/poc/';
+const lib='https://esm.sh/three@0.187.0';
+const el=id=>document.getElementById(id),run=el('run'),toggle=el('toggle'),view=el('view'),report=el('report');
+let cleanup=()=>{},renderOnce=null,reading=-82;
+const get=async path=>{const r=await fetch(base+path,{mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('HTTP '+r.status+' '+path);return r;};
+async function test(){
+ run.disabled=true;toggle.disabled=true;cleanup();renderOnce=null;reading=-82;view.textContent='Loading test assets...';
+ const out={mode:'SYNTHETIC_TEST_ONLY',assetRevision:'5c934f933aeb9e44ef6ea6cf9d34743951e43a41',manifest:false,glb:false,texture:false,hdr:false,webgl2:false,rendered:false,materialBinding:false,syntheticBinding:false,missingAssetRejected:false,contextLost:false,fps:null};const update=()=>{report.textContent=JSON.stringify(out,null,2)};update();
+ try{
+ const [T,G,H]=await Promise.all([import(lib),import(lib+'/examples/jsm/loaders/GLTFLoader.js'),import(lib+'/examples/jsm/loaders/HDRLoader.js').catch(()=>import(lib+'/examples/jsm/loaders/RGBELoader.js'))]);
+ const m=await (await get('manifest.json')).json();if(m.schema!==1||m.mode!=='SYNTHETIC_TEST_ONLY'||m.model!=='freezer-fixture.glb'||m.surface.uri!=='brushed-metal-fixture.svg'||m.environment.uri!=='lighting-fixture.hdr')throw Error('Unexpected manifest');out.manifest=true;update();
+ const data=await (await get(m.model)).arrayBuffer();if(data.byteLength!==m.bytes||new DataView(data).getUint32(0,true)!==0x46546c67)throw Error('GLB validation failed');
+ const gltf=await new Promise((ok,bad)=>new G.GLTFLoader().parse(data,base,ok,bad));const cabinet=gltf.scene.getObjectByName('CABINET_TEST'),display=gltf.scene.getObjectByName('DISPLAY_TEST');if(!cabinet||!display)throw Error('Model component missing');out.glb=true;
+ let tex;try{tex=await new T.TextureLoader().loadAsync(base+m.surface.uri)}catch(e){const blob=await (await get(m.surface.uri)).blob(),u=URL.createObjectURL(new Blob([blob],{type:'image/svg+xml'}));try{tex=await new T.TextureLoader().loadAsync(u)}finally{URL.revokeObjectURL(u)}}
+ out.texture=tex.image.width===128&&tex.image.height===128;tex.colorSpace=T.SRGBColorSpace;cabinet.material.map=tex;cabinet.material.needsUpdate=true;
+ const hdr=await new (H.HDRLoader||H.RGBELoader)().loadAsync(base+m.environment.uri);out.hdr=hdr.image.width===2&&hdr.image.height===2;hdr.mapping=T.EquirectangularReflectionMapping;
+ out.materialBinding=cabinet.material.isMeshStandardMaterial&&cabinet.material.map===tex;update();
+ try{await get('missing-fixture.glb')}catch(e){out.missingAssetRejected=true}
+ const canvas=document.createElement('canvas');const gl=canvas.getContext('webgl2',{antialias:false,powerPreference:'default'});out.webgl2=!!gl;
+ const scene=new T.Scene();scene.background=new T.Color(0x18232e);scene.environment=hdr;scene.add(gltf.scene,new T.AmbientLight(0xffffff,1.2));const light=new T.DirectionalLight(0xffffff,2);light.position.set(3,4,5);scene.add(light);
+ const setSynthetic=()=>{display.userData.syntheticTemperature=reading;display.material.emissive.setHex(reading>=-79?0xcc3300:0x005577);out.syntheticReading=reading;out.syntheticBinding=display.userData.syntheticTemperature===reading;update();if(renderOnce)renderOnce()};
+ setSynthetic();
+ let renderer=null,observer=null,raf=0;
+ cleanup=()=>{cancelAnimationFrame(raf);observer?.disconnect();renderOnce=null;tex.dispose();hdr.dispose();gltf.scene.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose()});renderer?.dispose();};
+ if(!gl){view.textContent='WebGL 2 unavailable. Asset decoding completed; rendering skipped.';update();return}
+ renderer=new T.WebGLRenderer({canvas,context:gl,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));const camera=new T.PerspectiveCamera(38,1,.1,25);camera.position.set(3,2.2,4);camera.lookAt(0,1,0);view.replaceChildren(canvas);
+ const size=()=>{const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+ renderOnce=()=>{size();renderer.render(scene,camera);out.rendered=renderer.info.render.calls>0;update()};
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();out.contextLost=true;out.rendered=false;cancelAnimationFrame(raf);toggle.disabled=true;update();view.textContent='Graphics context lost. Test stopped.'},{once:true});
+ if('ResizeObserver'in window){observer=new ResizeObserver(()=>{if(renderOnce&&!out.contextLost)renderOnce()});observer.observe(view)}
+ size();const start=performance.now();let frames=0;await new Promise(resolve=>{function tick(now){if(out.contextLost||document.hidden||now-start>=2000){resolve();return}gltf.scene.rotation.y=(now-start)/2400;renderer.render(scene,camera);frames++;raf=requestAnimationFrame(tick)}raf=requestAnimationFrame(tick)});
+ if(!out.contextLost){out.fps=Math.round(frames*1000/Math.max(1,performance.now()-start));renderOnce();toggle.disabled=false;toggle.onclick=()=>{reading=reading===-82?-78:-82;setSynthetic()}}
+ }catch(e){out.error=String(e?.message||e).slice(0,240);view.textContent='Test stopped. See report.'}finally{update();run.disabled=false}
+}
+run.addEventListener('click',test);window.addEventListener('pagehide',()=>cleanup());
+})();
+</script></body></html>
