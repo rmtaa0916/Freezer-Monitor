@@ -5,15 +5,20 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2=None
 import numpy as np
 
 from adaptive_digit_shadow import inspect_rectified
 
-spec=importlib.util.spec_from_file_location('labeled_replay',Path(__file__).resolve().parents[1]/'experiments/perspective/evaluate_labeled_replay.py')
-replay=importlib.util.module_from_spec(spec)
-spec.loader.exec_module(replay)
+if cv2 is not None:
+    spec=importlib.util.spec_from_file_location('labeled_replay',Path(__file__).resolve().parents[1]/'experiments/perspective/evaluate_labeled_replay.py')
+    replay=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(replay)
 
+@unittest.skipIf(cv2 is None,'Offline replay requires optional OpenCV; run with the image-worker interpreter')
 class LabeledReplayTests(unittest.TestCase):
     def test_diagnostic_detail_does_not_change_recognition(self):
         a=np.full((360,640),60,np.uint8)
