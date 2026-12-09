@@ -20,11 +20,11 @@ class Tests(unittest.TestCase):
         self.assertNotIn('FREEZER_ADAPTIVE_PROFILE_MANIFEST',kw['env'])
         self.assertNotIn('-80',log.call_args.args[0]);self.assertIsNone(self.d['reading'])
     def test_timeout_no_extra_shadow(self):
-        run=Mock(side_effect=subprocess.TimeoutExpired('worker',TIMEOUT))
+        run=Mock(side_effect=subprocess.TimeoutExpired('worker',TIMEOUT,stderr=b'ADAPTIVE_STAGE_IMPORT\nADAPTIVE_STAGE_MATCHING\n'))
         with patch('builtins.print') as log:self.assertTrue(observe(self.sample,self.d,self.cfg,run))
-        self.assertEqual(log.call_args.args[0],'CAPTURE_ADAPTIVE_SHADOW_UNAVAILABLE')
+        self.assertIn('reason=WORKER_TIMEOUT stage=MATCHING',log.call_args.args[0])
         run.assert_called_once()
     def test_invalid_worker_output(self):
         for q in (b'bad',b'{"status":"SHADOW_PANEL_LOCALIZED","score":"secret"}',b'{"status":"bad"}'):
             with patch('builtins.print') as log:self.assertTrue(observe(self.sample,self.d,self.cfg,Mock(return_value=subprocess.CompletedProcess([],0,q,b''))))
-            self.assertEqual(log.call_args.args[0],'CAPTURE_ADAPTIVE_SHADOW_UNAVAILABLE')
+            self.assertEqual(log.call_args.args[0],'CAPTURE_ADAPTIVE_SHADOW_UNAVAILABLE reason=WORKER_REJECTED')

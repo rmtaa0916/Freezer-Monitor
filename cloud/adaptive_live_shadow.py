@@ -2,7 +2,7 @@
 import json,math,os,subprocess,sys,time,re
 from adaptive_profiles import MAX_MANIFEST
 from pathlib import Path
-TIMEOUT=2.5
+TIMEOUT=3.0
 WORKER=Path(__file__).with_name('adaptive_worker.py')
 def observe(sample,diagnostics,config=None,runner=subprocess.run):
     config=os.environ if config is None else config
@@ -35,14 +35,19 @@ def observe(sample,diagnostics,config=None,runner=subprocess.run):
         if status not in ('SHADOW_PANEL_LOCALIZED','PANEL_UNCERTAIN'):raise ValueError('WORKER_STATUS')
         # Validate every field before logging; no worker text or temperature values.
         parts=['CAPTURE_ADAPTIVE_SHADOW','status='+status]
-        for key in ('matched_profiles','score','inliers','reprojection_p90','displacement_px'):
+        for key in ('matched_profiles','score','inliers','reprojection_p90','displacement_px','startup_ms','decode_ms','features_ms','matching_ms'):
             if key in q:
                 n=q[key]
-                if type(n) not in (int,float) or not math.isfinite(n) or not 0<=n<=2000:raise ValueError('WORKER_METRIC')
+                if type(n) not in (int,float) or not math.isfinite(n) or not 0<=n<=(3000 if key.endswith('_ms') else 2000):raise ValueError('WORKER_METRIC')
                 parts.append(key+'='+str(round(n,4)))
         parts.append('elapsed_ms='+str(round((time.monotonic()-start)*1000,1)))
         print(' '.join(parts),flush=True)
         return True
+    except subprocess.TimeoutExpired as e:
+        raw=e.stderr if isinstance(e.stderr,bytes) else b''
+        stages=[v.decode('ascii').removeprefix('ADAPTIVE_STAGE_') for v in raw.splitlines() if v in (b'ADAPTIVE_STAGE_IMPORT',b'ADAPTIVE_STAGE_REFERENCE',b'ADAPTIVE_STAGE_FEATURES',b'ADAPTIVE_STAGE_MATCHING',b'ADAPTIVE_STAGE_DONE')]
+        print('CAPTURE_ADAPTIVE_SHADOW_UNAVAILABLE reason=WORKER_TIMEOUT stage='+(stages[-1] if stages else 'UNKNOWN')+' elapsed_ms='+str(round((time.monotonic()-start)*1000,1)),flush=True)
+        return True
     except Exception:
-        print('CAPTURE_ADAPTIVE_SHADOW_UNAVAILABLE',flush=True)
+        print('CAPTURE_ADAPTIVE_SHADOW_UNAVAILABLE reason=WORKER_REJECTED',flush=True)
         return True # bounded attempt; avoid stacking another expensive shadow search
