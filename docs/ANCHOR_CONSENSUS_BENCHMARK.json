@@ -1,0 +1,226 @@
+{
+  "synthetic_only": true,
+  "fixture": "unique pixel texture; additional plateau test",
+  "positive_cases": 18,
+  "previous_correct": 12,
+  "candidate_correct": 16,
+  "wrong": 0,
+  "negative_cases": 3,
+  "false_accept": 0,
+  "median_ms": 224.45,
+  "max_ms": 419.96,
+  "cases": [
+    {
+      "expected": [
+        0,
+        0
+      ],
+      "mode": "original",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 170.06
+    },
+    {
+      "expected": [
+        0,
+        0
+      ],
+      "mode": "dim",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 218.66
+    },
+    {
+      "expected": [
+        28,
+        20
+      ],
+      "mode": "original",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 228.12
+    },
+    {
+      "expected": [
+        28,
+        20
+      ],
+      "mode": "dim",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 239.13
+    },
+    {
+      "expected": [
+        52,
+        20
+      ],
+      "mode": "original",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 155.91
+    },
+    {
+      "expected": [
+        52,
+        20
+      ],
+      "mode": "dim",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 193.28
+    },
+    {
+      "expected": [
+        -52,
+        24
+      ],
+      "mode": "original",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 220.78
+    },
+    {
+      "expected": [
+        -52,
+        24
+      ],
+      "mode": "dim",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 254.25
+    },
+    {
+      "expected": [
+        76,
+        36
+      ],
+      "mode": "original",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 208.92
+    },
+    {
+      "expected": [
+        76,
+        36
+      ],
+      "mode": "dim",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 172.31
+    },
+    {
+      "expected": [
+        -76,
+        36
+      ],
+      "mode": "original",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 277.98
+    },
+    {
+      "expected": [
+        -76,
+        36
+      ],
+      "mode": "dim",
+      "previous_correct": true,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 419.96
+    },
+    {
+      "expected": [
+        104,
+        52
+      ],
+      "mode": "original",
+      "previous_correct": false,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 408.31
+    },
+    {
+      "expected": [
+        104,
+        52
+      ],
+      "mode": "dim",
+      "previous_correct": false,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 410.39
+    },
+    {
+      "expected": [
+        -104,
+        52
+      ],
+      "mode": "original",
+      "previous_correct": false,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 296.08
+    },
+    {
+      "expected": [
+        -104,
+        52
+      ],
+      "mode": "dim",
+      "previous_correct": false,
+      "candidate_correct": true,
+      "candidate_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "elapsed_ms": 195.74
+    },
+    {
+      "expected": [
+        136,
+        76
+      ],
+      "mode": "original",
+      "previous_correct": false,
+      "candidate_correct": false,
+      "candidate_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "elapsed_ms": 180.77
+    },
+    {
+      "expected": [
+        136,
+        76
+      ],
+      "mode": "dim",
+      "previous_correct": false,
+      "candidate_correct": false,
+      "candidate_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "elapsed_ms": 250.17
+    }
+  ],
+  "negative": [
+    {
+      "label": "blank",
+      "status": "SHADOW_GEOMETRY_UNCERTAIN"
+    },
+    {
+      "label": "white",
+      "status": "SHADOW_GEOMETRY_UNCERTAIN"
+    },
+    {
+      "label": "noise",
+      "status": "SHADOW_GEOMETRY_UNCERTAIN"
+    }
+  ]
+}
