@@ -8,12 +8,12 @@ def validate_frame_header(raw):
 def main():
     import cv2
     import numpy as np
-    from adaptive_profiles import load_profiles,reconcile
+    from adaptive_profiles import load_profiles,reconcile,MAX_MANIFEST
     from adaptive_panel import locate,frame_features
     cv2.setNumThreads(1)
     # Manifest travels on stdin, not argv, and never appears in diagnostic logs.
-    line=sys.stdin.buffer.readline(4097)
-    if not line.endswith(b'\n') or len(line)>4096:raise ValueError('MANIFEST_INVALID')
+    line=sys.stdin.buffer.readline(MAX_MANIFEST+1)
+    if not line.endswith(b'\n') or len(line)>MAX_MANIFEST:raise ValueError('MANIFEST_INVALID')
     refs=load_profiles(line.decode('utf8').strip())
     raw=sys.stdin.buffer.read(1000001)
     if not 4<=len(raw)<=1000000 or raw[:2]!=b'\xff\xd8' or raw[-2:]!=b'\xff\xd9':raise ValueError('FRAME_INVALID')

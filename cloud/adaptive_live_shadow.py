@@ -1,18 +1,30 @@
 """Default-off diagnostic worker, no recognition or notification effect."""
-import json,math,os,subprocess,sys,time
+import json,math,os,subprocess,sys,time,re
+from adaptive_profiles import MAX_MANIFEST
 from pathlib import Path
 TIMEOUT=2.5
 WORKER=Path(__file__).with_name('adaptive_worker.py')
 def observe(sample,diagnostics,config=None,runner=subprocess.run):
     config=os.environ if config is None else config
     manifest=config.get('FREEZER_ADAPTIVE_PROFILE_MANIFEST')
+    inline=config.get('FREEZER_ADAPTIVE_REFERENCE_JPEG_B64')
+    digest=config.get('FREEZER_ADAPTIVE_REFERENCE_SHA256')
+    if inline or digest:
+        if manifest or not isinstance(inline,str) or not 4<=len(inline)<=45000 or not isinstance(digest,str) or not re.fullmatch('[0-9a-f]{64}',digest):
+            return False
+        manifest=json.dumps([{'jpeg_b64':inline,'sha256':digest}],separators=(',',':'))
+    # Required UTC window for inline cloud reference; no indefinite activation.
+    if inline:
+        from sampling_window import sampling_mode
+        cfg={'FREEZER_SAMPLING_EXPERIMENT':'staggered','FREEZER_SAMPLING_START_UTC':config.get('FREEZER_ADAPTIVE_START_UTC',''),'FREEZER_SAMPLING_END_UTC':config.get('FREEZER_ADAPTIVE_END_UTC','')}
+        if sampling_mode(cfg,time.time())!='staggered':return False
     if config.get('FREEZER_ADAPTIVE_SHADOW')!='1' or not manifest:return False
     if diagnostics.get('alignment',{}).get('status')!='ALIGNMENT_FAILED':return False
     if not isinstance(sample,bytes) or not 4<=len(sample)<=1000000 or sample[:2]!=b'\xff\xd8' or sample[-2:]!=b'\xff\xd9':return False
     start=time.monotonic()
     try:
         line=manifest.encode('utf8')
-        if len(line)>4095 or b'\n' in line or b'\r' in line:return False
+        if len(line)>MAX_MANIFEST-1 or b'\n' in line or b'\r' in line:return False
         # Explicit approved interpreter choice; no arbitrary executable from configuration.
         python='/usr/bin/python3' if config.get('FREEZER_ADAPTIVE_SYSTEM_PYTHON')=='1' else sys.executable
         res=runner([python,str(WORKER)],input=line+b'\n'+sample,capture_output=True,timeout=TIMEOUT,

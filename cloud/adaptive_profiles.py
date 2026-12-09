@@ -1,17 +1,33 @@
 """Bounded private profile loading and conservative agreement. No auto enrollment."""
-import hashlib,json,os,re,stat
+import base64,hashlib,json,os,re,stat
 from pathlib import Path
 import numpy as np
 MAX_PROFILES=2
 SIZE=640*360
+MAX_MANIFEST=96000
+MAX_JPEG_B64=45000
 def load_profiles(manifest):
-    if not isinstance(manifest,str) or len(manifest)>4096:raise ValueError('MANIFEST_INVALID')
+    if not isinstance(manifest,str) or len(manifest)>MAX_MANIFEST:raise ValueError('MANIFEST_INVALID')
     entries=json.loads(manifest)
     if not isinstance(entries,list) or not 1<=len(entries)<=MAX_PROFILES:raise ValueError('PROFILE_COUNT_INVALID')
     result=[];seen=set()
     for e in entries:
-        if not isinstance(e,dict) or set(e)!={'path','sha256'}:raise ValueError('PROFILE_INVALID')
-        p=Path(e['path']); digest=e['sha256']
+        if not isinstance(e,dict) or set(e) not in ({'path','sha256'},{'jpeg_b64','sha256'}):raise ValueError('PROFILE_INVALID')
+        digest=e['sha256']
+        if not isinstance(digest,str) or not re.fullmatch('[0-9a-f]{64}',digest) or digest in seen:raise ValueError('PROFILE_INVALID')
+        if 'jpeg_b64' in e:
+            from capture_metadata import jpeg_metadata
+            import cv2
+            encoded=e['jpeg_b64']
+            if not isinstance(encoded,str) or not 4<=len(encoded)<=MAX_JPEG_B64:raise ValueError('PROFILE_SIZE_INVALID')
+            raw=base64.b64decode(encoded,validate=True)
+            if hashlib.sha256(raw).hexdigest()!=digest:raise ValueError('PROFILE_HASH_MISMATCH')
+            m=jpeg_metadata(raw)
+            if m.get('status')!='JPEG_DIMENSIONS_OBSERVED' or (m.get('width'),m.get('height'))!=(640,360):raise ValueError('PROFILE_DIMENSIONS_INVALID')
+            a=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_GRAYSCALE)
+            if a is None or a.shape!=(360,640):raise ValueError('PROFILE_DECODE_FAILED')
+            seen.add(digest);result.append(a);continue
+        p=Path(e['path'])
         if not p.is_absolute() or not re.fullmatch('[0-9a-f]{64}',digest) or digest in seen:raise ValueError('PROFILE_INVALID')
         # O_NOFOLLOW + fstat prevents symlink substitution and blocks nonregular files.
         fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
