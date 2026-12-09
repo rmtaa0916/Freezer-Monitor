@@ -1,0 +1,23 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const source=fs.readFileSync('freezer_integrated_check.gs','utf8');
+const ctx=vm.createContext({Date,Number,Math});vm.runInContext(source,ctx);
+const run=(clock,now,status='CLOCK_AGE_CANDIDATE_OK')=>{
+  const d={freshness:{status,age_seconds:7.3,verified:false},diagnostics:{clock_candidate:clock}};
+  ctx.d=d;ctx.now=Date.parse(now);
+  vm.runInContext('freezerRecheckReceiptFreshness_(d,now)',ctx);
+  return d.freshness;
+};
+const c='2026-12-09T16:12:02+08:00';
+assert.equal(run(c,'2026-12-09T16:16:30+08:00').status,'CLOCK_STALE');
+assert.equal(run(c,'2026-12-09T16:16:30+08:00').age_seconds,268);
+assert.equal(run(c,'2026-12-09T16:12:09+08:00').status,'CLOCK_AGE_CANDIDATE_OK');
+assert.equal(run(c,'2026-12-09T16:15:02+08:00').status,'CLOCK_AGE_CANDIDATE_OK');
+assert.equal(run(c,'2026-12-09T16:15:03+08:00').status,'CLOCK_STALE');
+assert.equal(run(c,'2026-12-09T16:11:51+08:00').status,'CLOCK_IN_FUTURE');
+assert.equal(run('invalid','2026-12-09T16:12:09+08:00').status,'CLOCK_UNREADABLE_OR_INVALID');
+assert.equal(run(c,'2026-12-09T16:12:09+08:00','CLOCK_STALE').status,'CLOCK_STALE');
+const block=source.slice(source.indexOf('var d=delivery.data;'),source.indexOf('function freezerVisibilityStep_'));
+assert.equal((block.match(/freezerRecheckReceiptFreshness_\(d,Date.now\(\)\)/g)||[]).length,1);
+assert.ok(block.indexOf('freezerRecheckReceiptFreshness_(d,Date.now())')>block.indexOf("d.purpose!=='advisory_only'"));
+assert.ok(block.indexOf('freezerRecheckReceiptFreshness_(d,Date.now())')<block.lastIndexOf('outcome(d,'));
+console.log('RECEIPT_AGE 11 assertions passed');

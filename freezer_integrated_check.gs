@@ -64,7 +64,6 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     var d=delivery.data;
     if(delivery.recovered){
       d.transport_recovered=true;
-      freezerRecheckReceiptFreshness_(d,Date.now());
       console.log('TRIAL_TRANSPORT_RECOVERED id='+rid);
     }else console.log('TRIAL_TRANSPORT_COMPLETE id='+rid);
     if(d.revision!==s.revision||d.monitoring_enabled!==false||d.fresh_frame_verified!==false||
@@ -90,6 +89,8 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
       return 'CAPTURE_UNAVAILABLE';
     }
     if(d.purpose!=='advisory_only')throw Error('INTEGRATED_BAD_RESPONSE');
+    // Recheck both direct and recovered replies against the receiver's clock.
+    freezerRecheckReceiptFreshness_(d,Date.now());
     var a=d.diagnostics||{},t=a.alignment||{},q=a.recognition||{},f=d.freshness||{};
     if(['ALIGNMENT_OK','ALIGNMENT_FAILED'].indexOf(t.status)>=0&&[t.dx,t.dy,t.scale,t.angle,t.score,t.margin].every(Number.isFinite))
       console.log(t.status+' dx='+t.dx+' dy='+t.dy+' scale='+t.scale+' angle='+t.angle+' score='+t.score+' margin='+t.margin);
