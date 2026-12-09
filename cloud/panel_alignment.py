@@ -7,6 +7,8 @@ WIDTH,HEIGHT=640,360
 CENTER=(330.,65.)
 BOXES=((138,22,275,116),(297,25,352,94),(416,20,517,65))
 STEP=4
+# Bounded camera drift allowance; confidence/anchor/ambiguity gates stay strict.
+MAX_DX,MAX_DY=32,32
 GRIDS=tuple(np.array([(x,y) for y in range(y0,y1,STEP) for x in range(x0,x1,STEP)],dtype=np.float32) for x0,y0,x1,y1 in BOXES)
 TOTAL=sum(len(g) for g in GRIDS)
 POINTS=np.concatenate(GRIDS)
@@ -64,7 +66,7 @@ def rank(p,refs,candidates):
 
 def locate(gray,reference):
     p=plane(gray); refs=reference_parts(reference)
-    coarse=[(dx,dy,scale,angle) for scale in (.94,1.,1.06) for angle in (-3.,0.,3.) for dy in range(-16,17,4) for dx in range(-24,25,4)]
+    coarse=[(dx,dy,scale,angle) for scale in (.94,1.,1.06) for angle in (-3.,0.,3.) for dy in range(-MAX_DY,MAX_DY+1,4) for dx in range(-MAX_DX,MAX_DX+1,4)]
     first=rank(p,refs,coarse)
     candidates=set()
     for _,(dx,dy,scale,angle),_ in first[:4]:
@@ -72,7 +74,7 @@ def locate(gray,reference):
             for z in (scale-.03,scale,scale+.03):
                 for y in range(int(dy)-2,int(dy)+3):
                     for x in range(int(dx)-2,int(dx)+3):
-                        if abs(x)<=24 and abs(y)<=16 and .94<=z<=1.06 and abs(a)<=3:
+                        if abs(x)<=MAX_DX and abs(y)<=MAX_DY and .94<=z<=1.06 and abs(a)<=3:
                             candidates.add((x,y,z,a))
     fine=rank(p,refs,sorted(candidates))
     best=fine[0] if fine and fine[0][0]>first[0][0] else first[0]

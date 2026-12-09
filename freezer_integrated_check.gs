@@ -1095,6 +1095,15 @@ function freezerTrialDiagnosticReason_(d,reason){
   var retry=d&&d.capture_retry,decoder=d&&d.decoder_reason;
   var allowed=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
   var known=allowed.indexOf(decoder)>=0;
+  // A completed capture can still fail recognition. Record that failure even
+  // when transport recovery succeeded; never describe it as NO_ERROR.
+  if(d&&d.status==='INTEGRATED_CHECK_COMPLETE'){
+    var diag=d.diagnostics||{},alignment=diag.alignment||{},fresh=d.freshness||{},digits=diag.recognition||{};
+    if(alignment.status==='ALIGNMENT_FAILED')return 'ALIGNMENT_FAILED';
+    if(diag.status==='DIAGNOSTICS_UNAVAILABLE')return 'DISPLAY_DIAGNOSTICS_UNAVAILABLE';
+    if(['CLOCK_STALE','CLOCK_NOT_ADVANCING','CLOCK_IN_FUTURE','CLOCK_UNREADABLE_OR_INVALID'].indexOf(fresh.status)>=0)return fresh.status;
+    if(digits.status==='DIGIT_PAIR_UNCERTAIN')return 'DIGIT_PAIR_UNCERTAIN';
+  }
   if(d&&d.transport_recovered===true&&d.status==='INTEGRATED_CHECK_COMPLETE')return retry&&retry.status==='RETRY_SUCCEEDED'?'NETWORK_RECOVERED_RETRY_SUCCEEDED':'NETWORK_RESPONSE_RECOVERED';
   if(retry&&[2,3].indexOf(retry.attempts)>=0&&retry.status==='RETRY_SUCCEEDED'&&d.status==='INTEGRATED_CHECK_COMPLETE')return 'RETRY_SUCCEEDED_AFTER_NOT_FOUND';
   if(retry&&[2,3].indexOf(retry.attempts)>=0&&retry.status==='RETRY_FAILED')return known?'RETRY_FAILED_'+decoder:'RETRY_FAILED';

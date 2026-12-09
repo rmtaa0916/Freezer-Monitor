@@ -1,0 +1,54 @@
+{
+  "baseline": {
+    "alignment": {
+      "status": "ALIGNMENT_FAILED",
+      "score": 0.6877,
+      "margin": 0.0261,
+      "anchor_scores": [
+        0.8648,
+        0.6251,
+        0.5732
+      ],
+      "dx": -1.0,
+      "dy": 16.0,
+      "scale": 0.97,
+      "angle": -3.0
+    },
+    "median_alignment_seconds": 0.1243
+  },
+  "candidate": {
+    "alignment": {
+      "status": "ALIGNMENT_OK",
+      "score": 0.844,
+      "margin": 0.0628,
+      "anchor_scores": [
+        0.8519,
+        0.8826,
+        0.7975
+      ],
+      "dx": -1.0,
+      "dy": 24.0,
+      "scale": 1.0,
+      "angle": 0.0
+    },
+    "median_alignment_seconds": 0.3631
+  },
+  "incident_recognition": {
+    "status": "ADVISORY_CANDIDATE",
+    "crop_consensus": {
+      "accepted": 2,
+      "conflict": false,
+      "used": true,
+      "dx": -1,
+      "dy": -1
+    },
+    "matches_visual_review": true,
+    "validated": false
+  },
+  "limits": [
+    "Saved older calibration used; deployed Script Properties reference not read",
+    "Only two original saved frames available; no successful 11:36 frame retained",
+    "Freshness not bypassed; historical samples are not live observations",
+    "No production or camera changes; private images excluded from repository"
+  ]
+}

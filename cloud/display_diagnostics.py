@@ -41,6 +41,30 @@ def clock_candidate(gray):
 def pixels_metrics(p,w,h):
     return {"width":w,"height":h,"near_white_percent":round(100*sum(v>=245 for v in p)/len(p),1),"contrast":max(p)-min(p)}
 
+def recognize_aligned_pair(gray,alignment):
+    """One-pixel crop tolerance; never search digits outside validated alignment."""
+    def read(dx,dy):
+        def crop(box):
+            x,y,x2,y2=box
+            return aligned_crop(gray,(x+dx,y+dy,x2+dx,y2+dy),alignment)
+        return recognize_pair(crop(LEFT),crop(RIGHT))
+    nominal=read(0,0)
+    if nominal['status']=='ADVISORY_CANDIDATE':
+        return nominal
+    accepted=[]
+    for dy in (-1,0,1):
+        for dx in (-1,0,1):
+            if dx==dy==0:continue
+            result=read(dx,dy)
+            if result['status']=='ADVISORY_CANDIDATE':accepted.append((dx,dy,result))
+    values={r['candidate'] for _,_,r in accepted}
+    # Adjacent agreeing crops, with no confident competing reading anywhere.
+    adjacent=any(abs(x-a)+abs(y-b)==1 for i,(x,y,_) in enumerate(accepted) for a,b,_ in accepted[i+1:])
+    if len(values)!=1 or not adjacent:
+        return dict(nominal,crop_consensus={'accepted':len(accepted),'conflict':len(values)>1,'used':False})
+    best=min(accepted,key=lambda p:p[2]['left']['fit_error']+p[2]['right']['fit_error'])
+    return dict(best[2],crop_consensus={'accepted':len(accepted),'conflict':False,'used':True,'dx':best[0],'dy':best[1]})
+
 def inspect_gray(gray,reference=None):
     if len(gray)!=WIDTH*HEIGHT:
         raise ValueError("UNEXPECTED_DIMENSIONS")
@@ -54,7 +78,14 @@ def inspect_gray(gray,reference=None):
         for label,box in (("left",LEFT),("right",RIGHT)):
             crops[label]=aligned_crop(gray,box,alignment)
             result[label]=pixels_metrics(crops[label],box[2]-box[0],box[3]-box[1])
-        result["recognition"]=recognize_pair(crops["left"],crops["right"])
+        result["recognition"]=recognize_aligned_pair(gray,alignment)
+        consensus=result['recognition'].get('crop_consensus',{})
+        if consensus.get('used'):
+            dx,dy=consensus['dx'],consensus['dy']
+            for label,box in (("left",LEFT),("right",RIGHT)):
+                x,y,x2,y2=box
+                selected=aligned_crop(gray,(x+dx,y+dy,x2+dx,y2+dy),alignment)
+                result[label]=pixels_metrics(selected,x2-x,y2-y)
         result["temperature_status"]="UNVALIDATED_LOW_RESOLUTION"
     return result
 
