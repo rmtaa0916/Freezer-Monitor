@@ -103,11 +103,13 @@ def extract_calibration_jpeg(url):
 
 def extract_calibration_frames(url,runner=subprocess.run):
     """At most three JPEGs from a single provider-issued HLS stream."""
-    args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
+    args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","info",
           "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
           "-threads","1","-i",url,"-an","-sn","-dn","-frames:v","3",
           "-vf", "fps=1,scale=min(iw\\,1920):-2",
           "-threads","1","-f","image2pipe","-vcodec","mjpeg","-q:v","2","pipe:1"]
+    from stream_source_metadata import log_capture_metadata
+    started=time.monotonic()
     try:
         r=runner(args,capture_output=True,timeout=30,check=False)
     except subprocess.TimeoutExpired:
@@ -132,6 +134,10 @@ def extract_calibration_frames(url,runner=subprocess.run):
             raise FrameDecodeError("JPEG_INVALID")
         frames.append(raw[:end+2])
         raw=raw[end+2:]
+    try:
+        log_capture_metadata(getattr(r,"stderr",b""),(time.monotonic()-started)*1000)
+    except Exception:
+        pass  # Telemetry cannot change an otherwise successful capture.
     return tuple(frames)
 
 def extract_frame(url,runner=subprocess.run):
