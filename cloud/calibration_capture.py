@@ -92,10 +92,12 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
     # Diagnostic-only recovery search; selected capture and reply are unchanged.
     if multi_frame and freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK":
         try:
-            from profile_v2_live_shadow import observe as observe_profile
-            if not observe_profile(sample,diagnostics):
-                from recovery_shadow import observe
-                observe(sample,diagnostics,reference)
+            from adaptive_live_shadow import observe as observe_adaptive
+            if not observe_adaptive(sample,diagnostics):
+                from profile_v2_live_shadow import observe as observe_profile
+                if not observe_profile(sample,diagnostics):
+                    from recovery_shadow import observe
+                    observe(sample,diagnostics,reference)
         except Exception:
             print("CAPTURE_SHADOW_GEOMETRY_UNAVAILABLE",flush=True)
     metadata=jpeg_metadata(sample)

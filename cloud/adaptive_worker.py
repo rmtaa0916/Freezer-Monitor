@@ -1,0 +1,24 @@
+"""One bounded frame, private profile manifest, JSON diagnostics only."""
+import sys,json
+def main():
+    import cv2
+    import numpy as np
+    from adaptive_profiles import load_profiles,reconcile
+    from adaptive_panel import locate
+    cv2.setNumThreads(1)
+    # Manifest travels on stdin, not argv, and never appears in diagnostic logs.
+    line=sys.stdin.buffer.readline(4097)
+    if not line.endswith(b'\n') or len(line)>4096:raise ValueError('MANIFEST_INVALID')
+    refs=load_profiles(line.decode('utf8').strip())
+    raw=sys.stdin.buffer.read(1000001)
+    if not 4<=len(raw)<=1000000 or raw[:2]!=b'\xff\xd8' or raw[-2:]!=b'\xff\xd9':raise ValueError('FRAME_INVALID')
+    frame=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_GRAYSCALE)
+    if frame is None or frame.shape!=(360,640):raise ValueError('FRAME_INVALID')
+    r=reconcile([locate(ref,frame) for ref in refs])
+    # Allowlisted metadata; do not expose coordinates, templates, file paths or a reading.
+    keys=('status','reason','matched_profiles','score','inliers','reprojection_p90','displacement_px')
+    print(json.dumps({k:r[k] for k in keys if k in r},allow_nan=False))
+if __name__=='__main__':
+    try:main()
+    except Exception:
+        print('{"status":"PANEL_UNCERTAIN","reason":"WORKER_REJECTED"}')
