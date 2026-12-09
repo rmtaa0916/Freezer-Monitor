@@ -11,7 +11,7 @@ from alignment_telemetry import alignment_summary
 from panel_alignment import make_reference, reference_parts
 from live_frame_check import check_frame, capture, extract_calibration_jpeg, extract_calibration_frames, FrameDecodeError
 
-def select_frame(frames,reference,started,finished,previous):
+def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
     """Select only existing qualified candidates; conflicting candidates are uncertain."""
     evaluated=[]
     seen=set()
@@ -29,6 +29,8 @@ def select_frame(frames,reference,started,finished,previous):
                    and q.get("status")=="ADVISORY_CANDIDATE" and q.get("validated") is False
                    and type(candidate) is int and 0<=candidate<=99)
         evaluated.append((frame,diag,fresh,qualified,candidate))
+    if shadow_frames is not None:
+        shadow_frames.extend(x[0] for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK")
     good=[x for x in evaluated if x[3]]
     conflict=len({x[4] for x in good})>1
     pool=good or [x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"] or evaluated
@@ -79,8 +81,9 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
     if result["status"]!="JPEG_DECODED":
         return result
     finished=time.time()
+    shadow_frames=[]
     if multi_frame:
-        sample,diagnostics,freshness=select_frame(frames,reference,started,finished,previous)
+        sample,diagnostics,freshness=select_frame(frames,reference,started,finished,previous,shadow_frames)
     else:
         sample=frames[0]
         diagnostics=diagnose(sample,reference)
@@ -93,7 +96,7 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
     if multi_frame and freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK":
         try:
             from adaptive_live_shadow import observe as observe_adaptive
-            if not observe_adaptive(sample,diagnostics):
+            if not observe_adaptive(sample,diagnostics,sequence_frames=shadow_frames):
                 from profile_v2_live_shadow import observe as observe_profile
                 if not observe_profile(sample,diagnostics):
                     from recovery_shadow import observe

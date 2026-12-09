@@ -21,6 +21,25 @@ def main():
     line=sys.stdin.buffer.readline(MAX_MANIFEST+1)
     if not line.endswith(b'\n') or len(line)>MAX_MANIFEST:raise ValueError('MANIFEST_INVALID')
     refs=load_profiles(line.decode('utf8').strip())
+    if sys.argv[1:]==['--digit-sequence']:
+        from adaptive_sequence import unpack,safe_sequence
+        frames=unpack(sys.stdin.buffer.read(3000014))
+        results=[]
+        for raw in frames:
+            validate_frame_header(raw)
+            f=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_GRAYSCALE)
+            if f is None or f.shape!=(360,640):raise ValueError('FRAME_INVALID')
+            stage('FEATURES')
+            feat=frame_features(f)
+            stage('MATCHING')
+            results.append(reconcile([locate(ref,f,feat,digit_diagnostics=True) for ref in refs]))
+        q=safe_sequence(results)
+        q['status']='SHADOW_PANEL_LOCALIZED' if q['localized_frames']==len(frames) else 'PANEL_UNCERTAIN'
+        q['sequence_frames']=len(frames)
+        stage('DONE')
+        print(json.dumps(q,allow_nan=False))
+        return
+    if sys.argv[1:]:raise ValueError('ARGUMENT_REJECTED')
     raw=sys.stdin.buffer.read(1000001)
     if not 4<=len(raw)<=1000000 or raw[:2]!=b'\xff\xd8' or raw[-2:]!=b'\xff\xd9':raise ValueError('FRAME_INVALID')
     validate_frame_header(raw)

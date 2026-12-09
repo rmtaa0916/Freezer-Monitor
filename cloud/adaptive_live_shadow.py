@@ -4,7 +4,7 @@ from adaptive_profiles import MAX_MANIFEST
 from pathlib import Path
 TIMEOUT=3.0
 WORKER=Path(__file__).with_name('adaptive_worker.py')
-def observe(sample,diagnostics,config=None,runner=subprocess.run):
+def observe(sample,diagnostics,config=None,runner=subprocess.run,*,sequence_frames=None):
     config=os.environ if config is None else config
     manifest=config.get('FREEZER_ADAPTIVE_PROFILE_MANIFEST')
     inline=config.get('FREEZER_ADAPTIVE_REFERENCE_JPEG_B64')
@@ -27,7 +27,15 @@ def observe(sample,diagnostics,config=None,runner=subprocess.run):
         if len(line)>MAX_MANIFEST-1 or b'\n' in line or b'\r' in line:return False
         # Explicit approved interpreter choice; no arbitrary executable from configuration.
         python='/usr/bin/python3' if config.get('FREEZER_ADAPTIVE_SYSTEM_PYTHON')=='1' else sys.executable
-        res=runner([python,str(WORKER)],input=line+b'\n'+sample,capture_output=True,timeout=TIMEOUT,
+        argv=[python,str(WORKER)]
+        payload=sample
+        sequence=config.get('FREEZER_ADAPTIVE_DIGIT_SHADOW')=='1'
+        if sequence:
+            from adaptive_sequence import pack
+            # No extra acquisitions or retries; all existing fresh frames or abstain.
+            if not sequence_frames or sample not in sequence_frames:return False
+            payload=pack(sequence_frames);argv.append('--digit-sequence')
+        res=runner(argv,input=line+b'\n'+payload,capture_output=True,timeout=TIMEOUT,
                    check=False,env={'PATH':os.defpath,'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1','MKL_NUM_THREADS':'1'})
         if res.returncode!=0 or len(res.stdout)>2048:raise ValueError('WORKER_FAILED')
         q=json.loads(res.stdout)
@@ -40,6 +48,13 @@ def observe(sample,diagnostics,config=None,runner=subprocess.run):
                 n=q[key]
                 if type(n) not in (int,float) or not math.isfinite(n) or not 0<=n<=(3000 if key.endswith('_ms') else 2000):raise ValueError('WORKER_METRIC')
                 parts.append(key+'='+str(round(n,4)))
+        if sequence:
+            st=q.get('sequence_status')
+            if st not in ('DIGIT_SEQUENCE_UNCERTAIN','DIGIT_SEQUENCE_SHADOW_CANDIDATE'):raise ValueError('SEQUENCE_STATUS')
+            n=q.get('sequence_frames');l=q.get('localized_frames');c=q.get('candidate_frames')
+            if any(type(x) is not int for x in (n,l,c)) or n!=len(sequence_frames) or not 0<=c<=l<=n<=3:raise ValueError('SEQUENCE_COUNTS')
+            if st=='DIGIT_SEQUENCE_SHADOW_CANDIDATE' and (l!=n or c<2):raise ValueError('SEQUENCE_CONSENSUS')
+            parts.extend(('sequence_status='+st,'frames='+str(n),'localized_frames='+str(l),'candidate_frames='+str(c)))
         parts.append('elapsed_ms='+str(round((time.monotonic()-start)*1000,1)))
         print(' '.join(parts),flush=True)
         return True
