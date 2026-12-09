@@ -1,6 +1,7 @@
 """Manual private calibration capture. No permanent server storage or public image URL."""
 import base64
 import hashlib
+import os
 import subprocess
 import time
 from monitor_readiness import freshness_candidate, session_readiness
@@ -45,6 +46,12 @@ def select_frame(frames,reference,started,finished,previous):
               " qualified="+str(int(qualified))+" width="+str(width)+" height="+str(height)+
               " freshness="+fresh_status+" "+(geometry or "CAPTURE_ALIGNMENT_UNAVAILABLE"),flush=True)
 
+    # Observe existing distinct frames; do not change selection or acceptance.
+    try:
+        from refresh_phase_shadow import log_observation
+        log_observation(evaluated)
+    except Exception:
+        pass
     if conflict:
         diag=dict(diag,recognition=dict(diag["recognition"],status="DIGIT_PAIR_UNCERTAIN",candidate=None))
     diag=dict(diag,frame_selection={"distinct_frames":len(evaluated),"qualified_frames":len(good),
@@ -193,8 +200,15 @@ def integrated_check(data,key):
         return {"status":session["status"],"session":session,"revision":data["revision"],
                 "monitoring_enabled":False,"fresh_frame_verified":False}
     report={"attempts":0,"status":"NOT_ATTEMPTED"}
+    from sampling_window import sampling_mode
+    # Resolve once per request; all existing bounded retries retain that mode.
+    mode=sampling_mode(os.environ,time.time())
     def retry_capture(payload,did,decoder):
+        if mode=="staggered":
+            from live_frame_check import extract_staggered_calibration_frames
+            decoder=extract_staggered_calibration_frames
         return capture_with_404_retry(payload,did,decoder,report)
+    print("CAPTURE_SAMPLING_MODE "+mode,flush=True)
     result=calibration_sample(data,key,frame_capture=retry_capture,include_image=include_snapshot,multi_frame=True)
     result["capture_retry"]=report
     if report["attempts"]>=2 or report["status"]=="RETRY_BUDGET_EXHAUSTED":
