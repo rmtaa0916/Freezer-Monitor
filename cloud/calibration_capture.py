@@ -124,7 +124,14 @@ def diagnose(jpeg,reference):
         reason="GRAY_DECODE_ERROR"
     else:
         try:
-            return inspect_gray(gray,reference)
+            result=inspect_gray(gray,reference)
+            # Metrics are best effort and do not affect recognition or response schema.
+            try:
+                from image_quality import quality_log
+                print(quality_log(gray,result.get("alignment")),flush=True)
+            except Exception:
+                print("CAPTURE_IMAGE_QUALITY_UNAVAILABLE",flush=True)
+            return result
         except Exception as e:
             # Fixed allowlist, not exception text.
             reason="ALIGNMENT_COMPUTE_ERROR"
