@@ -1,10 +1,15 @@
 """One bounded frame, private profile manifest, JSON diagnostics only."""
 import sys,json
+from capture_metadata import jpeg_metadata
+def validate_frame_header(raw):
+    m=jpeg_metadata(raw)
+    if m.get('status')!='JPEG_DIMENSIONS_OBSERVED' or (m.get('width'),m.get('height'))!=(640,360):
+        raise ValueError('FRAME_DIMENSIONS_REJECTED')
 def main():
     import cv2
     import numpy as np
     from adaptive_profiles import load_profiles,reconcile
-    from adaptive_panel import locate
+    from adaptive_panel import locate,frame_features
     cv2.setNumThreads(1)
     # Manifest travels on stdin, not argv, and never appears in diagnostic logs.
     line=sys.stdin.buffer.readline(4097)
@@ -12,9 +17,11 @@ def main():
     refs=load_profiles(line.decode('utf8').strip())
     raw=sys.stdin.buffer.read(1000001)
     if not 4<=len(raw)<=1000000 or raw[:2]!=b'\xff\xd8' or raw[-2:]!=b'\xff\xd9':raise ValueError('FRAME_INVALID')
+    validate_frame_header(raw)
     frame=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_GRAYSCALE)
     if frame is None or frame.shape!=(360,640):raise ValueError('FRAME_INVALID')
-    r=reconcile([locate(ref,frame) for ref in refs])
+    features=frame_features(frame)
+    r=reconcile([locate(ref,frame,features) for ref in refs])
     # Allowlisted metadata; do not expose coordinates, templates, file paths or a reading.
     keys=('status','reason','matched_profiles','score','inliers','reprojection_p90','displacement_px')
     print(json.dumps({k:r[k] for k in keys if k in r},allow_nan=False))

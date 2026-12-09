@@ -12,14 +12,17 @@ def _corr(a,b):
     a=a.astype(float).ravel();b=b.astype(float).ravel();a-=a.mean();b-=b.mean()
     n=np.linalg.norm(a)*np.linalg.norm(b)
     return float(np.dot(a,b)/n) if n>1e-6 else -1.
-def locate(reference,frame):
+def frame_features(frame):
+    f=_plane(frame)
+    return cv2.SIFT_create(nfeatures=800,contrastThreshold=.012,edgeThreshold=12).detectAndCompute(f,None)
+def locate(reference,frame,features=None):
     r=_plane(reference);f=_plane(frame)
     out=dict(status='PANEL_UNCERTAIN',shadow_only=True,validated=False,reading=None)
     def fail(reason):return dict(out,reason=reason)
     mask=np.zeros_like(r)
     for x,y,X,Y in LANDMARK_BOXES:mask[y:Y,x:X]=255
     sift=cv2.SIFT_create(nfeatures=800,contrastThreshold=.012,edgeThreshold=12)
-    k,d=sift.detectAndCompute(r,mask);kk,dd=sift.detectAndCompute(f,None)
+    k,d=sift.detectAndCompute(r,mask);kk,dd=frame_features(f) if features is None else features
     if d is None or dd is None or min(len(d),len(dd))<12:return fail('FEATURES_INSUFFICIENT')
     bf=cv2.BFMatcher(cv2.NORM_L2)
     forward=bf.knnMatch(d,dd,k=2);reverse=bf.knnMatch(dd,d,k=2)
