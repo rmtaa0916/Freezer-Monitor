@@ -12,8 +12,8 @@ class SequenceTelemetryTests(unittest.TestCase):
         with patch('calibration_capture.diagnose',side_effect=[d1,d2]) as diag,patch('calibration_capture.freshness_candidate',return_value=fresh),patch('builtins.print') as log:
             frame,result,f=select_frame((a,b,a),None,0,1,None)
         self.assertEqual(frame,b);self.assertEqual(result['recognition']['candidate'],81);self.assertEqual(diag.call_count,2)
-        self.assertEqual(log.call_count,2)
-        lines=[x.args[0] for x in log.call_args_list]
+        lines=[x.args[0] for x in log.call_args_list if x.args[0].startswith('CAPTURE_SEQUENCE_FRAME')]
+        self.assertEqual(len(lines),2)
         self.assertIn('selected=0',lines[0]);self.assertIn('score=0.0241',lines[0]);self.assertIn('selected=1',lines[1]);self.assertNotIn('candidate=81',' '.join(lines))
     def test_conflicting_frames_still_uncertain(self):
         a=b'\xff\xd8a\xff\xd9';b=b'\xff\xd8b\xff\xd9'

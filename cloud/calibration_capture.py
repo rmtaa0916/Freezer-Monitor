@@ -45,6 +45,12 @@ def select_frame(frames,reference,started,finished,previous):
               " qualified="+str(int(qualified))+" width="+str(width)+" height="+str(height)+
               " freshness="+fresh_status+" "+(geometry or "CAPTURE_ALIGNMENT_UNAVAILABLE"),flush=True)
 
+    # Observe existing distinct frames; do not change selection or acceptance.
+    try:
+        from refresh_phase_shadow import log_observation
+        log_observation(evaluated)
+    except Exception:
+        pass
     if conflict:
         diag=dict(diag,recognition=dict(diag["recognition"],status="DIGIT_PAIR_UNCERTAIN",candidate=None))
     diag=dict(diag,frame_selection={"distinct_frames":len(evaluated),"qualified_frames":len(good),
