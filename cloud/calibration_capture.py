@@ -82,6 +82,13 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
            "diagnostics":diagnostics,"freshness":freshness,
            "session":session_readiness(data,key),"status":"CALIBRATION_SAMPLE_READY",
            "purpose":"manual_calibration_only"}
+    # Diagnostic-only recovery search; selected capture and reply are unchanged.
+    if multi_frame and freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK":
+        try:
+            from recovery_shadow import observe
+            observe(sample,diagnostics,reference)
+        except Exception:
+            print("CAPTURE_SHADOW_GEOMETRY_UNAVAILABLE",flush=True)
     metadata=jpeg_metadata(sample)
     if metadata["status"]=="JPEG_DIMENSIONS_OBSERVED":
         print("CAPTURE_JPEG_DIMENSIONS width="+str(metadata["width"])+" height="+str(metadata["height"])+" bytes="+str(metadata["jpeg_bytes"]),flush=True)

@@ -1,0 +1,189 @@
+{
+  "synthetic_only": true,
+  "positive_cases": 8,
+  "baseline_accepted": 2,
+  "shadow_correct": 8,
+  "wrong_geometry": 0,
+  "negative_cases": 4,
+  "false_accept": 0,
+  "median_ms": 284.45,
+  "max_ms": 323.27,
+  "cases": [
+    {
+      "label": "shift",
+      "expected": [
+        0,
+        0
+      ],
+      "baseline": "ALIGNMENT_OK",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 276.98
+    },
+    {
+      "label": "shift",
+      "expected": [
+        28,
+        20
+      ],
+      "baseline": "ALIGNMENT_OK",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        28.0,
+        20.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 278.91
+    },
+    {
+      "label": "shift",
+      "expected": [
+        52,
+        20
+      ],
+      "baseline": "ALIGNMENT_FAILED",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        52.0,
+        20.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 283.7
+    },
+    {
+      "label": "shift",
+      "expected": [
+        -52,
+        24
+      ],
+      "baseline": "ALIGNMENT_FAILED",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        -52.0,
+        24.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 274.93
+    },
+    {
+      "label": "shift",
+      "expected": [
+        76,
+        36
+      ],
+      "baseline": "ALIGNMENT_FAILED",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        76.0,
+        36.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 291.79
+    },
+    {
+      "label": "shift",
+      "expected": [
+        -76,
+        36
+      ],
+      "baseline": "ALIGNMENT_FAILED",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        -76.0,
+        36.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 305.18
+    },
+    {
+      "label": "shift",
+      "expected": [
+        36,
+        -12
+      ],
+      "baseline": "ALIGNMENT_FAILED",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        36.0,
+        -12.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 308.47
+    },
+    {
+      "label": "shift",
+      "expected": [
+        68,
+        0
+      ],
+      "baseline": "ALIGNMENT_FAILED",
+      "shadow": "SHADOW_GEOMETRY_CANDIDATE",
+      "params": [
+        68.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "correct": true,
+      "ms": 303.19
+    },
+    {
+      "label": "blank",
+      "shadow": "SHADOW_GEOMETRY_UNCERTAIN",
+      "flags": [
+        "SCENE_MOSTLY_DARK",
+        "SCENE_LOW_CONTRAST",
+        "SCENE_LOW_EDGE_ENERGY",
+        "NOMINAL_REGION_LOW_CONTRAST"
+      ],
+      "ms": 270.58
+    },
+    {
+      "label": "white",
+      "shadow": "SHADOW_GEOMETRY_UNCERTAIN",
+      "flags": [
+        "SCENE_MOSTLY_BRIGHT",
+        "SCENE_LOW_CONTRAST",
+        "SCENE_LOW_EDGE_ENERGY",
+        "NOMINAL_REGION_LOW_CONTRAST"
+      ],
+      "ms": 285.2
+    },
+    {
+      "label": "noise",
+      "shadow": "SHADOW_GEOMETRY_UNCERTAIN",
+      "flags": [
+        "NO_HEURISTIC_FLAG"
+      ],
+      "ms": 323.27
+    },
+    {
+      "label": "uniform_gray",
+      "shadow": "SHADOW_GEOMETRY_UNCERTAIN",
+      "flags": [
+        "SCENE_LOW_CONTRAST",
+        "SCENE_LOW_EDGE_ENERGY",
+        "NOMINAL_REGION_LOW_CONTRAST"
+      ],
+      "ms": 281.79
+    }
+  ]
+}
