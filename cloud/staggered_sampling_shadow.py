@@ -18,3 +18,8 @@ def coverage(times,period,duty):
     phases=[period*i/1000 for i in range(1000)]
     counts=[sum((p+t)%period<period*duty for t in times) for p in phases]
     return {'at_least_one':sum(x>=1 for x in counts)/1000,'at_least_two':sum(x>=2 for x in counts)/1000}
+
+
+def observed_pts(stderr):
+    if not isinstance(stderr,bytes) or len(stderr)>262144:return []
+    return [float(x) for x in re.findall(rb'\bn:\s*\d+\s+pts:\s*-?\d+\s+pts_time:\s*([0-9.]+)',stderr)]

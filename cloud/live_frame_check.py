@@ -101,13 +101,23 @@ def extract_jpeg(url,runner=subprocess.run,calibration=False):
 def extract_calibration_jpeg(url):
     return extract_jpeg(url,calibration=True)
 
-def extract_calibration_frames(url,runner=subprocess.run):
+def extract_staggered_calibration_frames(url,runner=subprocess.run):
+    """Explicit experimental decoder; not selected by the production pipeline."""
+    return extract_calibration_frames(url,runner,staggered=True)
+
+def extract_calibration_frames(url,runner=subprocess.run,*,staggered=False):
     """At most three JPEGs from a single provider-issued HLS stream."""
     args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","info",
           "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
           "-threads","1","-i",url,"-an","-sn","-dn","-frames:v","3",
           "-vf", "fps=1,scale=min(iw\\,1920):-2",
           "-threads","1","-f","image2pipe","-vcodec","mjpeg","-q:v","2","pipe:1"]
+    if staggered is True:
+        from staggered_sampling_shadow import FILTER
+        args[args.index("-vf")+1]=FILTER+r",scale=min(iw\,1920):-2"
+        args[args.index("-threads",args.index("-vf")):args.index("-threads",args.index("-vf"))]=["-fps_mode","passthrough"]
+    elif staggered is not False:
+        raise ValueError("SAMPLING_MODE_INVALID")
     from stream_source_metadata import log_capture_metadata
     started=time.monotonic()
     try:
@@ -138,6 +148,16 @@ def extract_calibration_frames(url,runner=subprocess.run):
         log_capture_metadata(getattr(r,"stderr",b""),(time.monotonic()-started)*1000)
     except Exception:
         pass  # Telemetry cannot change an otherwise successful capture.
+    if staggered:
+        from staggered_sampling_shadow import observed_pts
+        times=observed_pts(getattr(r,"stderr",b""))
+        if len(times)!=len(frames) or not times or times[0]!=0 or any(b<=a for a,b in zip(times,times[1:])):
+            raise FrameDecodeError("JPEG_INVALID")
+        if len(times)>=2 and not .36<=times[1]<=.65:
+            raise FrameDecodeError("JPEG_INVALID")
+        if len(times)==3 and not 1.72<=times[2]<=2.05:
+            raise FrameDecodeError("JPEG_INVALID")
+        print("CAPTURE_STAGGERED_PTS "+",".join(str(round(t,4)) for t in times),flush=True)
     return tuple(frames)
 
 def extract_frame(url,runner=subprocess.run):
