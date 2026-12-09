@@ -21,8 +21,11 @@ test('grounded laboratory room is static and inexpensive',()=>{
  assert(room.getObjectByName('bench institutional accent trim'));
  assert(room.getObjectByName('door stainless kick plate'));
  assert(room.getObjectByName('worktop front stainless edge'));
- const floor=room.getObjectByName('seamless epoxy laboratory floor');assert.equal(floor.material.map.image.width,256);assert.equal(floor.geometry.parameters.width,7);
- assert.equal(room.getObjectByName('BIOBANK brushed-metal plaque').position.x,-2.30);
+ const floor=room.getObjectByName('seamless epoxy laboratory floor');assert.equal(floor.material.map.image.width,256);assert.equal(floor.geometry.parameters.width,7);assert.equal(floor.geometry.parameters.height,6.05);
+ assert.equal(floor.geometry.parameters.heightSegments,6);
+ for(const name of ['side observation glass','frosted door observation panel','under-counter cabinet','illustrative stainless worktop'])assert.equal(room.getObjectByName(name).material.map.image.width,128);
+ assert.equal(room.getObjectByName('camera floor contact').geometry.parameters.width,.73);
+ assert.equal(room.getObjectByName('BIOBANK brushed-metal plaque').position.x,-2.45);
  const face=room.getObjectByName('BIOBANK lettering and mounting detail');assert.equal(face.material.map.image.width,1920);assert.equal(face.material.map.image.height,800);assert.equal(face.userData.hotspot,undefined);
  assert(room.getObjectByName('side observation glass'));assert(room.getObjectByName('rear service door'));
  assert.equal(room.getObjectByName('washable rear wall').material.side,THREE.FrontSide);

@@ -237,9 +237,9 @@ function createBiobankPlaque(room){
  paint();
  if(emblem&&!emblem.complete)emblem.addEventListener('load',()=>{paint();invalidate();},{once:true});
  const backing=new THREE.Mesh(new THREE.BoxGeometry(1.98,.825,.018),makeSurface('#aeb5b7',.42,.36));
- backing.name='BIOBANK brushed-metal plaque';backing.position.set(-2.30,2.20,-1.422);room.add(backing);
+ backing.name='BIOBANK brushed-metal plaque';backing.position.set(-2.45,2.20,-1.422);room.add(backing);
  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.96,.8167),new THREE.MeshBasicMaterial({map:tex}));
- face.name='BIOBANK lettering and mounting detail';face.position.set(-2.30,2.20,-1.411);room.add(face);
+ face.name='BIOBANK lettering and mounting detail';face.position.set(-2.45,2.20,-1.411);room.add(face);
  return face;
 }
 function createLabEnvironment(){
@@ -254,7 +254,18 @@ function createLabEnvironment(){
  const fc=finish.getContext('2d'),fg=fc.createLinearGradient(0,0,256,256);
  fg.addColorStop(0,'#aebcba');fg.addColorStop(.45,'#c5ceca');fg.addColorStop(1,'#b3c1bd');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
- plane('seamless epoxy laboratory floor',[7,5.65],[0,.055,1.375],[-Math.PI/2,0,0],floor);
+ add('seamless epoxy laboratory floor',new THREE.PlaneGeometry(7,6.05,4,6),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
+ // Fine, static material cues instead of reflection probes or extra lighting passes.
+ const gradientMap=(stops,w=128,h=128)=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d'),t=g.createLinearGradient(0,0,w,h);
+  for(const [at,color] of stops)t.addColorStop(at,color);
+  g.fillStyle=t;g.fillRect(0,0,w,h);
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
+ };
+ glazing.color.set('#ffffff');glazing.map=gradientMap([[0,'#718c97'],[.17,'#abc4cb'],[.24,'#c7d9dc'],[.28,'#aec4c9'],[.72,'#a0b9c2'],[1,'#7b959f']]);
+ panel.color.set('#ffffff');panel.map=gradientMap([[0,'#e3e8e5'],[.74,'#d4dbd9'],[1,'#b9c4c4']]);
+ metal.color.set('#ffffff');metal.map=gradientMap([[0,'#99a7ac'],[.27,'#dbe1e0'],[.6,'#b8c3c5'],[1,'#909fa3']]);
  plane('washable rear wall',[7,3.1],[0,1.605,-1.45],[0,0,0],wall);
  plane('washable side return',[3.8,3.1],[-3.5,1.605,.45],[0,Math.PI/2,0],wall);
  box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],skirting);
@@ -272,15 +283,15 @@ function createLabEnvironment(){
  box('door lever',[.13,.035,.05],[1.51,1.06,-1.32],metal);
  box('door stainless kick plate',[.72,.23,.012],[1.86,.27,-1.337],metal);
  // Side observation glazing is opaque/muted to avoid fake interiors and costly transparency.
- box('side observation frame',[.055,1.02,1.85],[-3.46,1.76,.23],trim);
- box('side observation glass',[.035,.89,1.72],[-3.418,1.76,.23],glazing);
- box('side window mullion',[.035,.89,.041],[-3.394,1.76,.23],trim);
- box('side observation sill',[.12,.055,1.86],[-3.40,1.23,.23],metal);
+ box('side observation frame',[.075,1.06,1.88],[-3.455,1.76,.23],trim);
+ box('side observation glass',[.028,.89,1.70],[-3.402,1.76,.23],glazing);
+ box('side window mullion',[.045,.89,.048],[-3.382,1.76,.23],trim);
+ box('side observation sill',[.17,.055,1.88],[-3.38,1.23,.23],metal);
  createBiobankPlaque(room);
  // Wall-mounted diffuse fixtures and a modest rear work surface, without extra instruments.
- for(const x of [-2.30,1.65]){
-  box('linear light housing',[1.25,.105,.085],[x,2.89,-1.397],trim);
-  box('linear light diffuser',[1.18,.061,.018],[x,2.89,-1.345],diffuser);
+ for(const x of [-2.45,1.65]){
+  box('linear light housing',[1.30,.098,.12],[x,2.76,-1.383],trim);
+  box('linear light diffuser',[1.23,.065,.025],[x,2.76,-1.309],diffuser);
  }
  box('illustrative stainless worktop',[1.32,.048,.61],[-2.12,.94,-.97],metal);
  box('worktop rear splashback',[1.29,.115,.035],[-2.12,1.013,-1.25],metal);
@@ -293,11 +304,11 @@ function createLabEnvironment(){
  box('cabinet recessed lower trim',[1.12,.032,.018],[-2.12,.155,-.728],trim);
  // Mat contact shadows with a small local procedural texture, no external files.
  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
- const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.42)');g.addColorStop(.55,'rgba(23,41,43,.22)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+ const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.55)');g.addColorStop(.43,'rgba(23,41,43,.34)');g.addColorStop(.75,'rgba(23,41,43,.09)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
  const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
  const shadow=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
  plane('freezer floor contact',[1.5,1.35],[0,.057,0],[-Math.PI/2,0,0],shadow);
- plane('camera floor contact',[.62,.62],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
+ plane('camera floor contact',[.73,.73],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
  return room;
 }
 function createScene() {
