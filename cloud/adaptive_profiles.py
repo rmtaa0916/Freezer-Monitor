@@ -50,4 +50,21 @@ def reconcile(results):
     if any(np.max(np.linalg.norm(a-b,axis=1))>4 for _,a in good for _,b in good):
         return dict(out,reason='PROFILE_CONFLICT',matched_profiles=len(good))
     best=max((r for r,_ in good),key=lambda r:r['score'])
+    # Geometry agreement cannot resolve contradictory digit evidence. Keep the
+    # localization diagnostic, but prevent score selection from hiding a vote.
+    candidates=[];conflict=False
+    for r,_ in good:
+        digit=r.get('digit_shadow',{})
+        if digit.get('conflict') is True or digit.get('reason') in ('CROP_CONFLICT','PROFILE_DIGIT_CONFLICT'):
+            conflict=True
+        if digit.get('status')=='DIGIT_SHADOW_CANDIDATE':
+            n=digit.get('candidate')
+            if type(n) is not int or not -99<=n<=0:
+                candidates.append(None)
+            else:
+                candidates.append(n)
+    if conflict or None in candidates or len(set(candidates))>1:
+        best=dict(best,digit_shadow=dict(status='DIGIT_SHADOW_UNCERTAIN',
+                  reason='PROFILE_DIGIT_CONFLICT',shadow_only=True,
+                  validated=False,reading=None,candidate=None))
     return dict(best,matched_profiles=len(good),shadow_only=True,reading=None,validated=False)

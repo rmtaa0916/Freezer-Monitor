@@ -32,3 +32,9 @@ class Tests(unittest.TestCase):
         self.assertIsNone(consensus([self.obs('a'),self.obs('b',localized=False)])['candidate'])
     def test_bad_image(self):
         self.assertEqual(inspect_rectified(np.zeros((5,5),np.uint8))['reason'],'INVALID_RECTIFIED_FRAME')
+    def test_conflicting_third_frame_vetoes_two_agreeing_frames(self):
+        for reason in ('CROP_CONFLICT','PROFILE_DIGIT_CONFLICT'):
+            third=self.obs('c',result=dict(status='DIGIT_SHADOW_UNCERTAIN',candidate=None,reason=reason))
+            r=consensus([self.obs('a'),self.obs('b'),third])
+            self.assertEqual(r['reason'],'FRAME_CONFLICT')
+            self.assertIsNone(r['candidate'])

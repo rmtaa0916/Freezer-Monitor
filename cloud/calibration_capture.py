@@ -4,7 +4,7 @@ import hashlib
 import os
 import subprocess
 import time
-from monitor_readiness import freshness_candidate, session_readiness
+from monitor_readiness import freshness_candidate, session_readiness, parse_clock
 from display_diagnostics import decode_gray, inspect_gray
 from capture_metadata import jpeg_metadata
 from alignment_telemetry import alignment_summary
@@ -30,7 +30,17 @@ def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
                    and type(candidate) is int and 0<=candidate<=99)
         evaluated.append((frame,diag,fresh,qualified,candidate))
     if shadow_frames is not None:
-        shadow_frames.extend(x[0] for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK")
+        eligible=[x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"]
+        try:
+            clocks=[parse_clock(x[1].get("clock_candidate")) for x in eligible]
+        except (ValueError,TypeError,OverflowError):
+            clocks=None
+        # Distinct JPEG bytes alone do not establish distinct camera observations.
+        # Reject the whole shadow sequence on repeated, reversed or widely spaced
+        # camera clocks. Legacy selection below keeps its existing behavior.
+        if clocks is not None and all(b>a for a,b in zip(clocks,clocks[1:])) and (
+                not clocks or clocks[-1]-clocks[0]<=4):
+            shadow_frames.extend(x[0] for x in eligible)
     good=[x for x in evaluated if x[3]]
     conflict=len({x[4] for x in good})>1
     pool=good or [x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"] or evaluated

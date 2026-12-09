@@ -1,6 +1,6 @@
 """Rectified seven-segment evidence. Offline candidate only; never a reading."""
 import numpy as np
-from digit_candidate import recognize_pair
+from digit_candidate import recognize_pair,classify
 LEFT=(366,127,375,138)
 RIGHT=(375,127,383,138)
 SIGN=(359,127,366,138)
@@ -20,10 +20,26 @@ def sign_evidence(a):
     if int(np.sum(row>=background+35))<3:return 'SIGN_UNCERTAIN'
     if np.mean(surrounding>=background+35)>.25:return 'SIGN_UNCERTAIN'
     return 'MINUS_CANDIDATE'
-def inspect_rectified(a,recognizer=recognize_pair):
+def crop_diagnostics(a):
+    """Offline fit diagnostics; no hypotheses, pixels or temperature values."""
+    if not isinstance(a,np.ndarray) or a.dtype!=np.uint8 or a.shape!=(360,640):
+        raise ValueError('INVALID_RECTIFIED_FRAME')
+    result=[]
+    for dx,dy in OFFSETS:
+        row=dict(offset=[dx,dy])
+        for key,box,w in (('left',LEFT,9),('right',RIGHT,8)):
+            p=_crop(a,box,dx,dy)
+            q=classify(p.tobytes(),w,11)
+            lo,hi=np.percentile(p,[10,95])
+            row[key]=dict(status=q['status'],contrast=round(float(hi-lo),3),
+                          **{k:q[k] for k in ('fit_error','margin') if k in q})
+        result.append(row)
+    return result
+def inspect_rectified(a,recognizer=recognize_pair,*,fit_diagnostics=False):
     out=dict(status='DIGIT_SHADOW_UNCERTAIN',shadow_only=True,validated=False,reading=None,candidate=None)
     if not isinstance(a,np.ndarray) or a.dtype!=np.uint8 or a.shape!=(360,640):
         return dict(out,reason='INVALID_RECTIFIED_FRAME')
+    if fit_diagnostics:out['crop_diagnostics']=crop_diagnostics(a)
     sign=sign_evidence(a);out['sign_status']=sign
     if sign!='MINUS_CANDIDATE':return dict(out,reason='SIGN_UNCERTAIN')
     accepted=[]
@@ -51,6 +67,8 @@ def consensus(observations):
         if o.get('fresh') is not True or o.get('localized') is not True:return dict(out,reason='FRAME_NOT_ELIGIBLE')
         r=o.get('result',{})
         if not isinstance(r,dict):return out
+        if r.get('conflict') is True or r.get('reason') in ('CROP_CONFLICT','PROFILE_DIGIT_CONFLICT'):
+            return dict(out,reason='FRAME_CONFLICT')
         n=r.get('candidate')
         if r.get('status')=='DIGIT_SHADOW_CANDIDATE' and type(n) is int and -99<=n<=0:values.append(n)
     if len(set(values))>1:return dict(out,reason='FRAME_CONFLICT')

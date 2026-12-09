@@ -15,7 +15,7 @@ def _corr(a,b):
 def frame_features(frame):
     f=_plane(frame)
     return cv2.SIFT_create(nfeatures=800,contrastThreshold=.012,edgeThreshold=12).detectAndCompute(f,None)
-def locate(reference,frame,features=None,*,digit_diagnostics=False):
+def locate(reference,frame,features=None,*,digit_diagnostics=False,digit_fit_diagnostics=False):
     r=_plane(reference);f=_plane(frame)
     out=dict(status='PANEL_UNCERTAIN',shadow_only=True,validated=False,reading=None)
     def fail(reason):return dict(out,reason=reason)
@@ -56,5 +56,5 @@ def locate(reference,frame,features=None,*,digit_diagnostics=False):
     result=dict(out,status='SHADOW_PANEL_LOCALIZED',reason='CANDIDATE_ONLY',displacement_px=round(float(np.linalg.norm(delta)),2),digit_quad=digit.round(2).tolist())
     if digit_diagnostics:
         from adaptive_digit_shadow import inspect_rectified
-        result['digit_shadow']=inspect_rectified(rect)
+        result['digit_shadow']=inspect_rectified(rect,fit_diagnostics=digit_fit_diagnostics)
     return result
