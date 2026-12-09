@@ -38,6 +38,19 @@ class AlignmentTests(unittest.TestCase):
         self.assertEqual(r["status"],"ALIGNMENT_OK")
         self.assertAlmostEqual(r["scale"],1.03,places=2)
         self.assertAlmostEqual(r["angle"],1.5,places=1)
+    def test_moderate_camera_drift_recovers_without_relaxing_confidence(self):
+        for dx,dy in ((0,22),(28,20),(-28,-20),(0,28)):
+            with self.subTest(dx=dx,dy=dy):
+                r=locate(self.moved(dx,dy),self.ref)
+                self.assertEqual(r['status'],'ALIGNMENT_OK')
+                self.assertEqual((r['dx'],r['dy']),(dx,dy))
+                self.assertGreaterEqual(r['score'],.83)
+                self.assertGreaterEqual(min(r['anchor_scores']),.72)
+                self.assertGreaterEqual(r['margin'],.035)
+    def test_unrelated_panel_texture_rejected(self):
+        rng=np.random.default_rng(998)
+        frame=rng.integers(0,256,(HEIGHT,WIDTH),dtype=np.uint8)
+        self.assertEqual(locate(frame.tobytes(),self.ref)['status'],'ALIGNMENT_FAILED')
     def test_blank_and_large_displacement_rejected(self):
         for frame in (bytes(WIDTH*HEIGHT),self.moved(60,45)):
             self.assertEqual(locate(frame,self.ref)["status"],"ALIGNMENT_FAILED")

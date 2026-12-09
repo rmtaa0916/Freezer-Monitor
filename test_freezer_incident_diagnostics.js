@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(__dirname+'/freezer_integrated_check.gs','utf8');
+const start=source.indexOf('function freezerTrialDiagnosticReason_('),end=source.indexOf('function freezerTickAuditStep_(',start);
+const ctx=vm.createContext({});vm.runInContext(source.slice(start,end),ctx);
+const reason=ctx.freezerTrialDiagnosticReason_;
+const good={status:'INTEGRATED_CHECK_COMPLETE',diagnostics:{alignment:{status:'ALIGNMENT_OK'},recognition:{status:'ADVISORY_CANDIDATE'}},freshness:{status:'CLOCK_AGE_CANDIDATE_OK'}};
+assert.equal(reason(good,null),'NO_ERROR');
+const failed={...good,diagnostics:{alignment:{status:'ALIGNMENT_FAILED'}}};
+assert.equal(reason(failed,null),'ALIGNMENT_FAILED');
+assert.equal(reason({...failed,transport_recovered:true},null),'ALIGNMENT_FAILED');
+assert.equal(reason({...good,diagnostics:{status:'DIAGNOSTICS_UNAVAILABLE'}},null),'DISPLAY_DIAGNOSTICS_UNAVAILABLE');
+assert.equal(reason({...good,freshness:{status:'CLOCK_STALE'}},null),'CLOCK_STALE');
+assert.equal(reason({...good,diagnostics:{...good.diagnostics,recognition:{status:'DIGIT_PAIR_UNCERTAIN'}}},null),'DIGIT_PAIR_UNCERTAIN');
+assert.equal(reason({status:'FRAME_DECODE_FAILED',decoder_reason:'UPSTREAM_TIMEOUT'},'CAPTURE_UNAVAILABLE'),'UPSTREAM_TIMEOUT');
+assert.equal(reason({...good,transport_recovered:true},null),'NETWORK_RESPONSE_RECOVERED');
+assert.equal(reason(null,'NETWORK_RECOVERY_BUDGET_EXHAUSTED'),'NETWORK_RECOVERY_BUDGET_EXHAUSTED');
+console.log('Incident diagnostic reasons: 9 checks passed');
