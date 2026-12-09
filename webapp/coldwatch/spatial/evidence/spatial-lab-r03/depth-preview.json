@@ -1,0 +1,43 @@
+{
+  "mode": "CPU projection diagnostic, identical viewing pose with and without actual laboratory meshes; transparent contact shadows excluded; not native GPU quality",
+  "syntheticReading": "−82°C",
+  "sourceSha256": "810dbf9475e0fab6901ad7804df8f61afc356737e4738c3761e5c57838ffad57",
+  "views": [
+    {
+      "name": "before",
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 52,
+      "triangles": 5484,
+      "visiblePixels": 161524,
+      "navyPixels": 38792,
+      "whitePixels": 79152,
+      "depthWrites": 374263,
+      "file": "before.png",
+      "bytes": 31508,
+      "sha256": "affcc0fe769975db3c4e907c85c9a545d65896dbd5ae222603302bd5bb3af0d3"
+    },
+    {
+      "name": "after",
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 52,
+      "triangles": 5484,
+      "visiblePixels": 684000,
+      "navyPixels": 38792,
+      "whitePixels": 286822,
+      "depthWrites": 964581,
+      "file": "after.png",
+      "bytes": 33695,
+      "sha256": "f8da8401a3639b008435bd0409f61396d67762d156a6faa77ff51630351062cb"
+    }
+  ],
+  "errors": [],
+  "external": []
+}

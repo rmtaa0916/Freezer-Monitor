@@ -32,7 +32,7 @@ root.innerHTML = `
   </header>
   <main class="cw-stage" id="spatial-main" aria-label="Spatial freezer monitoring">
     <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
-    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA reference <span>•</span> Illustrative equipment view</p></div>
+    <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA reference <span>•</span> Illustrative laboratory layout</p></div>
     <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
     <div class="cw-hotspots" aria-label="Equipment hotspots"></div>
     <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
@@ -40,7 +40,7 @@ root.innerHTML = `
       <div class="cw-panel-content" id="cw-panel-content"></div>
     </aside>
     <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">TEMPERATURE <i>CAMERA ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small><div class="cw-live-facts"><div><span>Last check</span><b id="cw-check-age">—</b></div><div><span>Image delay</span><b id="cw-image-delay">—</b></div></div><small>Sign inferred from freezer context</small></div>
-    <div class="cw-instrument-label"><span>MODEL RENDER</span><b>HAIER / DW-86L728JA</b><small>Conceptual visualization · not a validated engineering model</small></div>
+    <div class="cw-instrument-label"><span>MODEL RENDER</span><b>HAIER / DW-86L728JA</b><small>Illustrative laboratory · not a measured facility</small></div>
     <div class="cw-axis-label" aria-hidden="true">OBSERVATION LAYER <span>01—05</span></div>
     <nav class="cw-workspaces" aria-label="Spatial workspaces"></nav>
     <div class="cw-view-controls" aria-label="Camera controls"><button type="button" data-cam="left" aria-label="Orbit left">←</button><button type="button" data-cam="up" aria-label="Orbit up">↑</button><button type="button" data-cam="down" aria-label="Orbit down">↓</button><button type="button" data-cam="right" aria-label="Orbit right">→</button><button type="button" data-cam="zoom-in" aria-label="Zoom in">+</button><button type="button" data-cam="zoom-out" aria-label="Zoom out">−</button><button type="button" data-cam="reset" aria-label="Reset camera view">⟲</button></div>
@@ -210,7 +210,7 @@ function createFreezer() {
 // Restored from the earlier prototype (975dd220), with reduced segments.
  // The camera position and housing are illustrative, not measured site geometry.
 function createObservationCamera(){
- const rig=new THREE.Group();rig.name='Illustrative freezer-facing camera rig';rig.position.set(1.30,0,1.13);
+ const rig=new THREE.Group();rig.name='Illustrative freezer-facing camera rig';rig.position.set(1.30,.05,1.13);
  const dark=makeSurface('#293841',.55,.12),steel=makeSurface('#a6b2b4',.38,.5),white=makeSurface('#e5eae8',.37,.05),glass=makeSurface('#254454',.19,.25);
  const add=(parent,name,g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.name=name;o.position.set(x,y,z);parent.add(o);return o;};
  add(rig,'pedestal foot',new THREE.CylinderGeometry(.19,.22,.06,24),dark,0,.035,0);
@@ -223,9 +223,43 @@ function createObservationCamera(){
  const lens=add(head,'CAMERA_LENS',new THREE.SphereGeometry(.069,20,12),dark,0,.03,.101);lens.scale.set(1,.94,.36);
  const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;
 }
+// Illustrative laboratory context only: no surveyed facility layout or live equipment state.
+function createLabEnvironment(){
+ const room=new THREE.Group();room.name='Illustrative cold-storage laboratory';scene.add(room);
+ const floor=makeSurface('#869b9c',.78,.03),wall=makeSurface('#c0d1d0',.84,.02),trim=makeSurface('#5b7378',.65,.1),seam=makeSurface('#8fa5a5',.85,.02),metal=makeSurface('#899da2',.47,.35),panel=makeSurface('#adbec0',.7,.06),diffuser=new THREE.MeshBasicMaterial({color:'#eaf5f3'});
+ const add=(name,geometry,material,position,rotation)=>{const m=new THREE.Mesh(geometry,material);m.name=name;m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.receiveShadow=true;room.add(m);return m;};
+ const box=(name,size,position,material)=>add(name,new THREE.BoxGeometry(...size),material,position);
+ const plane=(name,size,position,rotation,material)=>add(name,new THREE.PlaneGeometry(...size),material,position,rotation);
+ // Open-front cutaway: single-sided rear wall stays out of the way when orbiting behind it.
+ plane('seamless epoxy laboratory floor',[8,8,16,16],[0,.055,1],[-Math.PI/2,0,0],floor);
+ plane('washable rear wall',[7,3.1],[0,1.605,-1.45],[0,0,0],wall);
+ plane('washable side return',[3.8,3.1],[-3.5,1.605,.45],[0,Math.PI/2,0],wall);
+ box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],trim);
+ box('side coved skirting',[.035,.12,3.8],[-3.47,.115,.45],trim);
+ for(const x of [-2.5,-1.25,1.25,2.5])box('subtle wall panel seam',[.009,2.86,.01],[x,1.64,-1.442],seam);
+ // Wall-mounted diffuse fixtures and a modest rear work surface, without extra instruments.
+ for(const x of [-1.65,1.65]){
+  box('linear light housing',[1.25,.105,.085],[x,2.73,-1.397],trim);
+  box('linear light diffuser',[1.18,.061,.018],[x,2.73,-1.345],diffuser);
+ }
+ box('illustrative stainless worktop',[1.22,.06,.54],[-1.78,.94,-.97],metal);
+ box('under-counter cabinet',[1.1,.82,.47],[-1.78,.49,-.98],panel);
+ box('cabinet toe kick',[1.04,.07,.43],[-1.78,.11,-.99],trim);
+ box('cabinet door seam',[.012,.70,.012],[-1.78,.51,-.74],seam);
+ box('cabinet pull left',[.19,.025,.025],[-2.02,.79,-.73],metal);
+ box('cabinet pull right',[.19,.025,.025],[-1.54,.79,-.73],metal);
+ // Mat contact shadows with a small local procedural texture, no external files.
+ const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
+ const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.42)');g.addColorStop(.55,'rgba(23,41,43,.22)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+ const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
+ const shadow=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
+ plane('freezer floor contact',[1.5,1.35],[0,.057,0],[-Math.PI/2,0,0],shadow);
+ plane('camera floor contact',[.62,.62],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
+ return room;
+}
 function createScene() {
-  scene = new THREE.Scene(); scene.background = new THREE.Color('#091116');
-  scene.fog = new THREE.FogExp2('#091116', .027);
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#637b80');
+  scene.fog = new THREE.FogExp2('#637b80', .014);
   camera = new THREE.PerspectiveCamera(38, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
   const initial=WORKSPACES[0];camera.position.set(...initial.position);
   quality=chooseQuality({width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)});
@@ -235,13 +269,9 @@ function createScene() {
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
   const hemi = new THREE.HemisphereLight('#e4ebec', '#303b43', 2.15); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fff9ef', 2.8); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
-  rimLight = new THREE.PointLight('#83c6d2', 15, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
-  gridLight = new THREE.PointLight('#258992', 10, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), makeSurface('#121c21', .58, .36)); floor.rotation.x = -Math.PI / 2; floor.position.y = -.012; floor.receiveShadow = true; scene.add(floor);
-  const grid = new THREE.GridHelper(28, 56, '#2c686b', '#203438'); grid.position.y = -.004; grid.material.transparent = true; grid.material.opacity = .23; scene.add(grid);
-  const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.17, .11, 80), makeSurface('#202d31', .31, .72)); platform.position.set(0, .02, 0); platform.receiveShadow = true; platform.castShadow = true; platformMaterial = platform.material; scene.add(platform);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, .014, 8, 100), new THREE.MeshBasicMaterial({ color: '#4caaac', transparent: true, opacity: .72 })); ring.rotation.x = Math.PI / 2; ring.position.y = .083; scene.add(ring);
-  const smallRing = new THREE.Mesh(new THREE.TorusGeometry(1.28, .006, 6, 100), new THREE.MeshBasicMaterial({ color: '#42797b', transparent: true, opacity: .34 })); smallRing.rotation.x = Math.PI / 2; smallRing.position.y = .004; scene.add(smallRing);
+  rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
+  gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
+  createLabEnvironment();
   createFreezer();createObservationCamera();displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
   controls.addEventListener('change', invalidate);
