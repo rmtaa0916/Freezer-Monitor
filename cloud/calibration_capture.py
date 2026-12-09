@@ -5,6 +5,7 @@ import subprocess
 import time
 from monitor_readiness import freshness_candidate, session_readiness
 from display_diagnostics import decode_gray, inspect_gray
+from capture_metadata import jpeg_metadata
 from panel_alignment import make_reference, reference_parts
 from live_frame_check import check_frame, capture, extract_calibration_jpeg, extract_calibration_frames, FrameDecodeError
 
@@ -67,6 +68,9 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
            "diagnostics":diagnostics,"freshness":freshness,
            "session":session_readiness(data,key),"status":"CALIBRATION_SAMPLE_READY",
            "purpose":"manual_calibration_only"}
+    metadata=jpeg_metadata(sample)
+    if metadata["status"]=="JPEG_DIMENSIONS_OBSERVED":
+        print("CAPTURE_JPEG_DIMENSIONS width="+str(metadata["width"])+" height="+str(metadata["height"])+" bytes="+str(metadata["jpeg_bytes"]),flush=True)
     if include_image:
         reply["image_b64"]=base64.b64encode(sample).decode("ascii")
     return reply
