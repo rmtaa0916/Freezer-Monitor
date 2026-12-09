@@ -5,7 +5,7 @@ import {EQUIPMENT_ACTIONS,registerEquipmentActions,pickEquipmentAction} from '..
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const a=source.indexOf('function addBox('),b=source.indexOf('function createScene()',a);
-const ctx={createLinearGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},createRadialGradient:()=>({addColorStop(){}})};
+const ctx={scale(x,y){assert.equal(x,1.25);assert.equal(y,1.25);},createLinearGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},createRadialGradient:()=>({addColorStop(){}})};
 const doc={createElement:()=>({width:0,height:0,getContext:()=>ctx})};
 const scene=new Function('THREE','document','let scene=new THREE.Scene(),quality={shadows:false},solidMeshes=[],freezer,displayCanvas,displayContext,displayTexture;function updateDisplay(){};'+source.slice(a,b)+';createFreezer();createObservationCamera();createLabEnvironment();scene.updateMatrixWorld(true);return scene;')(THREE,doc);
 const {surfaces,anchors}=registerEquipmentActions(scene);

@@ -55,7 +55,7 @@ window.drawView=name=>{
  }
  ctx.putImageData(img,0,0);let visible=0,navy=0,white=0;for(let i=0;i<depth.length;i++)if(Number.isFinite(depth[i])){visible++;const q=i*4;const r=pixels[q],g=pixels[q+1],b=pixels[q+2];if(b>r*1.25&&b>g*1.12&&r<100)navy++;if(r>160&&g>160&&b>160)white++;}
  return{name,dimensionsM:size.toArray(),meshes:list.length,triangles,visiblePixels:visible,navyPixels:navy,whitePixels:white,depthWrites:drawn};
-};window.plaque=room.getObjectByName('BIOBANK lettering and mounting detail').material.map.image.toDataURL('image/png');window.previewReady=true;
+};const plaqueCanvas=room.getObjectByName('BIOBANK lettering and mounting detail').material.map.image;window.logoQuality={width:plaqueCanvas.width,height:plaqueCanvas.height,smoothing:plaqueCanvas.getContext('2d').imageSmoothingQuality};window.plaque=plaqueCanvas.toDataURL('image/png');window.previewReady=true;
 `+'</script></body></html>';
 const preview=join(scratch,'preview.html');await writeFile(preview,html);
 let browser;
@@ -65,14 +65,14 @@ try{
  const page=await ctx.newPage(),errors=[],external=[];
  page.on('pageerror',e=>errors.push(e.message));await ctx.route('**/*',r=>{const u=r.request().url();if(/^(file:|data:|blob:|about:)/.test(u))return r.continue();external.push(u);return r.abort();});
  await page.goto(pathToFileURL(preview).href,{waitUntil:'domcontentloaded',timeout:15000});await page.waitForFunction(()=>window.previewReady,null,{timeout:10000});
- const draws=await page.evaluate(()=>window.logoDraws);assert.equal(draws.length,1);assert(Math.abs(draws[0][0]+draws[0][2]/2-768)<.01&&draws[0][3]>200);const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
+ const draws=await page.evaluate(()=>window.logoDraws);assert.equal(draws.length,1);assert(Math.abs(draws[0][0]+draws[0][2]/2-768)<.01&&Math.abs(draws[0][2]-440)<.01&&Math.abs(draws[0][3]/draws[0][2]-115/201)<.00001&&draws[0][1]+draws[0][3]<418);const logoQuality=await page.evaluate(()=>window.logoQuality);assert.deepEqual(logoQuality,{width:1920,height:800,smoothing:'high'});const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
  for(const name of ['after']){
  const f=await page.evaluate(n=>window.drawView(n),name);
  assert(f.visiblePixels>20000&&f.navyPixels>500&&f.whitePixels>4000&&f.triangles<12000,JSON.stringify(f));
  const path=join(evidence,name+'.png');await page.screenshot({path,timeout:10000});const png=await readFile(path);views.push({...f,file:name+'.png',bytes:png.length,sha256:hash(png)});
  }
  assert.equal(errors.length,0,errors.join('|'));assert.equal(external.length,0,external.join('|'));
- await writeFile(join(evidence,'depth-preview.json'),JSON.stringify({mode:'CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality',syntheticReading:'−82°C',sourceSha256:hash(source),logoSha256:hash(logo),logoDraws:draws,views,errors,external},null,2)+'\n');
+ await writeFile(join(evidence,'depth-preview.json'),JSON.stringify({mode:'CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality',syntheticReading:'−82°C',sourceSha256:hash(source),logoSha256:hash(logo),logoDraws:draws,logoQuality,views,errors,external},null,2)+'\n');
  console.log('DEPTH_PREVIEW_PASS',views.map(f=>f.name+':'+f.visiblePixels+'/'+f.navyPixels+'/'+f.whitePixels).join(' '));
  await ctx.close();
 }finally{await browser?.close();await rm(scratch,{recursive:true,force:true});}
