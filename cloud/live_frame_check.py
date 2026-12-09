@@ -20,14 +20,21 @@ ACTION = "/app/v2/miotspec/action"
 
 class CaptureSession(ReadOnlySession):
     # Permit exactly one known HLS start operation, only after device identity pin.
-    def __init__(self,profile,did,**kwargs):
+    def __init__(self,profile,did,*,video_attribute=2,**kwargs):
+        if type(video_attribute) is not int or video_attribute not in (1,2):
+            raise ValueError('STREAM_ATTRIBUTE_REJECTED')
         super().__init__(profile,**kwargs)
         self.did=did
+        self.video_attribute=video_attribute
         self.started=False
     def _request(self,method,path,**kwargs):
         if path!=ACTION:
             return super()._request(method,path,**kwargs)
-        if self.started or method!="POST" or kwargs.get("json_body")!={"params":{"did":self.did,"siid":7,"aiid":1,"in":[2]}}:
+        body=kwargs.get('json_body')
+        params=body.get('params') if isinstance(body,dict) else None
+        values=params.get('in') if isinstance(params,dict) else None
+        if (type(values) is not list or len(values)!=1 or type(values[0]) is not int or
+            self.started or method!="POST" or body!={"params":{"did":self.did,"siid":7,"aiid":1,"in":[self.video_attribute]}}):
             raise ValueError("ACTION_NOT_ALLOWED")
         self.started=True
         kwargs["retry_on_401"]=False
@@ -164,10 +171,12 @@ def extract_frame(url,runner=subprocess.run):
     frame=extract_jpeg(url,runner)
     return {"jpeg_bytes":len(frame),"fingerprint":hashlib.sha256(frame).hexdigest()[:16]}
 
-def capture(payload,did,decoder=extract_frame):
+def capture(payload,did,decoder=extract_frame,*,video_attribute=2):
+    if type(video_attribute) is not int or video_attribute not in (1,2):
+        raise ValueError('STREAM_ATTRIBUTE_REJECTED')
     auth=AuthData.load(payload)
     profile=SimpleNamespace(require_auth=lambda:auth)
-    with CaptureSession(profile,did,region="sg",timeout=12) as session:
+    with CaptureSession(profile,did,video_attribute=video_attribute,region="sg",timeout=12) as session:
         api=CloudApi(session)
         devices,dids=candidate_inventory(api)
         device=devices.get(did,{})
@@ -175,7 +184,7 @@ def capture(payload,did,decoder=extract_frame):
             raise ValueError("TARGET_IDENTITY_MISMATCH")
         if device.get("online") is not True:
             raise ValueError("TARGET_OFFLINE")
-        result=api.call_action(did,7,1,[2])
+        result=api.call_action(did,7,1,[video_attribute])
         if str(result.get("did",did))!=did:
             raise ValueError("TARGET_IDENTITY_MISMATCH")
         return decoder(trusted_hls(result))

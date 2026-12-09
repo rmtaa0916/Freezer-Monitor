@@ -16,7 +16,10 @@ MAX_AGE_MS = 120000
 RECEIPT_TTL_MS = 300000
 
 class RequestReceipts:
-    def __init__(self, clock=None, capacity=16):
+    def __init__(self, clock=None, capacity=16, *, purpose='integrated'):
+        if purpose not in ('integrated','source_quality'):
+            raise ValueError('RECEIPT_PURPOSE_REJECTED')
+        self.purpose=purpose
         self.clock = clock or (lambda: int(time.time()*1000))
         self.capacity = capacity
         self.lock = threading.Lock()
@@ -64,7 +67,8 @@ class RequestReceipts:
             if len(self.entries)>=self.capacity:
                 return 503, {"status":"RECEIPT_CAPACITY","request_id":rid}
             self.entries[rid]={"state":"RUNNING","digest":digest}
-        print("INTEGRATED_REQUEST_START id="+rid,flush=True)
+        prefix='SOURCE_QUALITY' if self.purpose=='source_quality' else 'INTEGRATED'
+        print(prefix+"_REQUEST_START id="+rid,flush=True)
         try:
             result=operation()
             if not isinstance(result,dict):
@@ -74,14 +78,18 @@ class RequestReceipts:
             # snapshot may be retained only as a bounded verified JPEG.
             metadata=dict(result)
             if "image_b64" in metadata:
-                if data.get("include_snapshot") is not True:
+                opted_in=(data.get('intent')=='compare-source-quality' if self.purpose=='source_quality'
+                          else data.get('include_snapshot') is True)
+                expected_status=('SOURCE_QUALITY_SAMPLE_READY' if self.purpose=='source_quality'
+                                 else 'INTEGRATED_CHECK_COMPLETE')
+                if not opted_in:
                     raise ValueError("RECEIPT_RESULT_REJECTED")
                 image=metadata.pop("image_b64")
                 try:
                     if not isinstance(image,str) or len(image)>1333336:
                         raise ValueError()
                     jpeg=base64.b64decode(image,validate=True)
-                    if (result.get("status")!="INTEGRATED_CHECK_COMPLETE" or
+                    if (result.get("status")!=expected_status or
                         not 4<=len(jpeg)<=1000000 or len(jpeg)!=result.get("jpeg_bytes") or
                         not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9") or
                         hashlib.sha256(jpeg).hexdigest()[:16]!=result.get("fingerprint")):
@@ -96,9 +104,9 @@ class RequestReceipts:
         except Exception:
             with self.lock:
                 self.entries[rid].update(state="FAILED",finished=self.clock())
-            print("INTEGRATED_REQUEST_FAILED id="+rid,flush=True)
+            print(prefix+"_REQUEST_FAILED id="+rid,flush=True)
             return 409, {"status":"REQUEST_FAILED","request_id":rid}
         with self.lock:
             self.entries[rid].update(state="COMPLETE",finished=self.clock(),result=result)
-        print("INTEGRATED_REQUEST_COMPLETE id="+rid,flush=True)
+        print(prefix+"_REQUEST_COMPLETE id="+rid,flush=True)
         return 200, result
