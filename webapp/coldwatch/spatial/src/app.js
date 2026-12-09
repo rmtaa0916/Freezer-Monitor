@@ -7,6 +7,7 @@ import { chooseQuality } from './performance/quality.js';
 import { createRenderMetrics } from './performance/render-metrics.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
 import { chooseHotspotPosition } from './hud/hotspot-layout.js';
+import { EQUIPMENT_ACTIONS, registerEquipmentActions, pickEquipmentAction } from './hud/equipment-actions.js';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -34,7 +35,7 @@ root.innerHTML = `
     <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
     <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA reference <span>•</span> Illustrative laboratory layout</p></div>
     <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
-    <div class="cw-hotspots" aria-label="Equipment hotspots"></div>
+    <div class="cw-hotspots" aria-label="Monitoring actions"></div>
     <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
       <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
       <div class="cw-panel-content" id="cw-panel-content"></div>
@@ -88,12 +89,7 @@ if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
   try { new PerformanceObserver(list => { for (const item of list.getEntries()) longTasks.push({ startTime: item.startTime, duration: item.duration }); }).observe({ type: 'longtask', buffered: true }); } catch { /* Long task timing is optional. */ }
 }
 
-const hotspotSpecs = [
-  { id: 'display', label: 'Advisory display', position: [0.06, 1.36, 0.57], workspace: 'telemetry', detail: 'The rendering mirrors only the latest readable two-digit observation. It does not control the freezer.' },
-  { id: 'door', label: 'Outer door', position: [-0.46, 1.08, 0.54], workspace: 'inspect', detail: 'Conceptual external door and seal area. Door state is not reported by the monitoring system.' },
-  { id: 'camera', label: 'Saved camera view', position: [0.49, 1.55, 0.55], workspace: 'inspect', detail: 'The dashboard may provide a saved snapshot. Its timestamp and freshness remain explicit.' },
-  { id: 'base', label: 'Equipment base', position: [0.27, 0.27, 0.54], workspace: 'overview', detail: 'External support geometry is illustrative. No compressor, chamber or internal hardware is shown as live telemetry.' },
-];
+const hotspotSpecs = EQUIPMENT_ACTIONS;
 
 function setWorkspaceNav() {
   workspaceNav.innerHTML = WORKSPACES.map(w => `<button type="button" class="cw-workspace ${w.id === activeWorkspace ? 'is-active' : ''}" data-workspace="${w.id}" aria-label="${w.name}" aria-current="${w.id === activeWorkspace ? 'page' : 'false'}"><span class="cw-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon(w.id)}</svg></span><span class="cw-nav-text">${w.name}</span><small>${w.index}</small></button>`).join('');
@@ -198,12 +194,6 @@ function createFreezer() {
   const logo=new THREE.Mesh(new THREE.PlaneGeometry(.143,.054),new THREE.MeshBasicMaterial({map:logoTexture}));
   logo.name='reference nameplate';logo.position.set(-.337,1.884,.446);group.add(logo);
   scene.add(group);freezer=group;
-  for (const spec of hotspotSpecs) {
-    const marker = new THREE.Mesh(new THREE.SphereGeometry(.055, 14, 10), new THREE.MeshBasicMaterial({ color: '#a6d3d1', transparent: true, opacity: .82 }));
-    marker.position.set(...spec.position); marker.userData.hotspot = spec.id; group.add(marker); hotspotObjects.set(spec.id, marker);
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-    hit.position.copy(marker.position); hit.userData.hotspot = spec.id; group.add(hit); selectableObjects.push(hit);
-  }
   updateDisplay();
 }
 
@@ -272,7 +262,9 @@ function createScene() {
   rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
   gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   createLabEnvironment();
-  createFreezer();createObservationCamera();displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  createFreezer();createObservationCamera();
+  const actions=registerEquipmentActions(scene);selectableObjects.push(...actions.surfaces);for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
+  displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
   controls.addEventListener('change', invalidate);
   window.addEventListener('resize', onResize, { passive: true });
@@ -336,7 +328,7 @@ function onPointerUp(event) {
   pointerStart = null; if (!camera || !selectableObjects.length) return; const rect = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
-  const selected = raycaster.intersectObjects(selectableObjects, false)[0]?.object?.userData?.hotspot;
+  const selected = pickEquipmentAction(raycaster,selectableObjects);
   if (selected) showHotspot(selected);
 }
 
@@ -350,12 +342,12 @@ function positionHotspots() {
     .filter(box => box.right > box.left && box.bottom > box.top);
   const placed = [];
   for (const spec of hotspotSpecs) {
-    const marker = hotspotObjects.get(spec.id); const world = marker.getWorldPosition(new THREE.Vector3());
+    const marker = hotspotObjects.get(spec.id); if(!marker)continue;const world = marker.getWorldPosition(new THREE.Vector3());
     const screen = world.clone().project(camera); const x = (screen.x + 1) * .5 * rect.width; const y = (-screen.y + 1) * .5 * rect.height;
     let visible = screen.z > -1 && screen.z < 1 && x > 10 && x < rect.width - 10 && y > 10 && y < rect.height - 10;
     if (visible) {
       const direction = world.clone().sub(camera.position).normalize(); hotspotOcclusionRaycaster.set(camera.position, direction); hotspotOcclusionRaycaster.far = camera.position.distanceTo(world) - .08;
-      visible = hotspotOcclusionRaycaster.intersectObjects(solidMeshes, false).length === 0;
+      visible = !hotspotOcclusionRaycaster.intersectObjects(selectableObjects,false).some(hit=>hit.object.userData.hotspot!==spec.id);
     }
     let label = hotspotLabels.get(spec.id);
     if (!label) { label = document.createElement('button'); label.type = 'button'; label.className = 'cw-hotspot'; label.dataset.hotspot = spec.id; label.textContent = spec.label; label.addEventListener('click', () => showHotspot(spec.id)); $('.cw-hotspots').append(label); hotspotLabels.set(spec.id, label); }
@@ -371,8 +363,10 @@ function positionHotspots() {
 
 function showHotspot(id) {
   const spec = hotspotSpecs.find(item => item.id === id); if (!spec) return;
-  navigate(spec.workspace);
-  setTimeout(() => { const el = root.querySelector(`[data-hotspot="${CSS.escape(id)}"]`); if (el) el.focus({ preventScroll: true }); }, reducedMotion.matches ? 0 : 750);
+  // Camera selection exposes evidence directly, without orbiting away from the selected object.
+  navigate(spec.workspace,{noCamera:id==='camera'});
+  const destination=id==='camera'?$('#cw-camera-inspection'):panel.querySelector('.cw-range-controls');
+  if(destination){destination.setAttribute('tabindex','-1');destination.focus({preventScroll:true});if(innerWidth<=760)destination.scrollIntoView({block:'start',behavior:reducedMotion.matches?'instant':'smooth'});}
 }
 
 function navigate(id, options = {}) {
@@ -456,7 +450,7 @@ function renderSavedCamera(){
   return state.valid ? `<div class="cw-snapshot"><div class="cw-camera-viewport ${cameraZoom?'is-zoomed':''}"><img alt="Saved freezer-facing camera image" src="data:image/jpeg;base64,${snap.base64}"></div><span>${esc(state.label)} · ${esc(fmtTime(snap.captureAt || snap.updatedAt))}</span><div class="cw-camera-actions"><button type="button" class="cw-mode-button" id="cw-camera-zoom" aria-pressed="${cameraZoom}">Zoom panel</button><button type="button" class="cw-mode-button" id="cw-full-image">Full saved image</button></div></div>` : '<div class="cw-no-snapshot"><span>◉</span><strong>No saved image</strong><small>Snapshot capture remains part of the existing dashboard feed.</small></div>';
 }
 function renderInspect() {
-  return `<div class="cw-inspection-intro">External equipment visualization. Hotspots identify visible reference areas and monitoring context.</div>${renderSavedCamera()}<div class="cw-hotspot-list">${hotspotSpecs.map(h => `<button type="button" data-hotspot="${h.id}"><span>${esc(h.label)}</span><small>${esc(h.detail)}</small></button>`).join('')}</div><div class="cw-model-note">Haier DW-86L728JA · illustrative exterior, not live equipment state.</div>`;
+  return `<section id="cw-camera-inspection" aria-label="Freezer camera inspection"><div class="cw-section-caption"><span>FREEZER CAMERA</span><small>SAVED IMAGE</small></div>${renderSavedCamera()}</section><div class="cw-model-note">Haier DW-86L728JA · illustrative laboratory and camera placement, not live equipment state.</div>`;
 }
 let historyMode='all', historyPage=0, trendHours=24;
 function exportSpatialHistory(){
@@ -494,7 +488,7 @@ function renderReplay() {
 function updatePanel() {
   const workspace = WORKSPACES.find(w => w.id === activeWorkspace);
   $('#cw-panel-kicker').textContent = `${workspace.index} / ${activeWorkspace.toUpperCase()} VIEW`;
-  $('#cw-panel-title').textContent = ({ overview: 'At a glance', inspect: 'Equipment inspection', telemetry: 'Instrument history', alerts: 'Alert history', replay: 'Historical replay' })[activeWorkspace];
+  $('#cw-panel-title').textContent = ({ overview: 'At a glance', inspect: 'Camera inspection', telemetry: 'Instrument history', alerts: 'Alert history', replay: 'Historical replay' })[activeWorkspace];
   const renderers = { overview: renderOverview, inspect: renderInspect, telemetry: renderTelemetry, alerts: renderAlerts, replay: renderReplay };
   panel.innerHTML = renderers[activeWorkspace]();
   bindPanelControls();
@@ -530,7 +524,7 @@ function bindPanelControls() {
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); selectIndex(Math.max(0, Math.min(dashboard.rows.length - 1, index + (event.key === 'ArrowLeft' ? -1 : 1)))); }
     }));
   });
-  panel.querySelectorAll('[data-hotspot]').forEach(button => button.addEventListener('click', () => showHotspot(button.dataset.hotspot)));
+
   panel.querySelectorAll('[data-replay]').forEach(button => button.addEventListener('click', () => replayAction(button.dataset.replay)));
   const timeline = $('#cw-timeline'); if (timeline) timeline.addEventListener('input', () => { stopReplay(); replayIndex = Number(timeline.value); selectedRowIndex = replayIndex; selectedRow = dashboard.rows[replayIndex] || null; updateDisplay(selectedRow, selectedRow ? validObservation(selectedRow) : false); updatePanel(); announceReplay(); });
   const speed = $('#cw-replay-speed'); if (speed) speed.addEventListener('change', () => { if (replayPlaying) { stopReplay(); startReplay(); } });

@@ -1,0 +1,15 @@
+{
+  "actions": [
+    "display to telemetry",
+    "camera to saved-image inspection"
+  ],
+  "removed": [
+    "door",
+    "base",
+    "misplaced camera marker",
+    "decorative inspection buttons"
+  ],
+  "geometryUnchanged": true,
+  "nativeInteraction": "pending",
+  "candidateSha256": "2377b6410f42289ad76fbc63ffc186def3326599a31771fe6f402118f25c51cc"
+}
