@@ -1,0 +1,17 @@
+{
+  "synthetic_only": true,
+  "case_count": 120,
+  "baseline": {
+    "correct": 43,
+    "wrong": 0,
+    "rejected": 77
+  },
+  "shadow": {
+    "correct": 26,
+    "wrong": 0,
+    "rejected": 94
+  },
+  "negative_cases": 33,
+  "false_accept": 0,
+  "eligible_for_further_validation": false
+}
