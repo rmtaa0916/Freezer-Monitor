@@ -12,13 +12,16 @@ assert(start>=0&&end>start&&ds>=0&&de>ds);
 const scratch=await mkdtemp(join(root,'.haier-depth-preview-'));
 const evidence=join(root,process.env.HAIER_PREVIEW_DIR||'evidence/biobank-architecture-t01');await mkdir(evidence,{recursive:true});
 const hash=x=>createHash('sha256').update(x).digest('hex');
+const base=await readFile(join(root,'base/Index.html'),'utf8');const logo=base.match(/<span class="mark"><img src="([^"]+)"/)[1];
 const html='<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#111e29;color:#e9eef0;font:16px Arial}header{padding:18px 24px}h1{margin:0 0 6px;font-size:23px}p{margin:0;color:#b2c1cb}canvas{display:block;margin:auto}</style><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script></head><body><header><h1>Coldwatch | BIOBANK architecture</h1><p>CPU depth-buffer diagnostic — synthetic display; not WebGL or live telemetry</p></header><canvas width="900" height="760"></canvas><script type="module">'+
 `import * as THREE from 'three';
 let scene=new THREE.Scene(),quality={shadows:false},solidMeshes=[],hotspotSpecs=[],freezer,displayCanvas,displayContext,displayTexture;
 const dashboard={latest:{value:82},readingAvailable:true};function invalidate(){}
 `+source.slice(start,end)+source.slice(ds,de)+
 `
-createFreezer();createObservationCamera();const room=createLabEnvironment();scene.updateMatrixWorld(true);
+const emblem=new Image();emblem.alt='Lung Center of the Philippines emblem';emblem.src=${JSON.stringify(logo)};await emblem.decode();const shell=document.createElement('div');shell.className='console';shell.hidden=true;shell.innerHTML='<div class="signature"><span class="mark"></span></div>';shell.querySelector('.mark').append(emblem);document.body.append(shell);
+const draws=[];const oldDraw=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(...args){if(args[0]===emblem)draws.push(args.slice(1));return oldDraw.apply(this,args);};
+createFreezer();createObservationCamera();const room=createLabEnvironment();CanvasRenderingContext2D.prototype.drawImage=oldDraw;window.logoDraws=draws;scene.updateMatrixWorld(true);
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
 const camera=new THREE.PerspectiveCamera(35,W/H,.1,30);
 const light=new THREE.Vector3(-.45,.8,1).normalize();
@@ -62,14 +65,14 @@ try{
  const page=await ctx.newPage(),errors=[],external=[];
  page.on('pageerror',e=>errors.push(e.message));await ctx.route('**/*',r=>{const u=r.request().url();if(/^(file:|data:|blob:|about:)/.test(u))return r.continue();external.push(u);return r.abort();});
  await page.goto(pathToFileURL(preview).href,{waitUntil:'domcontentloaded',timeout:15000});await page.waitForFunction(()=>window.previewReady,null,{timeout:10000});
- const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
+ const draws=await page.evaluate(()=>window.logoDraws);assert.equal(draws.length,1);assert(Math.abs(draws[0][0]+draws[0][2]/2-768)<.01&&draws[0][3]>200);const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
  for(const name of ['after']){
  const f=await page.evaluate(n=>window.drawView(n),name);
  assert(f.visiblePixels>20000&&f.navyPixels>500&&f.whitePixels>4000&&f.triangles<12000,JSON.stringify(f));
  const path=join(evidence,name+'.png');await page.screenshot({path,timeout:10000});const png=await readFile(path);views.push({...f,file:name+'.png',bytes:png.length,sha256:hash(png)});
  }
  assert.equal(errors.length,0,errors.join('|'));assert.equal(external.length,0,external.join('|'));
- await writeFile(join(evidence,'depth-preview.json'),JSON.stringify({mode:'CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality',syntheticReading:'−82°C',sourceSha256:hash(source),views,errors,external},null,2)+'\n');
+ await writeFile(join(evidence,'depth-preview.json'),JSON.stringify({mode:'CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality',syntheticReading:'−82°C',sourceSha256:hash(source),logoSha256:hash(logo),logoDraws:draws,views,errors,external},null,2)+'\n');
  console.log('DEPTH_PREVIEW_PASS',views.map(f=>f.name+':'+f.visiblePixels+'/'+f.navyPixels+'/'+f.whitePixels).join(' '));
  await ctx.close();
 }finally{await browser?.close();await rm(scratch,{recursive:true,force:true});}

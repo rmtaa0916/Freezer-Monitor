@@ -217,24 +217,29 @@ function createObservationCamera(){
 }
 // Illustrative laboratory context only: no surveyed facility layout or live equipment state.
 function createBiobankPlaque(room){
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
+ const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=640;
  const ctx=canvas.getContext('2d');
- const silver=ctx.createLinearGradient(0,0,1024,256);
- silver.addColorStop(0,'#969da1');silver.addColorStop(.24,'#d8dcdd');silver.addColorStop(.48,'#a9afb1');silver.addColorStop(.76,'#edf0ef');silver.addColorStop(1,'#b2b7b9');
- ctx.fillStyle=silver;ctx.fillRect(0,0,1024,256);
- // Subtle horizontal brushing is deterministic and baked once.
- for(let y=0;y<256;y+=2){ctx.fillStyle=y%6===0?'rgba(255,255,255,.14)':'rgba(25,33,40,.035)';ctx.fillRect(0,y,1024,1);}
- ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.font='bold 112px Georgia, serif';
- ctx.fillStyle='#4f5961';ctx.fillText('BIOBANK',516,109,900);
- ctx.fillStyle='#102d62';ctx.fillText('BIOBANK',512,104,900);
- ctx.font='bold 25px Arial, sans-serif';ctx.fillStyle='#22282d';ctx.fillText('LUNG CENTER OF THE PHILIPPINES',512,200,950);
- for(const x of [19,1005])for(const y of [19,237]){ctx.fillStyle='#666f75';ctx.fillRect(x-4,y-4,9,9);ctx.fillStyle='#e5e8e7';ctx.fillRect(x-3,y-3,5,5);}
  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
- const backing=new THREE.Mesh(new THREE.BoxGeometry(1.67,.42,.018),makeSurface('#aeb5b7',.42,.36));
- backing.name='BIOBANK brushed-metal plaque';backing.position.set(-1.57,2.31,-1.422);room.add(backing);
- const face=new THREE.Mesh(new THREE.PlaneGeometry(1.65,.405),new THREE.MeshBasicMaterial({map:tex}));
- face.name='BIOBANK lettering and mounting detail';face.position.set(-1.57,2.31,-1.411);room.add(face);
+ const emblem=document.querySelector?.('.console .signature .mark img[alt="Lung Center of the Philippines emblem"]');
+ const paint=()=>{
+  const silver=ctx.createLinearGradient(0,0,1536,640);
+  silver.addColorStop(0,'#969da1');silver.addColorStop(.24,'#d8dcdd');silver.addColorStop(.48,'#a9afb1');silver.addColorStop(.76,'#edf0ef');silver.addColorStop(1,'#b2b7b9');
+  ctx.fillStyle=silver;ctx.fillRect(0,0,1536,640);
+  for(let y=0;y<640;y+=3){ctx.fillStyle=y%9===0?'rgba(255,255,255,.11)':'rgba(25,33,40,.035)';ctx.fillRect(0,y,1536,1);}
+  if(emblem?.complete&&emblem.naturalWidth){const ratio=Math.min(360/emblem.naturalWidth,325/emblem.naturalHeight),w=emblem.naturalWidth*ratio,h=emblem.naturalHeight*ratio;ctx.drawImage(emblem,768-w/2,22+(325-h)/2,w,h);}
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold 75px Georgia, serif';ctx.fillStyle='#4e5962';ctx.fillText('LUNG CENTER OF THE PHILIPPINES',771,423,1440);
+  ctx.fillStyle='#10356f';ctx.fillText('LUNG CENTER OF THE PHILIPPINES',768,418,1440);
+  ctx.font='bold 58px Arial, sans-serif';ctx.fillStyle='#20252a';ctx.fillText('BIOBANKING FACILITY',768,548,1390);
+  for(const x of [22,1514])for(const y of [22,618]){ctx.fillStyle='#666f75';ctx.fillRect(x-5,y-5,11,11);ctx.fillStyle='#e5e8e7';ctx.fillRect(x-4,y-4,7,7);}
+  tex.needsUpdate=true;
+ };
+ paint();
+ if(emblem&&!emblem.complete)emblem.addEventListener('load',()=>{paint();invalidate();},{once:true});
+ const backing=new THREE.Mesh(new THREE.BoxGeometry(1.98,.825,.018),makeSurface('#aeb5b7',.42,.36));
+ backing.name='BIOBANK brushed-metal plaque';backing.position.set(-1.65,2.14,-1.422);room.add(backing);
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(1.96,.8167),new THREE.MeshBasicMaterial({map:tex}));
+ face.name='BIOBANK lettering and mounting detail';face.position.set(-1.65,2.14,-1.411);room.add(face);
  return face;
 }
 function createLabEnvironment(){
