@@ -1,0 +1,99 @@
+{
+  "synthetic_only": true,
+  "prior_correct": 1,
+  "refined_correct": 5,
+  "cases": [
+    {
+      "expected": [
+        -76,
+        8,
+        1.14,
+        4.5
+      ],
+      "prior_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "prior_score": 0.3236,
+      "prior_error": 5.673,
+      "status": "SHADOW_GEOMETRY_CANDIDATE",
+      "score": 0.9975,
+      "error": 0.0,
+      "ms": 108.68
+    },
+    {
+      "expected": [
+        -72,
+        8,
+        1.1,
+        0
+      ],
+      "prior_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "prior_score": 0.4199,
+      "prior_error": 1.539,
+      "status": "SHADOW_GEOMETRY_CANDIDATE",
+      "score": 0.9972,
+      "error": 0.0,
+      "ms": 118.03
+    },
+    {
+      "expected": [
+        -76,
+        12,
+        0.92,
+        -4.5
+      ],
+      "prior_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "prior_score": 0.3001,
+      "prior_error": 5.485,
+      "status": "SHADOW_GEOMETRY_CANDIDATE",
+      "score": 0.9963,
+      "error": 0.0,
+      "ms": 107.34
+    },
+    {
+      "expected": [
+        52,
+        24,
+        1.02,
+        3
+      ],
+      "prior_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "prior_score": 0.4978,
+      "prior_error": 2.998,
+      "status": "SHADOW_GEOMETRY_CANDIDATE",
+      "score": 0.997,
+      "error": 0.0,
+      "ms": 114.25
+    },
+    {
+      "expected": [
+        28,
+        20,
+        1.0,
+        0
+      ],
+      "prior_status": "SHADOW_GEOMETRY_CANDIDATE",
+      "prior_score": 1.0,
+      "prior_error": 0.0,
+      "status": "SHADOW_GEOMETRY_CANDIDATE",
+      "score": 1.0,
+      "error": 0.0,
+      "ms": 113.66
+    },
+    {
+      "expected": [
+        -76,
+        8,
+        1.18,
+        -3
+      ],
+      "prior_status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "prior_score": 0.185,
+      "prior_error": 7.232,
+      "status": "SHADOW_GEOMETRY_UNCERTAIN",
+      "score": 0.5199,
+      "error": 1.888,
+      "ms": 118.5
+    }
+  ],
+  "wrong": 0,
+  "median_ms": 113.95
+}
