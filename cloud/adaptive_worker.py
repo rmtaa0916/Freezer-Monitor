@@ -21,7 +21,7 @@ def main():
     line=sys.stdin.buffer.readline(MAX_MANIFEST+1)
     if not line.endswith(b'\n') or len(line)>MAX_MANIFEST:raise ValueError('MANIFEST_INVALID')
     refs=load_profiles(line.decode('utf8').strip())
-    if sys.argv[1:]==['--digit-sequence']:
+    if sys.argv[1:]==['--digit-sequence'] or (len(sys.argv)==3 and sys.argv[1]=='--digit-handoff' and sys.argv[2] in ('0','1','2')):
         from adaptive_sequence import unpack,safe_sequence
         frames=unpack(sys.stdin.buffer.read(3000014))
         results=[]
@@ -36,6 +36,9 @@ def main():
         q=safe_sequence(results)
         q['status']='SHADOW_PANEL_LOCALIZED' if q['localized_frames']==len(frames) else 'PANEL_UNCERTAIN'
         q['sequence_frames']=len(frames)
+        if sys.argv[1]=='--digit-handoff':
+            from adaptive_sequence import selected_handoff
+            q['handoff']=selected_handoff(results,frames,int(sys.argv[2]))
         stage('DONE')
         print(json.dumps(q,allow_nan=False))
         return

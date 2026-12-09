@@ -96,11 +96,15 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
     if multi_frame and freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK":
         try:
             from adaptive_live_shadow import observe as observe_adaptive
-            if not observe_adaptive(sample,diagnostics,sequence_frames=shadow_frames):
+            handoff={}
+            if not observe_adaptive(sample,diagnostics,sequence_frames=shadow_frames,handoff=handoff):
                 from profile_v2_live_shadow import observe as observe_profile
                 if not observe_profile(sample,diagnostics):
                     from recovery_shadow import observe
                     observe(sample,diagnostics,reference)
+            if handoff:
+                # Separate authenticated response field: never overwrite legacy alignment, reading or alert input.
+                reply['adaptive_recognition']=handoff
         except Exception:
             print("CAPTURE_SHADOW_GEOMETRY_UNAVAILABLE",flush=True)
     metadata=jpeg_metadata(sample)

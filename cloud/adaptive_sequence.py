@@ -31,3 +31,23 @@ def safe_sequence(results):
     c=consensus(observations)
     out['sequence_status']=c['status']
     return out # NO candidate value, even on agreement
+
+def selected_handoff(results,frames,selected):
+    """Candidate is bound to the exact fresh selected JPEG, never a validated reading."""
+    from adaptive_digit_shadow import consensus
+    out=dict(status='ADAPTIVE_HANDOFF_UNCERTAIN',validated=False,reading=None,candidate=None)
+    if not 2<=len(results)==len(frames)<=3 or type(selected) is not int or not 0<=selected<len(frames):
+        return out
+    try:pack(frames)
+    except ValueError:return out
+    obs=[dict(fingerprint=hashlib.sha256(f).hexdigest(),fresh=True,
+              localized=r.get('status')=='SHADOW_PANEL_LOCALIZED',result=r.get('digit_shadow',{}))
+         for f,r in zip(frames,results)]
+    c=consensus(obs)
+    q=obs[selected]['result']
+    if c.get('status')!='DIGIT_SEQUENCE_SHADOW_CANDIDATE' or q.get('status')!='DIGIT_SHADOW_CANDIDATE':
+        return out
+    n=c.get('candidate')
+    if type(n) is not int or not -99<=n<=0 or q.get('candidate')!=n:return out
+    return dict(out,status='ADAPTIVE_HANDOFF_CANDIDATE',candidate=n,
+                fingerprint=obs[selected]['fingerprint'][:16])
