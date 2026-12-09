@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gsap } from 'gsap';
 import { adaptDashboard, validObservation, signedTemperature, snapshotState } from './data/adapter.js';
 import { WORKSPACES } from './navigation/workspaces.js';
+import { composeWorkspace } from './navigation/camera-composition.js';
 import { chooseQuality } from './performance/quality.js';
 import { createRenderMetrics } from './performance/render-metrics.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
@@ -59,6 +60,7 @@ let dashboard = adaptDashboard();
 let activeWorkspace = 'overview';
 let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
 let gridLight, rimLight, floorMaterial, platformMaterial;
+let equipmentBounds = [];
 let animation = null;
 let renderHandle = 0;
 let replayTimer = 0;
@@ -343,6 +345,7 @@ function createScene() {
   gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   createLabEnvironment();
   createFreezer();createObservationCamera();
+  equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));
   const actions=registerEquipmentActions(scene);selectableObjects.push(...actions.surfaces);for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
   displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
@@ -362,13 +365,17 @@ function onResize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
   camera.aspect = Math.max(.1, w / h); camera.updateProjectionMatrix();
+  if (animation) { animation.kill(); animation = null; }
+  const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
+  camera.position.set(...pose.position); camera.fov = pose.fov; camera.updateProjectionMatrix();
+  controls.target.set(...pose.target); controls.maxDistance = Math.max(10, pose.distance * 1.5); controls.update();
   const next=chooseQuality({width:w,height:h});quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
 }
 
 function renderFrame() {
   renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
   const now=performance.now();
-  try{const moving=controls.update();renderer.render(scene,camera);renderMetrics.record(now,performance.now());positionHotspots();if(moving)invalidate();}
+  try{const moving=controls.update();renderer.render(scene,camera);renderMetrics.record(now,performance.now());positionHotspots();if(moving)invalidate();if(!renderHandle&&!animation)renderMetrics.pause();}
   catch(error){root.dataset.renderer='fallback';$('.cw-webgl-fallback').hidden=false;console.warn('Spatial rendering interrupted',error);}
 }
 function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
@@ -457,11 +464,13 @@ function navigate(id, options = {}) {
   const leavingReplay=activeWorkspace==='replay'&&id!=='replay';if(leavingReplay)stopReplay();
   activeWorkspace = id; root.dataset.workspace = id;if(leavingReplay)updateDisplay();if(id==='replay'){const row=dashboard.rows[selectedRowIndex??dashboard.rows.length-1];updateDisplay(row,validObservation(row));} setWorkspaceNav(); updatePanel();
   if (!options.noCamera && camera && controls && root.dataset.renderer==='ready') {
+    const pose = composeWorkspace(destination, equipmentBounds, camera.aspect);
+    controls.maxDistance = Math.max(10, pose.distance * 1.5);
     const duration = reducedMotion.matches ? .01 : 1.08;
     animation = gsap.timeline({ onUpdate: invalidate, onComplete: () => { navigationMs = performance.now() - navigationStartedAt; animation = null; invalidate(); } });
-    animation.to(camera.position, { x: destination.position[0], y: destination.position[1], z: destination.position[2], duration, ease: 'power3.inOut' }, 0);
+    animation.to(camera.position, { x: pose.position[0], y: pose.position[1], z: pose.position[2], duration, ease: 'power3.inOut' }, 0);
     animation.to(controls.target, { x: destination.target[0], y: destination.target[1], z: destination.target[2], duration, ease: 'power3.inOut' }, 0);
-    animation.to(camera, { fov: id === 'inspect' ? 33 : id === 'overview' ? 40 : 38, duration, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
+    animation.to(camera, { fov: pose.fov, duration, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
   }
   invalidate();
 }
@@ -679,7 +688,18 @@ function performanceSnapshot() {
   const result = { ...renderMetrics.snapshot(), displayUpdates, quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
   window.__COLDWATCH_SPATIAL_PERF__ = result; return result;
 }
-function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){const now=performance.now();controls.update();renderer.render(scene,camera);positionHotspots();renderMetrics.record(now,performance.now());} }
+function compositionSnapshot() {
+  if (!camera || !scene) return null;
+  const rect = canvas.getBoundingClientRect();
+  const anchors = Object.fromEntries([...hotspotObjects].map(([id, object]) => {
+    const point = object.getWorldPosition(new THREE.Vector3()).project(camera);
+    return [id, { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2, depth: point.z }];
+  }));
+  return { aspect: camera.aspect, fov: camera.fov, position: camera.position.toArray(), target: controls.target.toArray(), anchors,
+    lights: scene.children.filter(object => object.isLight).map(light => ({ type: light.type, color: light.color.getHexString(), intensity: light.intensity })),
+    toneMappingExposure: renderer.toneMappingExposure };
+}
+function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();renderer.render(scene,camera);positionHotspots();} }
 
 function use2d() { renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
@@ -735,4 +755,4 @@ function bootstrap() {
 }
 
 bootstrap();
-window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };
+window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };

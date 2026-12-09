@@ -1,0 +1,473 @@
+{
+  "base": "e971c47e51e56831538d619a5fed9b513aa82a1f",
+  "requestedCheckpoint": "6572674b59ea9e9a10d16d686dcc3b831b996853",
+  "unitTests": {
+    "passed": 22,
+    "failed": 0
+  },
+  "build": "passed",
+  "browserTestSyntax": "passed",
+  "appsScriptPackaging": {
+    "canonicalEqualsGenerated": true,
+    "decodedBundleCompiles": true,
+    "deployed": false
+  },
+  "preservation": {
+    "protectedEquipmentAndPlaqueSourceSha256": "12ca656446b877db3948fc852fde3c3426aa78879cfa0e779d2a0c1293833f72",
+    "originalEmblemSha256": "320754c70aa06d49d848e9f857416d71e40dbf3774fac8a4be61fd1f6bcca174",
+    "protectedHashes": {
+      "base/Index.html": "730f17e79fb20168d2908bbd99790d26549b2638656d6d30bae9b483e1afb0ee",
+      "src/data/adapter.js": "5aa8499345280a15393f7183ff28a7d0b27fa3719c7aa9ee18bfa8de4f0df697",
+      "src/performance/context-recovery.js": "30cdd4e9f66a1a21dcdf2cdd2c2c95d43aa6abf564bd6382fb7ddc4c48a52e52",
+      "src/hud/equipment-actions.js": "68fc1bdc6fc6168f3f55f08f0899e7af5315c5a412932877f0fc1b8e4dd8cce2"
+    },
+    "freezerDimensionsM": [
+      1.0515000158399344,
+      1.9910000082850456,
+      0.9820000006072224
+    ]
+  },
+  "projection": {
+    "mode": "Three.js camera matrix math; no native rasterization or HUD-occlusion verification",
+    "casesPassed": 30,
+    "views": [
+      {
+        "width": 366,
+        "height": 304,
+        "workspace": "overview",
+        "before": {
+          "maxAbsX": 0.9194096601989861,
+          "maxAbsY": 1.0234864390942708
+        },
+        "after": {
+          "maxAbsX": 0.7832607494150646,
+          "maxAbsY": 0.8799999999999999
+        }
+      },
+      {
+        "width": 366,
+        "height": 304,
+        "workspace": "inspect",
+        "before": {
+          "maxAbsX": 1.1642363102935063,
+          "maxAbsY": 2.0439937767626235
+        },
+        "after": {
+          "maxAbsX": 0.503785970979276,
+          "maxAbsY": 0.8800000000000001
+        }
+      },
+      {
+        "width": 366,
+        "height": 304,
+        "workspace": "telemetry",
+        "before": {
+          "maxAbsX": 0.8844799330461957,
+          "maxAbsY": 0.6031309765344179
+        },
+        "after": {
+          "maxAbsX": 0.8799999999999994,
+          "maxAbsY": 0.5998842488104945
+        }
+      },
+      {
+        "width": 366,
+        "height": 304,
+        "workspace": "alerts",
+        "before": {
+          "maxAbsX": 0.5113089033462053,
+          "maxAbsY": 1.0434845787030012
+        },
+        "after": {
+          "maxAbsX": 0.43028765569526073,
+          "maxAbsY": 0.88
+        }
+      },
+      {
+        "width": 366,
+        "height": 304,
+        "workspace": "replay",
+        "before": {
+          "maxAbsX": 1.0166687835544737,
+          "maxAbsY": 0.679755979862715
+        },
+        "after": {
+          "maxAbsX": 0.8799999999999999,
+          "maxAbsY": 0.5748289603634632
+        }
+      },
+      {
+        "width": 588,
+        "height": 420,
+        "workspace": "overview",
+        "before": {
+          "maxAbsX": 0.7906577434981883,
+          "maxAbsY": 1.0234864390942708
+        },
+        "after": {
+          "maxAbsX": 0.6735747986041206,
+          "maxAbsY": 0.8799999999999999
+        }
+      },
+      {
+        "width": 588,
+        "height": 420,
+        "workspace": "inspect",
+        "before": {
+          "maxAbsX": 1.0011994585700736,
+          "maxAbsY": 2.0439937767626235
+        },
+        "after": {
+          "maxAbsX": 0.4332369957199602,
+          "maxAbsY": 0.8800000000000001
+        }
+      },
+      {
+        "width": 588,
+        "height": 420,
+        "workspace": "telemetry",
+        "before": {
+          "maxAbsX": 0.7606194912944257,
+          "maxAbsY": 0.6031309765344179
+        },
+        "after": {
+          "maxAbsX": 0.7606194912944251,
+          "maxAbsY": 0.6031309765344177
+        }
+      },
+      {
+        "width": 588,
+        "height": 420,
+        "workspace": "alerts",
+        "before": {
+          "maxAbsX": 0.439706434738513,
+          "maxAbsY": 1.0434845787030012
+        },
+        "after": {
+          "maxAbsX": 0.3700312076702665,
+          "maxAbsY": 0.88
+        }
+      },
+      {
+        "width": 588,
+        "height": 420,
+        "workspace": "replay",
+        "before": {
+          "maxAbsX": 0.8742969332258865,
+          "maxAbsY": 0.679755979862715
+        },
+        "after": {
+          "maxAbsX": 0.8742969332258865,
+          "maxAbsY": 0.679755979862715
+        }
+      },
+      {
+        "width": 1068,
+        "height": 1600,
+        "workspace": "overview",
+        "before": {
+          "maxAbsX": 1.65830837587635,
+          "maxAbsY": 1.0234864390942708
+        },
+        "after": {
+          "maxAbsX": 0.8800000000000001,
+          "maxAbsY": 0.5399797889537142
+        }
+      },
+      {
+        "width": 1068,
+        "height": 1600,
+        "workspace": "inspect",
+        "before": {
+          "maxAbsX": 2.099893995502776,
+          "maxAbsY": 2.0439937767626235
+        },
+        "after": {
+          "maxAbsX": 0.8799999999999996,
+          "maxAbsY": 0.8521385305184945
+        }
+      },
+      {
+        "width": 1068,
+        "height": 1600,
+        "workspace": "telemetry",
+        "before": {
+          "maxAbsX": 1.5953067982205185,
+          "maxAbsY": 0.6031309765344179
+        },
+        "after": {
+          "maxAbsX": 0.8800000000000004,
+          "maxAbsY": 0.323538594422196
+        }
+      },
+      {
+        "width": 1068,
+        "height": 1600,
+        "workspace": "alerts",
+        "before": {
+          "maxAbsX": 0.9222307245451957,
+          "maxAbsY": 1.0434845787030012
+        },
+        "after": {
+          "maxAbsX": 0.776095416836514,
+          "maxAbsY": 0.88
+        }
+      },
+      {
+        "width": 1068,
+        "height": 1600,
+        "workspace": "replay",
+        "before": {
+          "maxAbsX": 1.8337313955299492,
+          "maxAbsY": 0.679755979862715
+        },
+        "after": {
+          "maxAbsX": 0.8799999999999998,
+          "maxAbsY": 0.3253124340739399
+        }
+      },
+      {
+        "width": 1600,
+        "height": 1068,
+        "workspace": "overview",
+        "before": {
+          "maxAbsX": 0.738869661299057,
+          "maxAbsY": 1.0234864390942708
+        },
+        "after": {
+          "maxAbsX": 0.6294556492955505,
+          "maxAbsY": 0.8799999999999999
+        }
+      },
+      {
+        "width": 1600,
+        "height": 1068,
+        "workspace": "inspect",
+        "before": {
+          "maxAbsX": 0.9356208940337339,
+          "maxAbsY": 2.0439937767626235
+        },
+        "after": {
+          "maxAbsX": 0.4048599725003028,
+          "maxAbsY": 0.8800000000000001
+        }
+      },
+      {
+        "width": 1600,
+        "height": 1068,
+        "workspace": "telemetry",
+        "before": {
+          "maxAbsX": 0.7107989146146407,
+          "maxAbsY": 0.6031309765344179
+        },
+        "after": {
+          "maxAbsX": 0.7107989146146402,
+          "maxAbsY": 0.6031309765344177
+        }
+      },
+      {
+        "width": 1600,
+        "height": 1068,
+        "workspace": "alerts",
+        "before": {
+          "maxAbsX": 0.4109056632631404,
+          "maxAbsY": 1.0434845787030012
+        },
+        "after": {
+          "maxAbsX": 0.345794163567864,
+          "maxAbsY": 0.88
+        }
+      },
+      {
+        "width": 1600,
+        "height": 1068,
+        "workspace": "replay",
+        "before": {
+          "maxAbsX": 0.8170304840995909,
+          "maxAbsY": 0.679755979862715
+        },
+        "after": {
+          "maxAbsX": 0.8170304840995909,
+          "maxAbsY": 0.679755979862715
+        }
+      },
+      {
+        "width": 1440,
+        "height": 1000,
+        "workspace": "overview",
+        "before": {
+          "maxAbsX": 0.7686950284010164,
+          "maxAbsY": 1.0234864390942708
+        },
+        "after": {
+          "maxAbsX": 0.6548643875317838,
+          "maxAbsY": 0.8799999999999999
+        }
+      },
+      {
+        "width": 1440,
+        "height": 1000,
+        "workspace": "inspect",
+        "before": {
+          "maxAbsX": 0.9733883624986829,
+          "maxAbsY": 2.0439937767626235
+        },
+        "after": {
+          "maxAbsX": 0.4212026347277391,
+          "maxAbsY": 0.8800000000000001
+        }
+      },
+      {
+        "width": 1440,
+        "height": 1000,
+        "workspace": "telemetry",
+        "before": {
+          "maxAbsX": 0.7394911720918027,
+          "maxAbsY": 0.6031309765344179
+        },
+        "after": {
+          "maxAbsX": 0.739491172091802,
+          "maxAbsY": 0.6031309765344177
+        }
+      },
+      {
+        "width": 1440,
+        "height": 1000,
+        "workspace": "alerts",
+        "before": {
+          "maxAbsX": 0.42749236710688754,
+          "maxAbsY": 1.0434845787030012
+        },
+        "after": {
+          "maxAbsX": 0.35975256301275904,
+          "maxAbsY": 0.88
+        }
+      },
+      {
+        "width": 1440,
+        "height": 1000,
+        "workspace": "replay",
+        "before": {
+          "maxAbsX": 0.850010907302945,
+          "maxAbsY": 0.679755979862715
+        },
+        "after": {
+          "maxAbsX": 0.850010907302945,
+          "maxAbsY": 0.679755979862715
+        }
+      },
+      {
+        "width": 844,
+        "height": 480,
+        "workspace": "overview",
+        "before": {
+          "maxAbsX": 0.6295284403208324,
+          "maxAbsY": 1.0234864390942708
+        },
+        "after": {
+          "maxAbsX": 0.5363060007843234,
+          "maxAbsY": 0.8799999999999999
+        }
+      },
+      {
+        "width": 844,
+        "height": 480,
+        "workspace": "inspect",
+        "before": {
+          "maxAbsX": 0.7971635499515279,
+          "maxAbsY": 2.0439937767626235
+        },
+        "after": {
+          "maxAbsX": 0.3449469918528593,
+          "maxAbsY": 0.8800000000000001
+        }
+      },
+      {
+        "width": 844,
+        "height": 480,
+        "workspace": "telemetry",
+        "before": {
+          "maxAbsX": 0.6056117276657039,
+          "maxAbsY": 0.6031309765344179
+        },
+        "after": {
+          "maxAbsX": 0.6056117276657035,
+          "maxAbsY": 0.6031309765344177
+        }
+      },
+      {
+        "width": 844,
+        "height": 480,
+        "workspace": "alerts",
+        "before": {
+          "maxAbsX": 0.3500980143889582,
+          "maxAbsY": 1.0434845787030012
+        },
+        "after": {
+          "maxAbsX": 0.294622004211397,
+          "maxAbsY": 0.88
+        }
+      },
+      {
+        "width": 844,
+        "height": 480,
+        "workspace": "replay",
+        "before": {
+          "maxAbsX": 0.6961226766917012,
+          "maxAbsY": 0.679755979862715
+        },
+        "after": {
+          "maxAbsX": 0.6961226766917012,
+          "maxAbsY": 0.679755979862715
+        }
+      }
+    ]
+  },
+  "metricsRegression": {
+    "mode": "deterministic input fixture, not a rendering benchmark",
+    "frameStartsMs": [
+      0,
+      400,
+      800
+    ],
+    "before": {
+      "renderedFrames": 3,
+      "frameCount": 0,
+      "idleGapsExcluded": 2,
+      "p50Ms": null,
+      "p95Ms": null,
+      "p99Ms": null,
+      "renderCpuP95Ms": 10,
+      "renderCpuSamples": 3
+    },
+    "after": {
+      "renderedFrames": 3,
+      "frameCount": 2,
+      "idleGapsExcluded": 0,
+      "p50Ms": 400,
+      "p95Ms": 400,
+      "p99Ms": 400,
+      "renderCpuP95Ms": 10,
+      "renderCpuSamples": 3
+    }
+  },
+  "nativeWebGL": {
+    "status": "BLOCKED",
+    "localBrowser": "/usr/bin/chromium launcher exists but /usr/lib/chromium/chromium is absent",
+    "cloudBrowser": "Preview connection refused; policy prevented control of failed page; no alternate browser or transport used afterward",
+    "measurements": null
+  },
+  "remainingGates": [
+    "Native WebGL2 scene and texture rendering",
+    "Lighting and material appearance",
+    "HUD occlusion and visual composition on responsive canvases",
+    "Rendering frame timing, draw calls, idle redraws and GPU identity",
+    "Current browser equipment picks and acceptance matrix",
+    "Physical Android and restricted Apps Script staging"
+  ],
+  "productionTouched": false,
+  "equipmentRayPicks": {
+    "passed": 8,
+    "mode": "Three.js CPU ray casting against actual laboratory meshes; native pointer dispatch remains unverified"
+  }
+}

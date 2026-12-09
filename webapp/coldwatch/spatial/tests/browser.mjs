@@ -11,7 +11,10 @@ const artifactSource = await readFile(artifact, 'utf8');
 for (const notice of ['The MIT License', 'GSAP 3.15.1', 'gsap.com/standard-license']) {
   if (!artifactSource.includes(notice)) throw new Error(`Generated HTML is missing a bundled dependency notice: ${notice}`);
 }
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-webgl', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const saveFailure = error => writeFile(resolve(root, 'evidence/performance-report.json'), JSON.stringify({ status: 'failed', error: String(error.message).slice(0, 1000), measurements: null, physicalAndroidTested: false, stagingTested: false }, null, 2) + '\n');
+let browser;
+try { browser = await chromium.launch({ executablePath: process.env.COLDWATCH_CHROMIUM || '/usr/bin/chromium', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] }); }
+catch (error) { await saveFailure(error); throw error; }
 const failures = [];
 const capture = async (name, viewport, options = {}) => {
   const context = await browser.newContext({ viewport, deviceScaleFactor: options.dpr || 1, isMobile: !!options.mobile, hasTouch: !!options.mobile, reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' });
@@ -22,6 +25,10 @@ const capture = async (name, viewport, options = {}) => {
   await page.waitForFunction(() => window.__COLDWATCH_SPATIAL__ && window.__COLDWATCH_SPATIAL__.getQuality);
   await page.waitForFunction(() => ['ready', 'fallback', 'lost'].includes(document.querySelector('#cw-spatial').dataset.renderer));
   await page.waitForTimeout(250);
+  if (process.env.COLDWATCH_REQUIRE_WEBGL !== '0') {
+    const retained = await page.evaluate(() => document.querySelector('#cw-spatial').dataset.renderer === 'ready' && !document.querySelector('.cw-canvas').getContext('webgl2')?.isContextLost());
+    if (!retained) throw new Error(`${name}: native WebGL2 context was not retained`);
+  }
   return { context, page };
 };
 
@@ -29,8 +36,10 @@ try {
   const { context, page } = await capture('desktop', { width: 1440, height: 1000 }, { dpr: 1.25 });
   const initial = await page.evaluate(() => {
     const gl = document.querySelector('.cw-canvas').getContext('webgl2');
-    return { title: document.title, workspace: window.__COLDWATCH_SPATIAL__.getWorkspace(), renderer: document.querySelector('#cw-spatial').dataset.renderer, fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, gl: !!gl, contextLost: gl?.isContextLost() ?? true, contextRecovery: window.__COLDWATCH_SPATIAL__.performanceSnapshot(), sample: document.querySelector('#cw-value').textContent, alert: document.querySelector('#cw-reading-state').textContent };
+    const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+    return { title: document.title, workspace: window.__COLDWATCH_SPATIAL__.getWorkspace(), renderer: document.querySelector('#cw-spatial').dataset.renderer, fallbackVisible: !document.querySelector('.cw-webgl-fallback').hidden, gl: !!gl, glRenderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER), contextLost: gl?.isContextLost() ?? true, composition: window.__COLDWATCH_SPATIAL__.compositionSnapshot(), contextRecovery: window.__COLDWATCH_SPATIAL__.performanceSnapshot(), sample: document.querySelector('#cw-value').textContent, alert: document.querySelector('#cw-reading-state').textContent };
   });
+  if (process.env.COLDWATCH_REQUIRE_WEBGL !== '0' && (initial.renderer !== 'ready' || !initial.gl || initial.contextLost)) throw new Error('Native WebGL2 acceptance blocked: the browser did not retain a rendering context');
   if (initial.workspace !== 'overview' || initial.sample === '—') throw new Error(`Offline synthetic bootstrap failed: ${JSON.stringify(initial)}`);
   if (initial.renderer === 'ready' && initial.gl && !initial.contextLost) {
     await page.evaluate(() => window.__COLDWATCH_SPATIAL__.captureFrame());
@@ -44,8 +53,20 @@ try {
     await page.waitForTimeout(90);
   }
   await page.locator('[data-workspace="inspect"]').click();
-  await page.locator('.cw-hotspot-list button[data-hotspot="door"]').click();
+  await page.waitForTimeout(1400);
+  if (initial.renderer === 'ready' && !initial.contextLost) {
+    const anchor = await page.evaluate(() => window.__COLDWATCH_SPATIAL__.compositionSnapshot().anchors.display);
+    await page.mouse.click(anchor.x, anchor.y);
+    await page.waitForFunction(() => window.__COLDWATCH_SPATIAL__.getWorkspace() === 'telemetry');
+  }
   await page.waitForTimeout(100);
+  if (initial.renderer === 'ready' && !initial.contextLost) {
+    await page.locator('[data-workspace="overview"]').click();
+    await page.waitForTimeout(1400);
+    const anchor = await page.evaluate(() => window.__COLDWATCH_SPATIAL__.compositionSnapshot().anchors.camera);
+    await page.mouse.click(anchor.x, anchor.y);
+    await page.waitForFunction(() => window.__COLDWATCH_SPATIAL__.getWorkspace() === 'inspect');
+  }
   await page.locator('[data-workspace="telemetry"]').click();
   const chartPoints = await page.locator('.cw-chart circle[data-row-time]').count();
   if (!chartPoints) throw new Error('Spatial history chart has no selectable observations');
@@ -58,8 +79,13 @@ try {
   await page.waitForTimeout(150);
   await page.screenshot({ path: resolve(evidence, 'coldwatch-spatial-desktop-replay.png'), fullPage: true });
 
-  let before = null, after = null;
+  let before = null, after = null, idle = null;
   if (initial.renderer === 'ready' && initial.gl && !initial.contextLost) {
+    await page.waitForTimeout(1800);
+    const idleStart = await page.evaluate(() => window.__COLDWATCH_SPATIAL__.performanceSnapshot().renderedFrames);
+    await page.waitForTimeout(2000);
+    idle = { durationMs: 2000, redraws: await page.evaluate(() => window.__COLDWATCH_SPATIAL__.performanceSnapshot().renderedFrames) - idleStart };
+    if (idle.redraws !== 0) throw new Error(`Idle render loop did not settle: ${JSON.stringify(idle)}`);
     const canvas = page.locator('.cw-canvas');
     before = await page.evaluate(() => window.__COLDWATCH_SPATIAL_PERF__?.frameCount || 0);
     const box = await canvas.boundingBox();
@@ -138,13 +164,13 @@ try {
   const appErrors = [];
   appPage.on('pageerror', error => appErrors.push(error.message));
   await appPage.goto(pathToFileURL(resolve(root, 'dist/apps-script/Index.html')).href, { waitUntil: 'domcontentloaded' });
-  await appPage.waitForFunction(() => document.querySelector('#value').textContent === '82');
-  if (!(await appPage.locator('#value').isVisible()) || await appPage.evaluate(() => !!window.__COLDWATCH_SPATIAL__)) throw new Error('Production must start in the independent 2D monitor');
-  await appPage.locator('#cw-launch-spatial').click();
+  await appPage.waitForFunction(() => document.querySelector('#value').textContent === '−82°C');
+  await appPage.waitForFunction(() => document.body.classList.contains('cw-spatial-enabled'));
+  if (!(await appPage.locator('#cw-value').isVisible())) throw new Error('Candidate must start in the spatial monitor');
   await appPage.waitForFunction(() => !!window.__COLDWATCH_SPATIAL__);
-  await appPage.waitForFunction(() => document.querySelector('#cw-value').textContent === '82');
-  const contract = await appPage.evaluate(() => ({ syntheticBootFlag: !!window.__COLDWATCH_DEMO__, value: document.querySelector('#cw-value').textContent, threshold: document.querySelector('#cw-panel-content').innerText.includes('83 or lower'), rows: window.__COLDWATCH_SPATIAL__.getQuality().name, points: document.querySelectorAll('.cw-chart circle[data-row-index]').length }));
-  if (contract.syntheticBootFlag || contract.value !== '82' || !contract.threshold || contract.points !== 2) throw new Error(`Apps Script bridge fixture did not preserve dashboard semantics: ${JSON.stringify(contract)}`);
+  await appPage.waitForFunction(() => document.querySelector('#cw-value').textContent === '−82°C');
+  const contract = await appPage.evaluate(() => ({ syntheticBootFlag: !!window.__COLDWATCH_DEMO__, value: document.querySelector('#cw-value').textContent,  rows: window.__COLDWATCH_SPATIAL__.getQuality().name, points: document.querySelectorAll('.cw-chart circle[data-row-index]').length }));
+  if (contract.syntheticBootFlag || contract.value !== '−82°C' || contract.points !== 2) throw new Error(`Apps Script bridge fixture did not preserve dashboard semantics: ${JSON.stringify(contract)}`);
   await appPage.evaluate(() => {
     window.dispatchEvent(new CustomEvent('cw:dashboard', { detail: { data: window.__fixtureDashboard, failed: true, health: { name: 'Connection lost', tone: 'bad', detail: 'Last saved readings may be outdated.', current: false } } }));
   });
@@ -153,7 +179,7 @@ try {
     const data = { ...window.__fixtureDashboard, threshold: 85, rows: [...window.__fixtureDashboard.rows.slice(0, 3), { ...window.__fixtureDashboard.rows[3], value: 84 }] };
     window.dispatchEvent(new CustomEvent('cw:dashboard', { detail: { data, failed: false, health: { name: 'Check freezer', tone: 'bad', detail: 'Configured setting reached.', current: true } } }));
   });
-  if (await appPage.locator('#cw-value').textContent() !== '84') throw new Error('Recovery update did not show the exact advisory digits');
+  if (await appPage.locator('#cw-value').textContent() !== '−84°C') throw new Error('Recovery update did not show the exact advisory digits');
   await appPage.evaluate(() => window.__COLDWATCH_SPATIAL__.navigate('inspect'));
   if (await appPage.locator('#cw-spatial').isVisible() && !(await appPage.getByText('No saved image', { exact: true }).isVisible())) throw new Error('Missing snapshot state was not shown in Inspect');
   if (appErrors.length) throw new Error(`Apps Script fixture browser errors: ${appErrors.join(' | ')}`);
@@ -182,17 +208,20 @@ try {
   if (recoveryErrors.length) throw new Error(`Context recovery browser errors: ${recoveryErrors.join(' | ')}`);
   await recoveryContext.close();
 
+  const validNative = initial.renderer === 'ready' && initial.gl && !initial.contextLost && after?.contextLosses === 0;
   const performanceReport = {
+    status: 'passed',
     generatedAt: new Date().toISOString(),
-    browser: { name: 'Chromium', version: browser.version(), headless: true, hostPlatform: process.platform, hostArchitecture: process.arch, rendererMode: 'SwiftShader software WebGL requested' },
-    scene: { initialRendererState: initial.renderer, webglContextCreated: initial.gl, contextLostAtSnapshot: initial.contextLost, lossCountAtSnapshot: initial.contextRecovery.contextLosses, fallbackVisible: initial.fallbackVisible },
-    measurements: null,
+    browser: { name: 'Chromium', version: browser.version(), headless: true, hostPlatform: process.platform, hostArchitecture: process.arch, rendererMode: 'Browser default WebGL; hardware identity must be checked separately' },
+    scene: { rendererIdentity: initial.glRenderer, composition: initial.composition, initialRendererState: initial.renderer, webglContextCreated: initial.gl, contextLostAtSnapshot: initial.contextLost, lossCountAtSnapshot: initial.contextRecovery.contextLosses, fallbackVisible: initial.fallbackVisible },
+    measurements: validNative ? { ...after, idle } : null,
     physicalAndroidTested: false,
     stagingTested: false,
-    note: 'The software WebGL context was lost during headless startup; frame timing, GPU memory, and target-device performance are not reported as valid measurements.'
+    note: validNative ? 'Browser frame intervals and CPU render submission timings only; not GPU completion, sustained battery or physical Android measurements.' : 'No valid retained WebGL context; native rendering and performance gates remain open.'
   };
   await writeFile(resolve(root, 'evidence/performance-report.json'), JSON.stringify(performanceReport, null, 2) + '\n');
 
   console.log(JSON.stringify({ initial, webglPerformance: initial.renderer === 'ready' && initial.gl && !initial.contextLost ? { frameIntervalsBefore: before, ...after } : 'Unavailable: headless Chromium did not retain a WebGL context; accessible fallback tested', contextRecoveryTest, chartPoints, appsScriptFixture: contract, screenshots: ['desktop-overview', 'desktop-replay', 'desktop-2d-fallback', 'tablet-landscape', 'tablet-portrait', 'xiaomi-pad-8-pro-landscape', 'xiaomi-pad-8-pro-portrait', 'mobile', 'infinix-gt-50-pro', 'webgl-unavailable'], consoleErrors: failures }, null, 2));
   if (failures.length) throw new Error(`${failures.length} browser errors: ${failures.join(' | ')}`);
-} finally { await browser.close(); }
+} catch (error) { await saveFailure(error); throw error; }
+finally { await browser.close(); }

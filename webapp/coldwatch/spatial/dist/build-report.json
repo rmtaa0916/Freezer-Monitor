@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-09T01:55:39.139Z",
-  "offlineHtmlBytes": 848432,
-  "offlineHtmlGzipBytes": 237838,
-  "appsScriptHtmlBytes": 1098118,
-  "appsScriptHtmlGzipBytes": 364562,
-  "spatialBundleBytes": 706787,
+  "generatedAt": "2026-12-09T02:45:04.897Z",
+  "offlineHtmlBytes": 849996,
+  "offlineHtmlGzipBytes": 239209,
+  "appsScriptHtmlBytes": 1100220,
+  "appsScriptHtmlGzipBytes": 366852,
+  "spatialBundleBytes": 708351,
   "embeddedCssBytes": 31003,
   "threeVersion": "0.187.0",
   "note": "Production Apps Script HTML is a single self-contained file. Size is measured; Google does not publish an individual HTML source-size limit."
