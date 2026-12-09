@@ -47,4 +47,7 @@ def inspect_native(jpeg,reference=None):
             d['shadow_recognition']=d.pop('recognition')
             d['recognition']={'status':'DIGIT_PAIR_UNCERTAIN','candidate':None,'validated':False}
         d['reading']=None
+        if d.get('alignment',{}).get('status')=='ALIGNMENT_OK':
+            from native_digit_shadow import shadow_pair
+            d['native_shadow_recognition']=shadow_pair(native,d['alignment'])
     return d
