@@ -30,7 +30,7 @@ const bounds=new THREE.Box3().setFromObject(freezer),size=bounds.getSize(new THR
 const list=[];let triangles=0;
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent){const g=o.geometry,p=g.attributes.position,uv=g.attributes.uv,m=o.material;const t=m.map?.image;let tex=null;if(t?.getContext){tex={w:t.width,h:t.height,bytes:t.getContext('2d').getImageData(0,0,t.width,t.height).data};}const col=m.color?.getHexString()||'ffffff';list.push({o,p,uv,index:g.index,col:[0,2,4].map(i=>parseInt(col.slice(i,i+2),16)),tex});triangles+=(g.index?.count||p.count)/3;}});
 window.drawView=name=>{
- camera.fov=38;camera.updateProjectionMatrix();camera.position.set(...${JSON.stringify(WORKSPACES[0].position)});camera.lookAt(...${JSON.stringify(WORKSPACES[0].target)});camera.updateMatrixWorld(true);
+ camera.fov=40;camera.updateProjectionMatrix();camera.position.set(...${JSON.stringify(WORKSPACES[0].position)});camera.lookAt(...${JSON.stringify(WORKSPACES[0].target)});camera.updateMatrixWorld(true);
  const face=room.getObjectByName('BIOBANK lettering and mounting detail');
  const ray=new THREE.Raycaster(),sample=new THREE.Vector3(),projected=new THREE.Vector3();
  const blockers=list.map(item=>item.o);let visiblePlaqueSamples=0,totalPlaqueSamples=0;
@@ -72,7 +72,9 @@ window.drawView=name=>{
  }
  ctx.putImageData(img,0,0);let visible=0,navy=0,white=0;for(let i=0;i<depth.length;i++)if(Number.isFinite(depth[i])){visible++;const q=i*4;const r=pixels[q],g=pixels[q+1],b=pixels[q+2];if(b>r*1.25&&b>g*1.12&&r<100)navy++;if(r>160&&g>160&&b>160)white++;}
  return{name,subtitleVisible,visiblePlaqueSamples,totalPlaqueSamples,dimensionsM:size.toArray(),meshes:list.length,triangles,visiblePixels:visible,navyPixels:navy,whitePixels:white,depthWrites:drawn};
-};const plaqueCanvas=room.getObjectByName('BIOBANK lettering and mounting detail').material.map.image;window.logoQuality={width:plaqueCanvas.width,height:plaqueCanvas.height,smoothing:plaqueCanvas.getContext('2d').imageSmoothingQuality};window.plaque=plaqueCanvas.toDataURL('image/png');window.previewReady=true;
+};const plaqueCanvas=room.getObjectByName('BIOBANK lettering and mounting detail').material.map.image;window.logoQuality={width:plaqueCanvas.width,height:plaqueCanvas.height,smoothing:plaqueCanvas.getContext('2d').imageSmoothingQuality};window.plaque=plaqueCanvas.toDataURL('image/png');const floorCanvas=room.getObjectByName('seamless epoxy laboratory floor').material.map.image,fx=floorCanvas.getContext('2d');
+ window.floorSamples={rear:Array.from(fx.getImageData(128,1,1,1).data),open:Array.from(fx.getImageData(128,190,1,1).data),bench:Array.from(fx.getImageData(50,20,1,1).data)};
+ window.previewReady=true;
 `+'</script></body></html>';
 const preview=join(scratch,'preview.html');await writeFile(preview,html);
 let browser;
@@ -82,14 +84,14 @@ try{
  const page=await ctx.newPage(),errors=[],external=[];
  page.on('pageerror',e=>errors.push(e.message));await ctx.route('**/*',r=>{const u=r.request().url();if(/^(file:|data:|blob:|about:)/.test(u))return r.continue();external.push(u);return r.abort();});
  await page.goto(pathToFileURL(preview).href,{waitUntil:'domcontentloaded',timeout:15000});await page.waitForFunction(()=>window.previewReady,null,{timeout:10000});
- const draws=await page.evaluate(()=>window.logoDraws);assert.equal(draws.length,1);assert(Math.abs(draws[0][0]+draws[0][2]/2-768)<.01&&Math.abs(draws[0][2]-440)<.01&&Math.abs(draws[0][3]/draws[0][2]-115/201)<.00001&&draws[0][1]+draws[0][3]<418);const logoQuality=await page.evaluate(()=>window.logoQuality);assert.deepEqual(logoQuality,{width:1920,height:800,smoothing:'high'});const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
+ const draws=await page.evaluate(()=>window.logoDraws);assert.equal(draws.length,1);assert(Math.abs(draws[0][0]+draws[0][2]/2-768)<.01&&Math.abs(draws[0][2]-440)<.01&&Math.abs(draws[0][3]/draws[0][2]-115/201)<.00001&&draws[0][1]+draws[0][3]<418);const logoQuality=await page.evaluate(()=>window.logoQuality);assert.deepEqual(logoQuality,{width:1920,height:800,smoothing:'high'});const floorSamples=await page.evaluate(()=>window.floorSamples);assert(floorSamples.rear[0]<floorSamples.open[0]);assert(floorSamples.bench[0]<floorSamples.open[0]);const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
  for(const name of ['after']){
  const f=await page.evaluate(n=>window.drawView(n),name);
  assert(f.visiblePixels>20000&&f.navyPixels>500&&f.whitePixels>4000&&f.triangles<=5400&&f.visiblePlaqueSamples===15&&f.subtitleVisible===5,JSON.stringify(f));
  const path=join(evidence,name+'.png');await page.screenshot({path,timeout:10000});const png=await readFile(path);views.push({...f,file:name+'.png',bytes:png.length,sha256:hash(png)});
  }
  assert.equal(errors.length,0,errors.join('|'));assert.equal(external.length,0,external.join('|'));
- await writeFile(join(evidence,'depth-preview.json'),JSON.stringify({mode:'CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality',syntheticReading:'−82°C',sourceSha256:hash(source),logoSha256:hash(logo),logoDraws:draws,logoQuality,views,errors,external},null,2)+'\n');
+ await writeFile(join(evidence,'depth-preview.json'),JSON.stringify({mode:'CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality',syntheticReading:'−82°C',sourceSha256:hash(source),logoSha256:hash(logo),logoDraws:draws,logoQuality,floorSamples,views,errors,external},null,2)+'\n');
  console.log('DEPTH_PREVIEW_PASS',views.map(f=>f.name+':'+f.visiblePixels+'/'+f.navyPixels+'/'+f.whitePixels).join(' '));
  await ctx.close();
 }finally{await browser?.close();await rm(scratch,{recursive:true,force:true});}

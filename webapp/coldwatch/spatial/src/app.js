@@ -253,6 +253,14 @@ function createLabEnvironment(){
  const finish=document.createElement('canvas');finish.width=finish.height=256;
  const fc=finish.getContext('2d'),fg=fc.createLinearGradient(0,0,256,256);
  fg.addColorStop(0,'#aebcba');fg.addColorStop(.45,'#c5ceca');fg.addColorStop(1,'#b3c1bd');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
+ // Baked low-frequency grounding remains visible even on the shadow-disabled quality tier.
+ const rear=fc.createLinearGradient(0,0,0,32);rear.addColorStop(0,'rgba(39,54,58,.17)');rear.addColorStop(1,'rgba(39,54,58,0)');fc.fillStyle=rear;fc.fillRect(0,0,256,32);
+ const side=fc.createLinearGradient(0,0,24,0);side.addColorStop(0,'rgba(39,54,58,.12)');side.addColorStop(1,'rgba(39,54,58,0)');fc.fillStyle=side;fc.fillRect(0,0,24,256);
+ const ground=(x,z,r,strength)=>{
+  const px=(x+3.5)/7*256,py=(z+1.45)/6.05*256;
+  const g=fc.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(35,49,53,'+strength+')');g.addColorStop(.6,'rgba(35,49,53,'+(strength*.55)+')');g.addColorStop(1,'rgba(35,49,53,0)');fc.fillStyle=g;fc.fillRect(px-r,py-r,r*2,r*2);
+ };
+ ground(-2.12,-.98,27,.24);ground(0,0,25,.12);ground(1.30,1.13,15,.14);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
  add('seamless epoxy laboratory floor',new THREE.PlaneGeometry(7,6.05,4,6),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
  // Fine, static material cues instead of reflection probes or extra lighting passes.
@@ -263,6 +271,8 @@ function createLabEnvironment(){
   g.fillStyle=t;g.fillRect(0,0,w,h);
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
  };
+ wall.color.set('#ffffff');wall.map=gradientMap([[0,'#eef0eb'],[.55,'#e3e8e3'],[.86,'#dce3df'],[1,'#cbd5d3']],128,256);
+ door.color.set('#ffffff');door.map=gradientMap([[0,'#b8c5c9'],[.6,'#a5b5bb'],[1,'#8d9fa7']]);
  glazing.color.set('#ffffff');glazing.map=gradientMap([[0,'#718c97'],[.17,'#abc4cb'],[.24,'#c7d9dc'],[.28,'#aec4c9'],[.72,'#a0b9c2'],[1,'#7b959f']]);
  panel.color.set('#ffffff');panel.map=gradientMap([[0,'#e3e8e5'],[.74,'#d4dbd9'],[1,'#b9c4c4']]);
  metal.color.set('#ffffff');metal.map=gradientMap([[0,'#99a7ac'],[.27,'#dbe1e0'],[.6,'#b8c3c5'],[1,'#909fa3']]);
@@ -314,7 +324,7 @@ function createLabEnvironment(){
 function createScene() {
   scene = new THREE.Scene(); scene.background = new THREE.Color('#aab9c0');
   scene.fog = new THREE.FogExp2('#aab9c0', .012);
-  camera = new THREE.PerspectiveCamera(38, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
+  camera = new THREE.PerspectiveCamera(40, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
   const initial=WORKSPACES[0];camera.position.set(...initial.position);
   quality=chooseQuality({width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)});
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'default' });
@@ -445,7 +455,7 @@ function navigate(id, options = {}) {
     animation = gsap.timeline({ onUpdate: invalidate, onComplete: () => { navigationMs = performance.now() - navigationStartedAt; animation = null; invalidate(); } });
     animation.to(camera.position, { x: destination.position[0], y: destination.position[1], z: destination.position[2], duration, ease: 'power3.inOut' }, 0);
     animation.to(controls.target, { x: destination.target[0], y: destination.target[1], z: destination.target[2], duration, ease: 'power3.inOut' }, 0);
-    animation.to(camera, { fov: id === 'inspect' ? 33 : 38, duration, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
+    animation.to(camera, { fov: id === 'inspect' ? 33 : id === 'overview' ? 40 : 38, duration, ease: 'power2.inOut', onUpdate: () => camera.updateProjectionMatrix() }, 0);
   }
   invalidate();
 }
