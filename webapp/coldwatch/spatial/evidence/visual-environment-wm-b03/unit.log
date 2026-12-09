@@ -1,0 +1,36 @@
+
+> coldwatch-spatial@0.1.0 test
+> node --test tests/*.test.mjs
+
+✔ all equipment bounds fit every workspace at phone, tablet and desktop canvas aspects (8.782827ms)
+✔ fitted overview and inspection preserve unobstructed equipment ray picks in the laboratory (15.930019ms)
+✔ composition does not mutate routes or bounds and is repeatable after rotation (0.439114ms)
+✔ production engine is protected from HTML Service JavaScript rewriting (4.054926ms)
+✔ only controller and actual webcam surfaces are actionable (16.422977ms)
+✔ nearest noninteractive geometry blocks click-through (0.711302ms)
+✔ reference finish preserves exterior proportions and reduces meshes (12.77244ms)
+✔ grounded laboratory room is static and inexpensive (1.829331ms)
+✔ new storage and freezer-bay details use six static batches and no operational hotspots (0.222579ms)
+✔ laboratory lighting uses four lights and at most one bounded shadow map (2.075754ms)
+✔ original emblem centered above institution (0.297108ms)
+✔ canonical Apps Script Index is the production spatial artifact (55.624612ms)
+✔ idle gaps and paused intervals are excluded from animation statistics (1.381265ms)
+✔ slow active frames remain in performance percentiles (0.340542ms)
+✔ metrics are bounded and count actual completed frames (0.33573ms)
+✔ dashboard adapter preserves runtime threshold and row data without inventing units/signs (1.665124ms)
+✔ dynamic data-loss state and recovery are presented without changing the source payload (0.297593ms)
+✔ null, recovering and repeated-time observations remain separate history rows (0.239513ms)
+✔ five spatial workspaces have distinct camera routes (1.52285ms)
+✔ quality preset caps pixel ratio on large or memory-limited screens (0.552894ms)
+✔ WebGL restoration retries at reduced quality and stops after repeated losses (0.292512ms)
+✔ hotspot labels avoid HUD panels, one another and the stage edges (0.787752ms)
+✔ closer hero framing, bounded high-DPR canvas sampling (3.696081ms)
+✔ camera concept is separate from unchanged freezer geometry and overview uses shared image renderer (1.190112ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 391.492451

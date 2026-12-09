@@ -277,7 +277,7 @@ function createLabEnvironment(){
  };
  wall.color.set('#ffffff');wall.map=gradientMap([[0,'#eef0eb'],[.55,'#e3e8e3'],[.86,'#dce3df'],[1,'#cbd5d3']],128,256);
  door.color.set('#ffffff');door.map=gradientMap([[0,'#b8c5c9'],[.6,'#a5b5bb'],[1,'#8d9fa7']]);
- glazing.color.set('#ffffff');glazing.map=gradientMap([[0,'#718c97'],[.17,'#abc4cb'],[.24,'#c7d9dc'],[.28,'#aec4c9'],[.72,'#a0b9c2'],[1,'#7b959f']]);
+ glazing.color.set('#ffffff');glazing.map=gradientMap([[0,'#537784'],[.14,'#8cabb2'],[.19,'#e1ebe8'],[.23,'#aec6c9'],[.64,'#7a9aa4'],[1,'#456673']],128,256);
  panel.color.set('#ffffff');panel.map=gradientMap([[0,'#e3e8e5'],[.74,'#d4dbd9'],[1,'#b9c4c4']]);
  metal.color.set('#ffffff');metal.map=gradientMap([[0,'#98a7ab'],[.16,'#b8c4c7'],[.31,'#e0e5e4'],[.46,'#c6d0d1'],[.77,'#b4c0c3'],[1,'#8e9ca1']],128,128,true);
  trim.color.set('#ffffff');trim.map=gradientMap([[0,'#8799a2'],[.12,'#748992'],[.68,'#637981'],[1,'#4f656d']],64,64);
@@ -320,6 +320,33 @@ function createLabEnvironment(){
  box('cabinet pull right',[.19,.025,.025],[-1.88,.79,-.73],metal);
  box('worktop front stainless edge',[1.30,.038,.028],[-2.12,.934,-.652],metal);
  box('cabinet recessed lower trim',[1.12,.032,.018],[-2.12,.155,-.728],trim);
+ // More legible architectural layers; all context remains illustrative and static.
+ const detailBatches=new Map();
+ const detailBox=(name,size,position,material)=>{if(!detailBatches.has(material))detailBatches.set(material,[]);detailBatches.get(material).push({name,size,position});};
+ const bay=makeSurface('#bdcdd1',.82,.015),storage=makeSurface('#34546c',.54,.045);
+ bay.map=gradientMap([[0,'#e1e9e7'],[.45,'#c0d1d4'],[1,'#8fa8b1']],128,256);bay.color.set('#ffffff');
+ storage.map=gradientMap([[0,'#658594'],[.42,'#385d72'],[1,'#203d54']],128,256);storage.color.set('#ffffff');
+ detailBox('freezer bay recessed backing',[1.64,2.52,.012],[.02,1.40,-1.434],bay);
+ for(const x of [-.815,.855])detailBox('freezer bay vertical reveal',[.025,2.56,.022],[x,1.40,-1.415],trim);
+ detailBox('freezer bay header reveal',[1.695,.026,.022],[.02,2.681,-1.415],metal);
+ detailBox('rear lower washable wall panel',[7,.61,.014],[0,.43,-1.436],bay);
+ detailBox('side lower washable wall panel',[.014,.61,3.8],[-3.486,.43,.45],bay);
+ detailBox('rear wall protection rail',[7,.105,.021],[0,.75,-1.428],accent);
+ detailBox('side wall protection rail',[.021,.105,3.8],[-3.475,.75,.45],accent);
+ // Recessed cabinet fronts and tall storage create readable depth at room scale.
+ for(const x of [-2.405,-1.835])detailBox('bench recessed enamel door',[.535,.675,.020],[x,.51,-.723],storage);
+ detailBox('tall laboratory storage carcass',[.73,1.91,.47],[2.97,1.035,-1.185],panel);
+ detailBox('tall storage recessed plinth',[.65,.09,.41],[2.97,.12,-1.20],trim);
+ for(const x of [2.787,3.153])detailBox('tall storage enamel door',[.344,1.72,.025],[x,1.075,-.937],storage);
+ for(const x of [2.93,3.01])detailBox('tall storage brushed pull',[.018,.29,.045],[x,1.08,-.901],metal);
+ detailBox('tall storage cornice',[.76,.055,.49],[2.97,2.011,-1.18],metal);
+ // Seventeen architectural boxes share one unit cube and six static draw submissions.
+ const detailGeometry=new THREE.BoxGeometry(1,1,1),matrix=new THREE.Matrix4();
+ for(const [material,parts] of detailBatches){
+  const mesh=new THREE.InstancedMesh(detailGeometry,material,parts.length);mesh.name='batched laboratory details';mesh.userData.parts=parts;mesh.receiveShadow=true;
+  for(let i=0;i<parts.length;i++){const part=parts[i];matrix.compose(new THREE.Vector3(...part.position),new THREE.Quaternion(),new THREE.Vector3(...part.size));mesh.setMatrixAt(i,matrix);}
+  mesh.computeBoundingBox();mesh.computeBoundingSphere();room.add(mesh);
+ }
  // Mat contact shadows with a small local procedural texture, no external files.
  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
  const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.55)');g.addColorStop(.43,'rgba(23,41,43,.34)');g.addColorStop(.75,'rgba(23,41,43,.09)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
@@ -328,6 +355,13 @@ function createLabEnvironment(){
  plane('freezer floor contact',[1.5,1.35],[0,.057,0],[-Math.PI/2,0,0],shadow);
  plane('camera floor contact',[.73,.73],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
  return room;
+}
+function createLabLighting() {
+  const hemi = new THREE.HemisphereLight('#eef3f4', '#4b5860', 1.45); hemi.name='laboratory diffuse fill'; scene.add(hemi);
+  const key = new THREE.DirectionalLight('#fff8ed', 3.15); key.name='laboratory key light'; key.position.set(-3.2,4.8,3.7); key.castShadow=quality.shadows;
+  key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=.1;key.shadow.camera.far=14;key.shadow.bias=-.001;scene.add(key);
+  rimLight=new THREE.PointLight('#d5e8ed',2.8,9,2);rimLight.name='equipment separation light';rimLight.position.set(2.6,2.8,-1.3);scene.add(rimLight);
+  gridLight=new THREE.PointLight('#b9cbd2',1.3,8,2);gridLight.name='laboratory low fill';gridLight.position.set(-3.4,.5,1.8);scene.add(gridLight);
 }
 function createScene() {
   scene = new THREE.Scene(); scene.background = new THREE.Color('#aab9c0');
@@ -339,10 +373,7 @@ function createScene() {
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.10;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
-  const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 2.0); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
-  rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
-  gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
+  createLabLighting();
   createLabEnvironment();
   createFreezer();createObservationCamera();
   equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));

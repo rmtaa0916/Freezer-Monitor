@@ -69,6 +69,8 @@ The December 9 Work-mode environment had a Chromium launcher without its browser
 
 ## Testing
 
+The visible environment candidate adds a recessed freezer bay, blue cabinetry, lower wall panels and stronger directional lighting. See `evidence/visual-environment-wm-b03/` for its same-camera software comparison and acceptance limits: 24 unit tests passed; native WebGL appearance and performance remain open. The scene has 5,520 triangles including contact-shadow planes. Seventeen architectural additions use six static instance batches; these counts are not a device-performance measurement.
+
 - `npm test`: adapter contracts, dynamic threshold/state preservation, unavailable and repeated-time rows, workspace routes, quality caps and WebGL recovery policy.
 - `npm run test:browser`: loads the built synthetic HTML, traverses all five workspaces, selects hotspots/history, runs replay controls, checks desktop/tablet/mobile overflow, opens the 2D view, simulates unsupported WebGL and tests context-loss events when the browser creates a context.
 - The browser suite now requires retained native WebGL2 by default and tests the actual controller/camera surfaces. Set `COLDWATCH_CHROMIUM` to an installed Chromium executable. `COLDWATCH_REQUIRE_WEBGL=0` permits fallback-only checks; that mode cannot satisfy native rendering acceptance. Reports distinguish CPU render submission time from GPU completion and retain the reported renderer identity. The revised browser assertions have passed syntax validation; execution is pending a supported browser.

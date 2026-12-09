@@ -1,0 +1,21 @@
+
+> coldwatch-spatial@0.1.0 build
+> vite build && node scripts/package-build.mjs
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 17 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/bundle/coldwatch-spatial.css   31.00 kB │ gzip:   6.86 kB
+dist/bundle/coldwatch-spatial.js   711.99 kB │ gzip: 194.32 kB
+
+✓ built in 267ms
+{
+  "offlineHtmlBytes": 854968,
+  "offlineHtmlGzipBytes": 240669,
+  "appsScriptHtmlBytes": 1106907,
+  "appsScriptHtmlGzipBytes": 369213,
+  "spatialBundleBytes": 713323,
+  "embeddedCssBytes": 31003
+}

@@ -1,0 +1,85 @@
+{
+  "mode": "Offline software rasterization of actual scene geometry and textures; approximate diffuse lighting, no WebGL/PBR/GPU or browser evidence",
+  "base": "ada5571c44d9c8c7759eb5404d05f52f9872b77f",
+  "beforeSourceSha256": "02787e68987476c069a246fd66b6bdd77314e2e455dbdce0724b53e1d56e92f0",
+  "afterSourceSha256": "05d0eb36ad628a3ca4cc6fb3b32d365396f13d503e9bf0ccf90a92dd0d7eaa80",
+  "originalEmblemSha256": "320754c70aa06d49d848e9f857416d71e40dbf3774fac8a4be61fd1f6bcca174",
+  "protectedEquipmentAndPlaqueSha256": "12ca656446b877db3948fc852fde3c3426aa78879cfa0e779d2a0c1293833f72",
+  "changedPixelFraction": 0.7676931818181818,
+  "meanChannelDifference": 19.541859090909092,
+  "before": {
+    "meshes": 73,
+    "triangles": 5316,
+    "textureCount": 14,
+    "pose": {
+      "position": [
+        1.558163567563966,
+        1.7320107387368713,
+        4.751059063052792
+      ],
+      "target": [
+        0.05,
+        0.95,
+        0.45
+      ],
+      "fov": 40,
+      "distance": 4.624414255437722
+    },
+    "lights": [
+      {
+        "type": "HemisphereLight",
+        "intensity": 2
+      },
+      {
+        "type": "DirectionalLight",
+        "intensity": 2.65
+      },
+      {
+        "type": "PointLight",
+        "intensity": 5
+      },
+      {
+        "type": "PointLight",
+        "intensity": 3
+      }
+    ]
+  },
+  "after": {
+    "meshes": 79,
+    "triangles": 5520,
+    "textureCount": 16,
+    "pose": {
+      "position": [
+        1.558163567563966,
+        1.7320107387368713,
+        4.751059063052792
+      ],
+      "target": [
+        0.05,
+        0.95,
+        0.45
+      ],
+      "fov": 40,
+      "distance": 4.624414255437722
+    },
+    "lights": [
+      {
+        "type": "HemisphereLight",
+        "intensity": 1.45
+      },
+      {
+        "type": "DirectionalLight",
+        "intensity": 3.15
+      },
+      {
+        "type": "PointLight",
+        "intensity": 2.8
+      },
+      {
+        "type": "PointLight",
+        "intensity": 1.3
+      }
+    ]
+  },
+  "nativeWebGLVerified": false
+}
