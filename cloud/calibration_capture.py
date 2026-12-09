@@ -32,6 +32,19 @@ def select_frame(frames,reference,started,finished,previous):
     conflict=len({x[4] for x in good})>1
     pool=good or [x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"] or evaluated
     frame,diag,fresh,_,_=max(pool,key=lambda x:x[1].get("clock_candidate") or "")
+    # Log bounded diagnostics from each distinct frame already captured.
+    # Do not alter selection, freshness, recognition, or camera requests.
+    for index,(observed,observed_diag,observed_fresh,qualified,_) in enumerate(evaluated,1):
+        geometry=alignment_summary(observed_diag)
+        metadata=jpeg_metadata(observed)
+        width=metadata.get("width",0); height=metadata.get("height",0)
+        fresh_status=observed_fresh.get("status")
+        if fresh_status not in ("CLOCK_AGE_CANDIDATE_OK","CLOCK_UNREADABLE_OR_INVALID","CLOCK_IN_FUTURE","CLOCK_STALE","CLOCK_NOT_ADVANCING","SAVED_SAMPLE_ONLY"):
+            fresh_status="UNKNOWN"
+        print("CAPTURE_SEQUENCE_FRAME index="+str(index)+" selected="+str(int(observed is frame))+
+              " qualified="+str(int(qualified))+" width="+str(width)+" height="+str(height)+
+              " freshness="+fresh_status+" "+(geometry or "CAPTURE_ALIGNMENT_UNAVAILABLE"),flush=True)
+
     if conflict:
         diag=dict(diag,recognition=dict(diag["recognition"],status="DIGIT_PAIR_UNCERTAIN",candidate=None))
     diag=dict(diag,frame_selection={"distinct_frames":len(evaluated),"qualified_frames":len(good),
