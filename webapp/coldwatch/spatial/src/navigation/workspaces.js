@@ -1,5 +1,5 @@
 export const WORKSPACES = [
-  { id: 'overview', name: 'Overview', index: '01', position: [2.45, 2.02, 4.10], target: [.30, .91, .40], zoom: 4.42 },
+  { id: 'overview', name: 'Overview', index: '01', position: [2.45, 2.02, 4.10], target: [.17, 1.04, .40], zoom: 4.42 },
   { id: 'inspect', name: 'Inspect', index: '02', position: [2.05, 1.8, 3.25], target: [0.1, 1.08, 0.48], zoom: 4.5 },
   { id: 'telemetry', name: 'Telemetry', index: '03', position: [-3.65, 2.3, 4.2], target: [0, 1.0, 0], zoom: 6.5 },
   { id: 'alerts', name: 'Alerts', index: '04', position: [2.8, 2.45, 4.6], target: [0, 1.0, 0], zoom: 6.75 },

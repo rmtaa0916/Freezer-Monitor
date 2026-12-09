@@ -15,6 +15,14 @@ test('grounded laboratory room is static and inexpensive',()=>{
  assert(room.getObjectByName('washable rear wall'));
  assert(room.getObjectByName('freezer floor contact'));
  assert(room.getObjectByName('BIOBANK brushed-metal plaque'));
+ assert(room.getObjectByName('rear upper architectural rail'));
+ assert(room.getObjectByName('side upper architectural rail'));
+ assert(room.getObjectByName('bench washable backsplash'));
+ assert(room.getObjectByName('bench institutional accent trim'));
+ assert(room.getObjectByName('door stainless kick plate'));
+ assert(room.getObjectByName('worktop front stainless edge'));
+ const floor=room.getObjectByName('seamless epoxy laboratory floor');assert.equal(floor.material.map.image.width,256);assert.equal(floor.geometry.parameters.width,7);
+ assert.equal(room.getObjectByName('BIOBANK brushed-metal plaque').position.x,-2.30);
  const face=room.getObjectByName('BIOBANK lettering and mounting detail');assert.equal(face.material.map.image.width,1920);assert.equal(face.material.map.image.height,800);assert.equal(face.userData.hotspot,undefined);
  assert(room.getObjectByName('side observation glass'));assert(room.getObjectByName('rear service door'));
  assert.equal(room.getObjectByName('washable rear wall').material.side,THREE.FrontSide);

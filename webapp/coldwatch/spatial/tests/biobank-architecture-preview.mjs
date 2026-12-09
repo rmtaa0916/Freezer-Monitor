@@ -4,6 +4,7 @@ import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {WORKSPACES} from '../src/navigation/workspaces.js';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const source=await readFile(join(root,'src/app.js'),'utf8');
 const start=source.indexOf('function addBox('),end=source.indexOf('function createScene()',start);
@@ -29,7 +30,16 @@ const bounds=new THREE.Box3().setFromObject(freezer),size=bounds.getSize(new THR
 const list=[];let triangles=0;
 scene.traverse(o=>{if(o.isMesh&&!o.material.transparent){const g=o.geometry,p=g.attributes.position,uv=g.attributes.uv,m=o.material;const t=m.map?.image;let tex=null;if(t?.getContext){tex={w:t.width,h:t.height,bytes:t.getContext('2d').getImageData(0,0,t.width,t.height).data};}const col=m.color?.getHexString()||'ffffff';list.push({o,p,uv,index:g.index,col:[0,2,4].map(i=>parseInt(col.slice(i,i+2),16)),tex});triangles+=(g.index?.count||p.count)/3;}});
 window.drawView=name=>{
- camera.fov=38;camera.updateProjectionMatrix();camera.position.set(2.45,2.02,4.10);camera.lookAt(.30,.91,.40);camera.updateMatrixWorld(true);
+ camera.fov=38;camera.updateProjectionMatrix();camera.position.set(...${JSON.stringify(WORKSPACES[0].position)});camera.lookAt(...${JSON.stringify(WORKSPACES[0].target)});camera.updateMatrixWorld(true);
+ const face=room.getObjectByName('BIOBANK lettering and mounting detail');
+ const ray=new THREE.Raycaster(),sample=new THREE.Vector3(),projected=new THREE.Vector3();
+ const blockers=list.map(item=>item.o);let visiblePlaqueSamples=0,totalPlaqueSamples=0;
+ for(const x of [-.88,-.44,0,.44,.88])for(const y of [-.34,0,.34]){
+  sample.set(x,y,0);face.localToWorld(sample);projected.copy(sample).project(camera);totalPlaqueSamples++;
+  if(Math.abs(projected.x)>1||Math.abs(projected.y)>1)continue;
+  ray.set(camera.position,sample.clone().sub(camera.position).normalize());
+  if(ray.intersectObjects(blockers,false)[0]?.object===face)visiblePlaqueSamples++;
+ }
  const img=ctx.createImageData(W,H),pixels=img.data,depth=new Float32Array(W*H);depth.fill(Infinity);
  for(let y=0;y<H;y++){const t=y/H;for(let x=0;x<W;x++){const k=4*(y*W+x);pixels[k]=18+Math.round(7*t);pixels[k+1]=31+Math.round(12*t);pixels[k+2]=43+Math.round(15*t);pixels[k+3]=255;}}
  const v=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),normal=new THREE.Vector3();
@@ -54,7 +64,7 @@ window.drawView=name=>{
   }
  }
  ctx.putImageData(img,0,0);let visible=0,navy=0,white=0;for(let i=0;i<depth.length;i++)if(Number.isFinite(depth[i])){visible++;const q=i*4;const r=pixels[q],g=pixels[q+1],b=pixels[q+2];if(b>r*1.25&&b>g*1.12&&r<100)navy++;if(r>160&&g>160&&b>160)white++;}
- return{name,dimensionsM:size.toArray(),meshes:list.length,triangles,visiblePixels:visible,navyPixels:navy,whitePixels:white,depthWrites:drawn};
+ return{name,visiblePlaqueSamples,totalPlaqueSamples,dimensionsM:size.toArray(),meshes:list.length,triangles,visiblePixels:visible,navyPixels:navy,whitePixels:white,depthWrites:drawn};
 };const plaqueCanvas=room.getObjectByName('BIOBANK lettering and mounting detail').material.map.image;window.logoQuality={width:plaqueCanvas.width,height:plaqueCanvas.height,smoothing:plaqueCanvas.getContext('2d').imageSmoothingQuality};window.plaque=plaqueCanvas.toDataURL('image/png');window.previewReady=true;
 `+'</script></body></html>';
 const preview=join(scratch,'preview.html');await writeFile(preview,html);
@@ -68,7 +78,7 @@ try{
  const draws=await page.evaluate(()=>window.logoDraws);assert.equal(draws.length,1);assert(Math.abs(draws[0][0]+draws[0][2]/2-768)<.01&&Math.abs(draws[0][2]-440)<.01&&Math.abs(draws[0][3]/draws[0][2]-115/201)<.00001&&draws[0][1]+draws[0][3]<418);const logoQuality=await page.evaluate(()=>window.logoQuality);assert.deepEqual(logoQuality,{width:1920,height:800,smoothing:'high'});const views=[];const plaque=await page.evaluate(()=>window.plaque);await writeFile(join(evidence,'biobank-plaque.png'),Buffer.from(plaque.split(',')[1],'base64'));
  for(const name of ['after']){
  const f=await page.evaluate(n=>window.drawView(n),name);
- assert(f.visiblePixels>20000&&f.navyPixels>500&&f.whitePixels>4000&&f.triangles<12000,JSON.stringify(f));
+ assert(f.visiblePixels>20000&&f.navyPixels>500&&f.whitePixels>4000&&f.triangles<=5400&&f.visiblePlaqueSamples>=12,JSON.stringify(f));
  const path=join(evidence,name+'.png');await page.screenshot({path,timeout:10000});const png=await readFile(path);views.push({...f,file:name+'.png',bytes:png.length,sha256:hash(png)});
  }
  assert.equal(errors.length,0,errors.join('|'));assert.equal(external.length,0,external.join('|'));

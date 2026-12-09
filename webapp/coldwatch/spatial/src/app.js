@@ -237,24 +237,32 @@ function createBiobankPlaque(room){
  paint();
  if(emblem&&!emblem.complete)emblem.addEventListener('load',()=>{paint();invalidate();},{once:true});
  const backing=new THREE.Mesh(new THREE.BoxGeometry(1.98,.825,.018),makeSurface('#aeb5b7',.42,.36));
- backing.name='BIOBANK brushed-metal plaque';backing.position.set(-1.65,2.14,-1.422);room.add(backing);
+ backing.name='BIOBANK brushed-metal plaque';backing.position.set(-2.30,2.20,-1.422);room.add(backing);
  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.96,.8167),new THREE.MeshBasicMaterial({map:tex}));
- face.name='BIOBANK lettering and mounting detail';face.position.set(-1.65,2.14,-1.411);room.add(face);
+ face.name='BIOBANK lettering and mounting detail';face.position.set(-2.30,2.20,-1.411);room.add(face);
  return face;
 }
 function createLabEnvironment(){
  const room=new THREE.Group();room.name='Illustrative cold-storage laboratory';scene.add(room);
- const floor=makeSurface('#b8c1bd',.54,.02),wall=makeSurface('#e6e7df',.79,.01),trim=makeSurface('#677578',.57,.08),seam=makeSurface('#c1c7c2',.82,.02),metal=makeSurface('#a5b0b3',.4,.32),panel=makeSurface('#cdd6d6',.59,.04),diffuser=new THREE.MeshBasicMaterial({color:'#f4f7f4'});
- const skirting=makeSurface('#9c8062',.68,.02),glazing=makeSurface('#9fb3ba',.22,.12),door=makeSurface('#8a9a9f',.5,.05);
+ const floor=makeSurface('#ffffff',.68,.015),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02),metal=makeSurface('#bbc5c7',.38,.29),panel=makeSurface('#d8dedc',.62,.025),diffuser=new THREE.MeshBasicMaterial({color:'#f7faf8'});
+ const skirting=makeSurface('#788c91',.72,.025),glazing=makeSurface('#a9c1c7',.36,.07),door=makeSurface('#a5b5bb',.58,.05),accent=makeSurface('#34546c',.68,.025),backsplash=makeSurface('#d3dedc',.73,.025);
  const add=(name,geometry,material,position,rotation)=>{const m=new THREE.Mesh(geometry,material);m.name=name;m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.receiveShadow=true;room.add(m);return m;};
  const box=(name,size,position,material)=>add(name,new THREE.BoxGeometry(...size),material,position);
  const plane=(name,size,position,rotation,material)=>add(name,new THREE.PlaneGeometry(...size),material,position,rotation);
  // Open-front cutaway: single-sided rear wall stays out of the way when orbiting behind it.
- plane('seamless epoxy laboratory floor',[8,8],[0,.055,1],[-Math.PI/2,0,0],floor);
+ const finish=document.createElement('canvas');finish.width=finish.height=256;
+ const fc=finish.getContext('2d'),fg=fc.createLinearGradient(0,0,256,256);
+ fg.addColorStop(0,'#aebcba');fg.addColorStop(.45,'#c5ceca');fg.addColorStop(1,'#b3c1bd');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
+ const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
+ plane('seamless epoxy laboratory floor',[7,5.65],[0,.055,1.375],[-Math.PI/2,0,0],floor);
  plane('washable rear wall',[7,3.1],[0,1.605,-1.45],[0,0,0],wall);
  plane('washable side return',[3.8,3.1],[-3.5,1.605,.45],[0,Math.PI/2,0],wall);
  box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],skirting);
  box('side coved skirting',[.035,.12,3.8],[-3.47,.115,.45],skirting);
+ box('rear upper architectural rail',[7,.065,.035],[0,3.08,-1.426],trim);
+ box('side upper architectural rail',[.035,.065,3.8],[-3.476,3.08,.45],trim);
+ box('bench washable backsplash',[1.55,.49,.014],[-2.12,1.25,-1.438],backsplash);
+ box('bench institutional accent trim',[1.55,.036,.021],[-2.12,1.49,-1.422],accent);
  for(const x of [-2.5,2.5])box('subtle wall panel seam',[.009,2.86,.01],[x,1.64,-1.442],seam);
  // Architectural details reflect the photographed facility style, not its measured layout.
  box('rear service door frame',[.94,2.13,.055],[1.86,1.12,-1.40],trim);
@@ -262,6 +270,7 @@ function createLabEnvironment(){
  box('door observation panel frame',[.43,.58,.022],[1.86,1.53,-1.332],trim);
  box('frosted door observation panel',[.37,.52,.016],[1.86,1.53,-1.314],glazing);
  box('door lever',[.13,.035,.05],[1.51,1.06,-1.32],metal);
+ box('door stainless kick plate',[.72,.23,.012],[1.86,.27,-1.337],metal);
  // Side observation glazing is opaque/muted to avoid fake interiors and costly transparency.
  box('side observation frame',[.055,1.02,1.85],[-3.46,1.76,.23],trim);
  box('side observation glass',[.035,.89,1.72],[-3.418,1.76,.23],glazing);
@@ -269,17 +278,19 @@ function createLabEnvironment(){
  box('side observation sill',[.12,.055,1.86],[-3.40,1.23,.23],metal);
  createBiobankPlaque(room);
  // Wall-mounted diffuse fixtures and a modest rear work surface, without extra instruments.
- for(const x of [-1.65,1.65]){
-  box('linear light housing',[1.25,.105,.085],[x,2.73,-1.397],trim);
-  box('linear light diffuser',[1.18,.061,.018],[x,2.73,-1.345],diffuser);
+ for(const x of [-2.30,1.65]){
+  box('linear light housing',[1.25,.105,.085],[x,2.89,-1.397],trim);
+  box('linear light diffuser',[1.18,.061,.018],[x,2.89,-1.345],diffuser);
  }
- box('illustrative stainless worktop',[1.32,.048,.61],[-1.78,.94,-.97],metal);
- box('worktop rear splashback',[1.29,.115,.035],[-1.78,1.013,-1.25],metal);
- box('under-counter cabinet',[1.16,.82,.49],[-1.78,.49,-.98],panel);
- box('cabinet toe kick',[1.04,.07,.43],[-1.78,.11,-.99],trim);
- box('cabinet door seam',[.012,.70,.012],[-1.78,.51,-.74],seam);
- box('cabinet pull left',[.19,.025,.025],[-2.02,.79,-.73],metal);
- box('cabinet pull right',[.19,.025,.025],[-1.54,.79,-.73],metal);
+ box('illustrative stainless worktop',[1.32,.048,.61],[-2.12,.94,-.97],metal);
+ box('worktop rear splashback',[1.29,.115,.035],[-2.12,1.013,-1.25],metal);
+ box('under-counter cabinet',[1.16,.82,.49],[-2.12,.49,-.98],panel);
+ box('cabinet toe kick',[1.04,.07,.43],[-2.12,.11,-.99],trim);
+ box('cabinet door seam',[.012,.70,.012],[-2.12,.51,-.74],seam);
+ box('cabinet pull left',[.19,.025,.025],[-2.36,.79,-.73],metal);
+ box('cabinet pull right',[.19,.025,.025],[-1.88,.79,-.73],metal);
+ box('worktop front stainless edge',[1.30,.038,.028],[-2.12,.934,-.652],metal);
+ box('cabinet recessed lower trim',[1.12,.032,.018],[-2.12,.155,-.728],trim);
  // Mat contact shadows with a small local procedural texture, no external files.
  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
  const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.42)');g.addColorStop(.55,'rgba(23,41,43,.22)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
@@ -290,8 +301,8 @@ function createLabEnvironment(){
  return room;
 }
 function createScene() {
-  scene = new THREE.Scene(); scene.background = new THREE.Color('#b2bfc0');
-  scene.fog = new THREE.FogExp2('#b2bfc0', .012);
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#aab9c0');
+  scene.fog = new THREE.FogExp2('#aab9c0', .012);
   camera = new THREE.PerspectiveCamera(38, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
   const initial=WORKSPACES[0];camera.position.set(...initial.position);
   quality=chooseQuality({width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)});
@@ -299,8 +310,8 @@ function createScene() {
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.10;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
-  const hemi = new THREE.HemisphereLight('#e4ebec', '#303b43', 2.15); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fff9ef', 2.8); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
+  const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 2.0); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
   rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
   gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   createLabEnvironment();
