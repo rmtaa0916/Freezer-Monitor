@@ -1,0 +1,14 @@
+<!doctype html><html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:16px system-ui;background:#101923;color:#eef3f7;margin:0;padding:24px}main{max-width:520px;margin:auto;border:1px solid #526471;border-radius:16px;padding:24px}button{font:inherit;padding:12px 18px;margin:8px 8px 8px 0;border-radius:8px;border:1px solid #7c999f;background:#153c46;color:#fff}button:disabled{opacity:.45}p{line-height:1.5}#result{white-space:pre-wrap}</style></head>
+<body><main><h1>Capture Now</h1><p>Private operator controls. A manual request uses the existing scheduled monitoring workflow when eligible. No forced capture or automatic retry. A manual run may consume the next monitoring slot.</p>
+<button id="capture" disabled>Capture Now</button><button id="status">Check readiness</button><p id="result" role="status" aria-live="polite">Checking readiness…</p><p>Refresh the monitoring dashboard to inspect the saved image. An unavailable result is not a temperature measurement.</p></main>
+<script>
+const capture=document.getElementById('capture'),statusButton=document.getElementById('status'),out=document.getElementById('result');
+let busy=false;
+function begin(){if(busy)return false;busy=true;capture.disabled=true;statusButton.disabled=true;return true;}
+function finish(r){busy=false;statusButton.disabled=false;capture.disabled=!(r&&r.status==='READY');out.textContent=(r&&r.status?r.status:'OUTCOME_UNCERTAIN')+(r&&Number.isFinite(r.retryAfterSeconds)&&r.retryAfterSeconds>0?' — '+r.retryAfterSeconds+' seconds':'');}
+function failed(){finish({status:'OUTCOME_UNCERTAIN'});}
+function readiness(){if(!begin())return;out.textContent='Checking readiness…';google.script.run.withSuccessHandler(finish).withFailureHandler(failed).freezerCaptureOperatorStatus();}
+capture.onclick=()=>{if(!begin())return;out.textContent='Capture requested. Do not repeat while pending.';google.script.run.withSuccessHandler(finish).withFailureHandler(failed).freezerCaptureNow();};
+statusButton.onclick=readiness;readiness();
+</script></body></html>
