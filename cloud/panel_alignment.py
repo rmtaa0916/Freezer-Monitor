@@ -36,25 +36,25 @@ def reference_parts(reference):
         parts.append(v/n)
     return parts
 
-def transform(points,params):
+def transform(points,params,center=CENTER):
     dx,dy,scale,angle=params
     theta=np.deg2rad(angle); c=np.cos(theta)*scale; s=np.sin(theta)*scale
-    x=points[:,0]-CENTER[0]; y=points[:,1]-CENTER[1]
-    return np.column_stack((CENTER[0]+dx+c*x-s*y,CENTER[1]+dy+s*x+c*y))
+    x=points[:,0]-center[0]; y=points[:,1]-center[1]
+    return np.column_stack((center[0]+dx+c*x-s*y,center[1]+dy+s*x+c*y))
 
-def rank(p,refs,candidates):
+def rank(p,refs,candidates,*,points=POINTS,slices=SLICES,center=CENTER):
     out=[]
-    x=POINTS[:,0]-CENTER[0]; y=POINTS[:,1]-CENTER[1]
+    x=points[:,0]-center[0]; y=points[:,1]-center[1]
     for start in range(0,len(candidates),128):
         q=np.asarray(candidates[start:start+128],dtype=np.float32)
         a=np.deg2rad(q[:,3]); c=(np.cos(a)*q[:,2])[:,None]; s=(np.sin(a)*q[:,2])[:,None]
-        xx=CENTER[0]+q[:,0,None]+c*x-s*y; yy=CENTER[1]+q[:,1,None]+s*x+c*y
+        xx=center[0]+q[:,0,None]+c*x-s*y; yy=center[1]+q[:,1,None]+s*x+c*y
         valid=((xx>=0)&(xx<WIDTH-1)&(yy>=0)&(yy<HEIGHT-1)).all(axis=1)
         ix=np.floor(xx).astype(int).clip(0,WIDTH-2); iy=np.floor(yy).astype(int).clip(0,HEIGHT-2)
         fx=xx-ix; fy=yy-iy
         sample=(p[iy,ix]*(1-fx)+p[iy,ix+1]*fx)*(1-fy)+(p[iy+1,ix]*(1-fx)+p[iy+1,ix+1]*fx)*fy
         scores=[]
-        for a,b,t in zip(SLICES[:-1],SLICES[1:],refs):
+        for a,b,t in zip(slices[:-1],slices[1:],refs):
             v=sample[:,a:b]; v=v-v.mean(axis=1,keepdims=True); n=np.linalg.norm(v,axis=1)
             sc=np.sum(v*t,axis=1)/np.maximum(n,1e-6)
             sc=np.where(n>=5*math.sqrt(b-a),sc,-1.)
