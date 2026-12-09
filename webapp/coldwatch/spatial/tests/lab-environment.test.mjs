@@ -22,7 +22,10 @@ test('grounded laboratory room is static and inexpensive',()=>{
  assert(room.getObjectByName('door stainless kick plate'));
  assert(room.getObjectByName('worktop front stainless edge'));
  const floor=room.getObjectByName('seamless epoxy laboratory floor');assert.equal(floor.material.map.image.width,256);assert.equal(floor.geometry.parameters.width,7);assert.equal(floor.geometry.parameters.height,6.05);
- assert.equal(floor.geometry.parameters.heightSegments,6);
+ assert.equal(floor.geometry.parameters.heightSegments,1);assert.equal(floor.geometry.parameters.widthSegments,1);
+ assert.equal(floor.geometry.index.count,6);
+ for(const name of ['rear upper architectural rail','rear coved skirting','bench washable backsplash'])assert.equal(room.getObjectByName(name).material.map.image.width,64);
+ assert.equal(room.getObjectByName('linear light diffuser').material.map.image.height,32);
  assert.equal(room.getObjectByName('washable rear wall').material.map.image.height,256);
  assert.equal(room.getObjectByName('rear service door').material.map.image.width,128);
  for(const name of ['side observation glass','frosted door observation panel','under-counter cabinet','illustrative stainless worktop'])assert.equal(room.getObjectByName(name).material.map.image.width,128);

@@ -1,0 +1,63 @@
+{
+  "mode": "CPU projection of actual biobank architecture and equipment; transparent contact shadows excluded; not native GPU quality",
+  "syntheticReading": "−82°C",
+  "sourceSha256": "cee8a28dde0f4db6573f97a787d1a3f2ae398c0179d96ef5a8e14bf076382d50",
+  "logoSha256": "320754c70aa06d49d848e9f857416d71e40dbf3774fac8a4be61fd1f6bcca174",
+  "logoDraws": [
+    [
+      548,
+      58.629353233830855,
+      439.99999999999994,
+      251.7412935323383
+    ]
+  ],
+  "logoQuality": {
+    "width": 1920,
+    "height": 800,
+    "smoothing": "high"
+  },
+  "floorSamples": {
+    "rear": [
+      163,
+      175,
+      173,
+      255
+    ],
+    "open": [
+      191,
+      202,
+      198,
+      255
+    ],
+    "bench": [
+      140,
+      152,
+      152,
+      255
+    ]
+  },
+  "views": [
+    {
+      "name": "after",
+      "subtitleVisible": 5,
+      "visiblePlaqueSamples": 15,
+      "totalPlaqueSamples": 15,
+      "dimensionsM": [
+        1.0515000158399344,
+        1.9910000082850456,
+        0.9820000006072224
+      ],
+      "meshes": 71,
+      "triangles": 5312,
+      "visiblePixels": 634213,
+      "navyPixels": 45321,
+      "whitePixels": 525112,
+      "depthWrites": 1109378,
+      "file": "after.png",
+      "bytes": 222718,
+      "sha256": "9ecd128f31980c5b50e4a09fac360d836d791f8ce12db43ab1847c06d8f32bd8"
+    }
+  ],
+  "errors": [],
+  "external": []
+}

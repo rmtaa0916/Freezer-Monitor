@@ -262,20 +262,26 @@ function createLabEnvironment(){
  };
  ground(-2.12,-.98,27,.24);ground(0,0,25,.12);ground(1.30,1.13,15,.14);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
- add('seamless epoxy laboratory floor',new THREE.PlaneGeometry(7,6.05,4,6),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
+ add('seamless epoxy laboratory floor',new THREE.PlaneGeometry(7,6.05),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
  // Fine, static material cues instead of reflection probes or extra lighting passes.
- const gradientMap=(stops,w=128,h=128)=>{
+ const gradientMap=(stops,w=128,h=128,grain=false)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const g=c.getContext('2d'),t=g.createLinearGradient(0,0,w,h);
   for(const [at,color] of stops)t.addColorStop(at,color);
   g.fillStyle=t;g.fillRect(0,0,w,h);
+  // Deterministic, low-contrast brushed finish; baked once, never animated.
+  if(grain)for(let y=2;y<h;y+=3){g.fillStyle=y%2?'rgba(255,255,255,.055)':'rgba(40,55,61,.038)';g.fillRect(0,y,w,1);}
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
  };
  wall.color.set('#ffffff');wall.map=gradientMap([[0,'#eef0eb'],[.55,'#e3e8e3'],[.86,'#dce3df'],[1,'#cbd5d3']],128,256);
  door.color.set('#ffffff');door.map=gradientMap([[0,'#b8c5c9'],[.6,'#a5b5bb'],[1,'#8d9fa7']]);
  glazing.color.set('#ffffff');glazing.map=gradientMap([[0,'#718c97'],[.17,'#abc4cb'],[.24,'#c7d9dc'],[.28,'#aec4c9'],[.72,'#a0b9c2'],[1,'#7b959f']]);
  panel.color.set('#ffffff');panel.map=gradientMap([[0,'#e3e8e5'],[.74,'#d4dbd9'],[1,'#b9c4c4']]);
- metal.color.set('#ffffff');metal.map=gradientMap([[0,'#99a7ac'],[.27,'#dbe1e0'],[.6,'#b8c3c5'],[1,'#909fa3']]);
+ metal.color.set('#ffffff');metal.map=gradientMap([[0,'#98a7ab'],[.16,'#b8c4c7'],[.31,'#e0e5e4'],[.46,'#c6d0d1'],[.77,'#b4c0c3'],[1,'#8e9ca1']],128,128,true);
+ trim.color.set('#ffffff');trim.map=gradientMap([[0,'#8799a2'],[.12,'#748992'],[.68,'#637981'],[1,'#4f656d']],64,64);
+ skirting.color.set('#ffffff');skirting.map=gradientMap([[0,'#97a8aa'],[.27,'#82979b'],[.72,'#71888d'],[1,'#61767a']],64,64);
+ backsplash.color.set('#ffffff');backsplash.map=gradientMap([[0,'#e9eeeb'],[.55,'#d7e2de'],[1,'#c5d1cf']],64,64);
+ diffuser.color.set('#ffffff');diffuser.map=gradientMap([[0,'#d5e2e2'],[.15,'#f4f8f6'],[.85,'#fafcf8'],[1,'#d6e2e0']],64,32);
  plane('washable rear wall',[7,3.1],[0,1.605,-1.45],[0,0,0],wall);
  plane('washable side return',[3.8,3.1],[-3.5,1.605,.45],[0,Math.PI/2,0],wall);
  box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],skirting);
