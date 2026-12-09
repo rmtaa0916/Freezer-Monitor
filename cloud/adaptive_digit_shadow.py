@@ -20,18 +20,25 @@ def sign_evidence(a):
     if int(np.sum(row>=background+35))<3:return 'SIGN_UNCERTAIN'
     if np.mean(surrounding>=background+35)>.25:return 'SIGN_UNCERTAIN'
     return 'MINUS_CANDIDATE'
-def crop_diagnostics(a):
+def crop_diagnostics(a,*,left_box=LEFT,right_box=RIGHT):
     """Offline fit diagnostics; no hypotheses, pixels or temperature values."""
     if not isinstance(a,np.ndarray) or a.dtype!=np.uint8 or a.shape!=(360,640):
         raise ValueError('INVALID_RECTIFIED_FRAME')
+    for box,w in ((left_box,9),(right_box,8)):
+        if not isinstance(box,(list,tuple)) or len(box)!=4 or any(type(v) is not int for v in box):
+            raise ValueError('INVALID_DIGIT_BOX')
+        x,y,X,Y=box
+        if X-x!=w or Y-y!=11 or not 1<=x<X<=639 or not 1<=y<Y<=359:
+            raise ValueError('INVALID_DIGIT_BOX')
     result=[]
     for dx,dy in OFFSETS:
         row=dict(offset=[dx,dy])
-        for key,box,w in (('left',LEFT,9),('right',RIGHT,8)):
+        for key,box,w in (('left',left_box,9),('right',right_box,8)):
             p=_crop(a,box,dx,dy)
             q=classify(p.tobytes(),w,11)
             lo,hi=np.percentile(p,[10,95])
             row[key]=dict(status=q['status'],contrast=round(float(hi-lo),3),
+                          near_white_pct=round(float(np.mean(p>=245))*100,2),
                           **{k:q[k] for k in ('fit_error','margin') if k in q})
         result.append(row)
     return result
