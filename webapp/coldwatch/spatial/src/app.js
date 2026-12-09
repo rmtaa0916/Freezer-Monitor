@@ -128,10 +128,10 @@ function roundedOutline(w, h, r, leftRadius = r) {
 }
 function createFreezer() {
   const group = new THREE.Group(); group.name = 'Haier DW-86L728JA reference exterior';
-  const shell = makeSurface('#e9eceb', .54, .04), front=makeSurface('#f5f5f1', .42, .05);
-  const navy=makeSurface('#193c65', .43, .07), inset=makeSurface('#10263f', .58, .04);
+  const shell = makeSurface('#e9eceb', .48, .04), front=makeSurface('#f5f5f1', .36, .04);
+  const navy=makeSurface('#193c65', .36, .07), inset=makeSurface('#10263f', .51, .04);
   const louver=makeSurface('#26466a', .53, .04), service=makeSurface('#1c3e64', .48, .05);
-  const dark=makeSurface('#111a21', .65, .06), steel=makeSurface('#b3bdc3', .32, .56);
+  const dark=makeSurface('#111a21', .65, .06), steel=makeSurface('#b3bdc3', .38, .42);
   const rubber=makeSurface('#4b5051', .8, .02);
   const part=(name,shape,depth,xyz,mat,bevel=.003)=>{
     const geom=new THREE.ExtrudeGeometry(shape,{depth,steps:1,curveSegments:8,bevelEnabled:bevel>0,bevelSegments:1,bevelSize:bevel,bevelThickness:bevel});
@@ -201,39 +201,76 @@ function createFreezer() {
  // The camera position and housing are illustrative, not measured site geometry.
 function createObservationCamera(){
  const rig=new THREE.Group();rig.name='Illustrative freezer-facing camera rig';rig.position.set(1.30,.05,1.13);
- const dark=makeSurface('#293841',.55,.12),steel=makeSurface('#a6b2b4',.38,.5),white=makeSurface('#e5eae8',.37,.05),glass=makeSurface('#254454',.19,.25);
+ const dark=makeSurface('#293841',.51,.12),steel=makeSurface('#a6b2b4',.36,.42),white=makeSurface('#f2f4f2',.29,.03),glass=makeSurface('#254454',.13,.22);
  const add=(parent,name,g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.name=name;o.position.set(x,y,z);parent.add(o);return o;};
  add(rig,'pedestal foot',new THREE.CylinderGeometry(.19,.22,.06,24),dark,0,.035,0);
  add(rig,'pedestal pole',new THREE.CylinderGeometry(.026,.031,1.25,16),steel,0,.68,0);
+ add(rig,'pedestal foot collar',new THREE.CylinderGeometry(.047,.052,.065,16),dark,0,.10,0);
  add(rig,'camera mount',new THREE.CylinderGeometry(.105,.105,.05,20),dark,0,1.32,0);
  const head=new THREE.Group();head.name='Camera concept';head.position.y=1.43;rig.add(head);
  scene.add(rig);head.lookAt(new THREE.Vector3(-.09,1.36,.494));
  const body=add(head,'camera shell',new THREE.SphereGeometry(.125,20,14),white,0,.025,0);body.scale.set(.95,1.12,.95);
  add(head,'camera base',new THREE.CylinderGeometry(.10,.11,.066,20),white,0,-.084,0);
+ add(head,'camera housing joint',new THREE.CylinderGeometry(.10,.10,.009,20),dark,0,-.052,0);
  const lens=add(head,'CAMERA_LENS',new THREE.SphereGeometry(.069,20,12),dark,0,.03,.101);lens.scale.set(1,.94,.36);
  const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;
 }
 // Illustrative laboratory context only: no surveyed facility layout or live equipment state.
+function createBiobankPlaque(room){
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
+ const ctx=canvas.getContext('2d');
+ const silver=ctx.createLinearGradient(0,0,1024,256);
+ silver.addColorStop(0,'#969da1');silver.addColorStop(.24,'#d8dcdd');silver.addColorStop(.48,'#a9afb1');silver.addColorStop(.76,'#edf0ef');silver.addColorStop(1,'#b2b7b9');
+ ctx.fillStyle=silver;ctx.fillRect(0,0,1024,256);
+ // Subtle horizontal brushing is deterministic and baked once.
+ for(let y=0;y<256;y+=2){ctx.fillStyle=y%6===0?'rgba(255,255,255,.14)':'rgba(25,33,40,.035)';ctx.fillRect(0,y,1024,1);}
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 112px Georgia, serif';
+ ctx.fillStyle='#4f5961';ctx.fillText('BIOBANK',516,109,900);
+ ctx.fillStyle='#102d62';ctx.fillText('BIOBANK',512,104,900);
+ ctx.font='bold 25px Arial, sans-serif';ctx.fillStyle='#22282d';ctx.fillText('LUNG CENTER OF THE PHILIPPINES',512,200,950);
+ for(const x of [19,1005])for(const y of [19,237]){ctx.fillStyle='#666f75';ctx.fillRect(x-4,y-4,9,9);ctx.fillStyle='#e5e8e7';ctx.fillRect(x-3,y-3,5,5);}
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+ const backing=new THREE.Mesh(new THREE.BoxGeometry(1.67,.42,.018),makeSurface('#aeb5b7',.42,.36));
+ backing.name='BIOBANK brushed-metal plaque';backing.position.set(-1.57,2.31,-1.422);room.add(backing);
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(1.65,.405),new THREE.MeshBasicMaterial({map:tex}));
+ face.name='BIOBANK lettering and mounting detail';face.position.set(-1.57,2.31,-1.411);room.add(face);
+ return face;
+}
 function createLabEnvironment(){
  const room=new THREE.Group();room.name='Illustrative cold-storage laboratory';scene.add(room);
- const floor=makeSurface('#869b9c',.78,.03),wall=makeSurface('#c0d1d0',.84,.02),trim=makeSurface('#5b7378',.65,.1),seam=makeSurface('#8fa5a5',.85,.02),metal=makeSurface('#899da2',.47,.35),panel=makeSurface('#adbec0',.7,.06),diffuser=new THREE.MeshBasicMaterial({color:'#eaf5f3'});
+ const floor=makeSurface('#b8c1bd',.54,.02),wall=makeSurface('#e6e7df',.79,.01),trim=makeSurface('#677578',.57,.08),seam=makeSurface('#c1c7c2',.82,.02),metal=makeSurface('#a5b0b3',.4,.32),panel=makeSurface('#cdd6d6',.59,.04),diffuser=new THREE.MeshBasicMaterial({color:'#f4f7f4'});
+ const skirting=makeSurface('#9c8062',.68,.02),glazing=makeSurface('#9fb3ba',.22,.12),door=makeSurface('#8a9a9f',.5,.05);
  const add=(name,geometry,material,position,rotation)=>{const m=new THREE.Mesh(geometry,material);m.name=name;m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.receiveShadow=true;room.add(m);return m;};
  const box=(name,size,position,material)=>add(name,new THREE.BoxGeometry(...size),material,position);
  const plane=(name,size,position,rotation,material)=>add(name,new THREE.PlaneGeometry(...size),material,position,rotation);
  // Open-front cutaway: single-sided rear wall stays out of the way when orbiting behind it.
- plane('seamless epoxy laboratory floor',[8,8,16,16],[0,.055,1],[-Math.PI/2,0,0],floor);
+ plane('seamless epoxy laboratory floor',[8,8],[0,.055,1],[-Math.PI/2,0,0],floor);
  plane('washable rear wall',[7,3.1],[0,1.605,-1.45],[0,0,0],wall);
  plane('washable side return',[3.8,3.1],[-3.5,1.605,.45],[0,Math.PI/2,0],wall);
- box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],trim);
- box('side coved skirting',[.035,.12,3.8],[-3.47,.115,.45],trim);
- for(const x of [-2.5,-1.25,1.25,2.5])box('subtle wall panel seam',[.009,2.86,.01],[x,1.64,-1.442],seam);
+ box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],skirting);
+ box('side coved skirting',[.035,.12,3.8],[-3.47,.115,.45],skirting);
+ for(const x of [-2.5,2.5])box('subtle wall panel seam',[.009,2.86,.01],[x,1.64,-1.442],seam);
+ // Architectural details reflect the photographed facility style, not its measured layout.
+ box('rear service door frame',[.94,2.13,.055],[1.86,1.12,-1.40],trim);
+ box('rear service door',[.83,2.02,.045],[1.86,1.08,-1.365],door);
+ box('door observation panel frame',[.43,.58,.022],[1.86,1.53,-1.332],trim);
+ box('frosted door observation panel',[.37,.52,.016],[1.86,1.53,-1.314],glazing);
+ box('door lever',[.13,.035,.05],[1.51,1.06,-1.32],metal);
+ // Side observation glazing is opaque/muted to avoid fake interiors and costly transparency.
+ box('side observation frame',[.055,1.02,1.85],[-3.46,1.76,.23],trim);
+ box('side observation glass',[.035,.89,1.72],[-3.418,1.76,.23],glazing);
+ box('side window mullion',[.035,.89,.041],[-3.394,1.76,.23],trim);
+ box('side observation sill',[.12,.055,1.86],[-3.40,1.23,.23],metal);
+ createBiobankPlaque(room);
  // Wall-mounted diffuse fixtures and a modest rear work surface, without extra instruments.
  for(const x of [-1.65,1.65]){
   box('linear light housing',[1.25,.105,.085],[x,2.73,-1.397],trim);
   box('linear light diffuser',[1.18,.061,.018],[x,2.73,-1.345],diffuser);
  }
- box('illustrative stainless worktop',[1.22,.06,.54],[-1.78,.94,-.97],metal);
- box('under-counter cabinet',[1.1,.82,.47],[-1.78,.49,-.98],panel);
+ box('illustrative stainless worktop',[1.32,.048,.61],[-1.78,.94,-.97],metal);
+ box('worktop rear splashback',[1.29,.115,.035],[-1.78,1.013,-1.25],metal);
+ box('under-counter cabinet',[1.16,.82,.49],[-1.78,.49,-.98],panel);
  box('cabinet toe kick',[1.04,.07,.43],[-1.78,.11,-.99],trim);
  box('cabinet door seam',[.012,.70,.012],[-1.78,.51,-.74],seam);
  box('cabinet pull left',[.19,.025,.025],[-2.02,.79,-.73],metal);
@@ -248,8 +285,8 @@ function createLabEnvironment(){
  return room;
 }
 function createScene() {
-  scene = new THREE.Scene(); scene.background = new THREE.Color('#637b80');
-  scene.fog = new THREE.FogExp2('#637b80', .014);
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#b2bfc0');
+  scene.fog = new THREE.FogExp2('#b2bfc0', .012);
   camera = new THREE.PerspectiveCamera(38, Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight)), .1, 60);
   const initial=WORKSPACES[0];camera.position.set(...initial.position);
   quality=chooseQuality({width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)});

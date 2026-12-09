@@ -1,0 +1,11 @@
+{
+  "signage": "BIOBANK / LUNG CENTER OF THE PHILIPPINES; original procedural artwork inspired by NRL-AP plaque",
+  "reference": "IMG_1116.JPG, 241121-Visit Pictures; no photo or personal likeness copied",
+  "room": "illustrative, not surveyed",
+  "freezerStructuralGeometryUnchanged": true,
+  "newCameraGeometry": "collar and housing joint",
+  "candidateSha256": "2f0090a2ff8b5d200b416ed5828fbb0eecf0b76fb60ef77fc07c5b07002d4929",
+  "nativeVisualAcceptance": "pending",
+  "priorThemeCandidate": "preserved in original worktree, failed browser test not included",
+  "noDeployment": true
+}
