@@ -45,6 +45,7 @@ function freezerSourceF06_(lookup){
       if(response.getResponseCode()!==200)throw Error('SOURCE_CANARY_HTTP_'+response.getResponseCode()+'_USE_RECEIPT');
       var raw=response.getContentText();if(raw.length>1400000)throw Error('SOURCE_CANARY_RESPONSE_LIMIT');
       var d;try{d=JSON.parse(raw);}catch(e){throw Error('SOURCE_CANARY_RESPONSE_INVALID');}
+      freezerSourceFailureF06_(d,sample,j.revision);
       var b=freezerSourceBytesF06_(d,sample,j.revision);
       sample.state='PUBLISH_STARTED';p.setProperty(key,JSON.stringify(j));
       var name='Coldwatch-source-F06-profile-'+sample.attribute+'-'+sample.request_id+'.jpg';
@@ -58,6 +59,21 @@ function freezerSourceF06_(lookup){
     });
     console.log('SOURCE_CANARY_SUMMARY '+JSON.stringify(j));
   }finally{lock.releaseLock();}
+}
+function freezerSourceFailureF06_(d,sample,revision){
+  var statuses=['CAPTURE_BUSY','FRAME_DECODE_FAILED','TARGET_IDENTITY_MISMATCH','TARGET_OFFLINE',
+                'STREAM_ACTION_REJECTED','NO_HLS_ADDRESS','NO_UNIQUE_HLS_ADDRESS','CAPTURE_FAILED'];
+  if(!d||statuses.indexOf(d.status)<0)return;
+  if(d.request_id!==sample.request_id||d.revision!==revision||
+     d.monitoring_enabled!==false||d.fresh_frame_verified!==false||
+     Object.prototype.hasOwnProperty.call(d,'image_b64'))throw Error('SOURCE_CANARY_RESPONSE_INVALID');
+  var reasons=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE',
+               'UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID',
+               'STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED',
+               'EMPTY_FRAME','JPEG_INVALID','JPEG_DIMENSIONS_REJECTED'];
+  var reason=d.status==='FRAME_DECODE_FAILED'&&reasons.indexOf(d.decoder_reason)>=0?d.decoder_reason:null;
+  console.log('SOURCE_CANARY_CAPTURE_FAILED '+JSON.stringify({profile:sample.attribute,status:d.status,decoder_reason:reason}));
+  throw Error('SOURCE_CANARY_CAPTURE_'+d.status+(reason?'_'+reason:''));
 }
 function freezerSourceBytesF06_(d,sample,revision){
   if(!d||d.status!=='SOURCE_QUALITY_SAMPLE_READY'||d.purpose!=='manual_source_quality_only'||

@@ -72,4 +72,25 @@ check('uncertain file publication cannot duplicate a private image on lookup',()
   assert.equal(state.trashed,true);
   assert.throws(()=>ctx.freezerSourceQualityReceiptF06(),/PUBLICATION_UNCERTAIN/);assert.equal(state.files.length,1);assert.equal(state.calls.length,1);
 });
+check('bound upstream 404 is explicit, stops the second profile and receipt never recaptures',()=>{
+  const {state,ctx}=fixture(r=>{
+    for(const k of Object.keys(r))if(!['request_id','revision','monitoring_enabled','fresh_frame_verified'].includes(k))delete r[k];
+    r.status='FRAME_DECODE_FAILED';r.decoder_reason='UPSTREAM_NOT_FOUND';
+  });
+  assert.throws(()=>ctx.freezerSourceQualityCanaryF06(),/CAPTURE_FRAME_DECODE_FAILED_UPSTREAM_NOT_FOUND/);
+  assert.equal(state.calls.length,1);assert.equal(state.files.length,0);
+  assert.throws(()=>ctx.freezerSourceQualityReceiptF06(),/UPSTREAM_NOT_FOUND/);
+  assert.equal(state.calls.length,2);assert(state.calls[1].url.endsWith('source-quality-receipt'));
+  assert.equal(JSON.parse(state.properties.FREEZER_SOURCE_CANARY_F06_JOURNAL).samples[1].state,'PENDING');
+});
+check('failure diagnostics reject wrong binding and never echo untrusted decoder text',()=>{
+  for(const wrong of [false,true]){
+    const {state,ctx}=fixture(r=>{
+      delete r.image_b64;r.status='FRAME_DECODE_FAILED';r.decoder_reason='https://private.invalid/signed?token=secret';
+      if(wrong)r.request_id='wrong';
+    });
+    assert.throws(()=>ctx.freezerSourceQualityCanaryF06(),wrong?/RESPONSE_INVALID/:/CAPTURE_FRAME_DECODE_FAILED$/);
+    assert(!state.logs.join('').includes('secret'));assert.equal(state.calls.length,1);assert.equal(state.files.length,0);
+  }
+});
 console.log('TOTAL',count,'PASS');
