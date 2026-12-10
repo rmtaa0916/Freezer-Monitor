@@ -49,13 +49,13 @@ class SourceRetryTests(unittest.TestCase):
         def capture(payload,did,decoder,video_attribute):
             self.assertTrue(CAPTURE_LOCK.locked());actions.append(video_attribute)
             return decoder('private-url')
-        def decode(url):
+        def decode(url,**kwargs):
             self.assertTrue(CAPTURE_LOCK.locked())
             if decode.count==0:
                 decode.count+=1;raise FrameDecodeError('UPSTREAM_NOT_FOUND')
             return jpeg()
         decode.count=0
-        with patch('source_quality_canary.extract_calibration_jpeg',side_effect=decode),patch('source_quality_canary.time.sleep'):
+        with patch('source_quality_canary.decode_with_evidence',side_effect=decode),patch('source_quality_canary.time.sleep'):
             result=source_quality_sample(fixture.data,fixture.key,fixture.config,fixture.now,capture)
         self.assertEqual(actions,[1]);self.assertEqual(result['status'],'SOURCE_QUALITY_SAMPLE_READY')
         self.assertEqual(result['source_decode_retry']['attempts'],2)

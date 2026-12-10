@@ -6,7 +6,8 @@ import os
 import time
 
 from capture_metadata import jpeg_metadata
-from live_frame_check import check_frame, capture, extract_calibration_jpeg, FrameDecodeError
+from live_frame_check import check_frame, capture, extract_jpeg, FrameDecodeError
+from source_decode_evidence import decode_with_evidence
 
 
 def source_canary_enabled(config=None,now=None):
@@ -32,7 +33,8 @@ def source_jpeg_with_404_retry(url, *, allowed, report, decode=None, pause=None,
     Never re-dispatch a cloud action. Called by capture under check_frame's lock.
     No URL or exception text is logged or placed in the response.
     """
-    decode=extract_calibration_jpeg if decode is None else decode
+    if decode is None:
+        decode=lambda url: decode_with_evidence(url,extract=extract_jpeg,report=report)
     pause=time.sleep if pause is None else pause
     monotonic=time.monotonic if monotonic is None else monotonic
     started=monotonic()
