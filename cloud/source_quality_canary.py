@@ -25,7 +25,44 @@ def source_canary_enabled(config=None,now=None):
     return 0<end-start<=120 and start<=now<end
 
 
+def source_jpeg_with_404_retry(url, *, allowed, report, decode=None, pause=None,
+                               monotonic=None):
+    """Retry only a definite decoder 404, once, on the SAME signed URL.
+
+    Never re-dispatch a cloud action. Called by capture under check_frame's lock.
+    No URL or exception text is logged or placed in the response.
+    """
+    decode=extract_calibration_jpeg if decode is None else decode
+    pause=time.sleep if pause is None else pause
+    monotonic=time.monotonic if monotonic is None else monotonic
+    started=monotonic()
+    report.update(attempts=0,status='NOT_ATTEMPTED')
+    for attempt in (1,2):
+        if not allowed():
+            report['status']='WINDOW_CLOSED'
+            raise FrameDecodeError('SOURCE_WINDOW_CLOSED')
+        report.update(attempts=attempt,status='DECODE_FAILED')
+        try:
+            raw=decode(url)
+        except FrameDecodeError as error:
+            if error.reason!='UPSTREAM_NOT_FOUND' or attempt==2:
+                raise
+            # No retry after a slow first decode or a window expiry.
+            if monotonic()-started+3>=20 or not allowed():
+                report['status']='RETRY_BUDGET_EXHAUSTED'
+                raise
+            pause(3)
+            if monotonic()-started>=20:
+                report['status']='RETRY_BUDGET_EXHAUSTED'
+                raise
+        else:
+            report['status']='FIRST_ATTEMPT_SUCCEEDED' if attempt==1 else 'RETRY_SUCCEEDED'
+            return raw
+
+
 def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
+    anchor=time.monotonic()
+    live_clock=now is None
     now=time.time() if now is None else now
     if not source_canary_enabled(config,now):
         raise ValueError('SOURCE_QUALITY_CANARY_DISABLED')
@@ -38,13 +75,21 @@ def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
     attribute=request.pop('video_attribute')
     request.pop('intent')
     capture_fn=capture if capture_fn is None else capture_fn
+    report={}
     sample=None
     dimensions=None
     digest=None
 
     def probe(payload,did):
         nonlocal sample,dimensions,digest
-        raw=capture_fn(payload,did,decoder=extract_calibration_jpeg,video_attribute=attribute)
+        def diagnostic_decoder(url):
+            # Resolve the wall clock freshly for each decode admission. Explicit
+            # now is a test-only clock anchor; elapsed monotonic time still applies.
+            def allowed():
+                current=time.time() if live_clock else now+time.monotonic()-anchor
+                return source_canary_enabled(config,current)
+            return source_jpeg_with_404_retry(url,allowed=allowed,report=report)
+        raw=capture_fn(payload,did,decoder=diagnostic_decoder,video_attribute=attribute)
         metadata=jpeg_metadata(raw)
         size=(metadata.get('width'),metadata.get('height'))
         if metadata.get('status')!='JPEG_DIMENSIONS_OBSERVED':
@@ -57,6 +102,7 @@ def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
         return dict(jpeg_bytes=len(raw),fingerprint=digest[:16])
 
     result=check_frame(request,key,probe=probe,now=now)
+    result['source_decode_retry']=report
     if result['status']!='JPEG_DECODED':
         return result
     return dict(result,status='SOURCE_QUALITY_SAMPLE_READY',purpose='manual_source_quality_only',

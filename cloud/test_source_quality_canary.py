@@ -82,8 +82,8 @@ class SourceQualityCanaryTests(unittest.TestCase):
                 self.assertNotIn('candidate',result)
                 self.assertNotIn('diagnostics',result)
                 self.assertEqual(capture.call_args.args[1],'123')
-                self.assertEqual(capture.call_args.kwargs,dict(decoder=extract_calibration_jpeg,
-                                                              video_attribute=attribute))
+                self.assertTrue(callable(capture.call_args.kwargs['decoder']))
+                self.assertEqual(capture.call_args.kwargs['video_attribute'],attribute)
                 self.assertNotIn('video_attribute',capture.call_args.args[0])
 
     def test_request_attribute_intent_and_exact_keys(self):
