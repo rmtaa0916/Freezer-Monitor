@@ -1,0 +1,5 @@
+# H04 — multiline FFmpeg source failure evidence
+
+Parent: bfe79b5bb6e48a7374ffe0fe293a5c9c07a383cf. Diagnostic-only extension of H03; no new retry admission, network probes, stream actions, or production changes. Correlation uses bounded FFmpeg warning/error sequences, adjacent HLS opening and HTTP warnings, and matching HLS terminal context. Initial playlist attribution requires exact requested URL evidence internally; URLs and raw messages are never returned. Mixed explicit upstream failures are AMBIGUOUS. A generic format failure remains a non-retryable decoder outcome even if segment evidence is established. Unrecognized patterns remain UNKNOWN.
+
+Local prototype: 34/34 targeted tests and two actual FFmpeg loopback HLS fixtures (missing playlist and missing segment) passed. Exact commit independent verification and full dependency-matched integration remain required before experimental publication. No live camera frame, physical temperature validation, alert activation, Apps Script or Render deployment.

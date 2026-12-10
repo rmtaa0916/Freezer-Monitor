@@ -2,7 +2,7 @@
 import re
 import subprocess
 import time
-from source_failure_stage import classify_404_stage
+from source_failure_stage import classify_404_stage, correlate_404_stage
 from stream_source_metadata import selected_video_dimensions
 
 _LEVEL = re.compile(rb"^(?:\[[^\]\r\n]{1,180}\] )?\[(panic|fatal|error|warning|info|verbose|debug|trace)\] ")
@@ -43,23 +43,28 @@ def decode_with_evidence(url, *, extract, report, runner=None, monotonic=None):
     started = monotonic()
     stderr = None
     info = None
+    raw_stderr = None
 
     def observed_runner(args, **kwargs):
-        nonlocal stderr, info
+        nonlocal stderr, info, raw_stderr
         args = list(args)
         index = args.index('-loglevel')
         if args[index + 1] != 'error':
             raise ValueError('SOURCE_LOGLEVEL_UNEXPECTED')
         args[index + 1] = 'level+info'
         result = runner(args, **kwargs)
-        info, stderr = split_diagnostics(getattr(result, 'stderr', None))
+        raw_stderr = getattr(result, 'stderr', None)
+        info, stderr = split_diagnostics(raw_stderr)
         stderr = safe_error_prose(stderr)
         return subprocess.CompletedProcess(args, result.returncode, result.stdout, stderr)
 
     try:
         raw = extract(url, runner=observed_runner, calibration=True)
     except Exception as error:
-        if getattr(error, 'reason', None) == 'UPSTREAM_NOT_FOUND':
+        correlated = correlate_404_stage(raw_stderr, url)
+        if correlated != 'UNKNOWN':
+            detail['failure_stage'] = correlated
+        elif getattr(error, 'reason', None) == 'UPSTREAM_NOT_FOUND':
             detail['failure_stage'] = classify_404_stage(stderr)
         raise
     else:
