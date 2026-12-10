@@ -55,7 +55,7 @@ function freezerSourceH05_(lookup){
       if(file.getSharingAccess()!==DriveApp.Access.PRIVATE||file.getEditors().length||file.getViewers().length){
         file.setTrashed(true);throw Error('SOURCE_CANARY_IMAGE_NOT_PRIVATE');
       }
-      sample.state='COMPLETE';sample.file_id=file.getId();sample.sha256=d.image_sha256;sample.dimensions=d.observed_dimensions;
+      sample.state='COMPLETE';sample.file_id=file.getId();sample.sha256=d.image_sha256;sample.dimensions={width:d.observed_dimensions.width,height:d.observed_dimensions.height};
       p.setProperty(key,JSON.stringify(j));
       console.log('SOURCE_CANARY_IMAGE '+JSON.stringify({profile:sample.attribute,file_id:sample.file_id,sha256:sample.sha256,dimensions:sample.dimensions,validated:false}));
     });

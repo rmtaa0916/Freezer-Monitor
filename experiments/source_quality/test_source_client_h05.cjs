@@ -3,7 +3,7 @@ const code=fs.readFileSync(__dirname+'/freezer_source_canary_h05.gs','utf8');
 function jpeg(w,h){return Buffer.from([255,216,255,192,0,11,8,h>>8,h&255,w>>8,w&255,1,1,17,0,255,218,0,8,1,1,0,0,63,0,1,255,217]);}
 function fixture(change=()=>{}){
   const state={properties:{FREEZER_STAGING_API_TOKEN:'a'.repeat(64),FREEZER_EXPECTED_DEVICE_ID:'123'},calls:[],files:[],logs:[],unlocks:0,fail:false};
-  
+
   let uid=0;
   const ctx=vm.createContext({console:{log:s=>state.logs.push(s)},Date,
     LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>state.unlocks++})},
@@ -139,4 +139,13 @@ check('completed recovery is idempotent and makes no extra requests',()=>{
   const {state,ctx}=fixture();ctx.freezerSourceQualityCanaryH05();ctx.freezerSourceQualityReceiptH05();assert.equal(state.calls.length,2);assert.equal(state.files.length,2);
 });
 
+check('dimension metadata stored and logged using validated width and height only',()=>{
+  const {state,ctx}=fixture(r=>r.observed_dimensions.extra='SECRET_NOT_FOR_LOGS');
+  ctx.freezerSourceQualityCanaryH05();
+  assert(!state.logs.join('').includes('SECRET_NOT_FOR_LOGS'));
+  const j=JSON.parse(state.properties.FREEZER_SOURCE_CANARY_H05_JOURNAL);
+  assert(j.samples.every(s=>Object.keys(s.dimensions).sort().join(',')==='height,width'));
+  ctx.freezerSourceQualityReceiptH05();
+  assert.equal(state.calls.length,2);assert.equal(state.files.length,2);
+});
 console.log('TOTAL',count,'PASS');
