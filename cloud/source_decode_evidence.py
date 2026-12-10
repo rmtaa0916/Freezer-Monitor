@@ -56,6 +56,10 @@ def decode_with_evidence(url, *, extract, report, runner=None, monotonic=None):
         raw_stderr = getattr(result, 'stderr', None)
         info, stderr = split_diagnostics(raw_stderr)
         stderr = safe_error_prose(stderr)
+        # Conflicting warning-level upstream evidence can only suppress, never
+        # admit, an otherwise eligible diagnostic retry. Production unchanged.
+        if result.returncode != 0 and b'404' in stderr and correlate_404_stage(raw_stderr, url) == 'AMBIGUOUS':
+            stderr = b'ambiguous upstream failure'
         return subprocess.CompletedProcess(args, result.returncode, result.stdout, stderr)
 
     try:

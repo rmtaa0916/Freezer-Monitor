@@ -1,0 +1,5 @@
+# H05 — candidate client evidence and conservative retry guard
+
+Parent: 7dc68340b293fe098c1e8b414f2b933288842791. Four offline changes: diagnostic-only suppression of conflicting warning/error 404 retries; a separate manual H05 Apps Script client and journal; independent JPEG header dimension validation; strict recovered-journal and bounded telemetry validation. Existing H02/F06 clients and journals remain unchanged. No Apps Script installation, Render deployment, live camera capture, alert activation or temperature recognition is authorized by these files.
+
+The new H05 client only logs fixed-field diagnostic evidence; invalid telemetry is omitted, never promoted to validated reading. JPEG validation is a header check, not a full pixel decoder. Existing response hash, binding, privacy, shared lock, no-recapture receipt and publication uncertainty protections remain. Local prototype checks: backend 38/38, client helper 16/16 and two generated actual JPEGs. Exact H05 integration test receipt and full pinned dependency regression still required. Do not advance the experimental branch or deploy until gates are satisfied.
