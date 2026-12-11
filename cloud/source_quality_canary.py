@@ -1,6 +1,7 @@
 """Default-off, two-minute source-quality sample. Never recognizes a temperature."""
 import base64
 import hashlib
+import json
 import math
 import os
 import time
@@ -28,7 +29,7 @@ def source_canary_enabled(config=None,now=None):
 
 
 def source_jpeg_with_404_retry(url, *, allowed, report, decode=None, pause=None,
-                               monotonic=None):
+                               monotonic=None, video_attribute=2):
     """Retry only a definite decoder 404, once, on the SAME signed URL.
 
     Never re-dispatch a cloud action. Called by capture under check_frame's lock.
@@ -38,6 +39,8 @@ def source_jpeg_with_404_retry(url, *, allowed, report, decode=None, pause=None,
         decode=lambda url: decode_with_evidence(url,extract=extract_jpeg,report=report)
     pause=time.sleep if pause is None else pause
     monotonic=time.monotonic if monotonic is None else monotonic
+    if type(video_attribute) is not int or video_attribute not in (1,2):
+        raise ValueError('SOURCE_PROFILE_REJECTED')
     started=monotonic()
     report.update(attempts=0,status='NOT_ATTEMPTED')
     for attempt in (1,2):
@@ -50,17 +53,47 @@ def source_jpeg_with_404_retry(url, *, allowed, report, decode=None, pause=None,
         except FrameDecodeError as error:
             if error.reason!='UPSTREAM_NOT_FOUND' or attempt==2:
                 raise
-            # No retry after a slow first decode or a window expiry.
-            if monotonic()-started+3>=20 or not allowed():
+            # Only profile 1 with explicit root-playlist 404 evidence receives
+            # a longer initialization interval. No repeated camera action.
+            details=report.get('attempt_details',[])
+            stage=details[-1].get('failure_stage') if details else None
+            delay=8 if video_attribute==1 and stage=='PLAYLIST_404' else 3
+            if monotonic()-started+delay>=20 or not allowed():
                 report['status']='RETRY_BUDGET_EXHAUSTED'
                 raise
-            pause(3)
+            pause(delay)
             if monotonic()-started>=20:
                 report['status']='RETRY_BUDGET_EXHAUSTED'
                 raise
         else:
             report['status']='FIRST_ATTEMPT_SUCCEEDED' if attempt==1 else 'RETRY_SUCCEEDED'
             return raw
+
+
+def source_retry_summary(attribute, report):
+    """Allowlisted diagnostic event; never expose URL, IDs, payload or pixels."""
+    if type(attribute) is not int or attribute not in (1,2):
+        raise ValueError('SOURCE_PROFILE_REJECTED')
+    if not isinstance(report,dict):report={}
+    statuses=('NOT_ATTEMPTED','DECODE_FAILED','WINDOW_CLOSED','RETRY_BUDGET_EXHAUSTED','FIRST_ATTEMPT_SUCCEEDED','RETRY_SUCCEEDED')
+    stages=('UNKNOWN','PLAYLIST_404','SEGMENT_404','AMBIGUOUS')
+    status=report.get('status')
+    status=status if isinstance(status,str) and status in statuses else 'NOT_ATTEMPTED'
+    attempts=report.get('attempts',0)
+    if type(attempts) is not int or not 0<=attempts<=2:attempts=0
+    rows=[]
+    details=report.get('attempt_details')
+    if isinstance(details,list):
+        for detail in details[:attempts]:
+            if not isinstance(detail,dict):continue
+            stage=detail.get('failure_stage')
+            stage=stage if isinstance(stage,str) and stage in stages else 'UNKNOWN'
+            elapsed=detail.get('elapsed_ms')
+            if type(elapsed) is not int or not 0<=elapsed<=120000:elapsed=None
+            outcome=detail.get('outcome')
+            outcome=outcome if isinstance(outcome,str) and outcome in ('FAILED','DECODED') else 'UNKNOWN'
+            rows.append(dict(stage=stage,elapsed_ms=elapsed,outcome=outcome))
+    return dict(profile=attribute,attempts=attempts,status=status,details=rows)
 
 
 def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
@@ -95,7 +128,7 @@ def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
             def allowed():
                 current=time.time() if live_clock else now+time.monotonic()-anchor
                 return source_canary_enabled(config,current)
-            return source_jpeg_with_404_retry(url,allowed=allowed,report=report)
+            return source_jpeg_with_404_retry(url,allowed=allowed,report=report,video_attribute=attribute)
         raw=capture_fn(payload,did,decoder=diagnostic_decoder,video_attribute=attribute)
         metadata=jpeg_metadata(raw)
         size=(metadata.get('width'),metadata.get('height'))
@@ -110,6 +143,11 @@ def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
 
     result=check_frame(request,key,probe=probe,now=now)
     result['source_decode_retry']=report
+    # Evidence logging cannot alter capture or response semantics.
+    try:
+        print('SOURCE_RETRY_SUMMARY '+json.dumps(source_retry_summary(attribute,report),separators=(',',':')),flush=True)
+    except Exception:
+        pass
     if result['status']!='JPEG_DECODED':
         return result
     return dict(result,status='SOURCE_QUALITY_SAMPLE_READY',purpose='manual_source_quality_only',
