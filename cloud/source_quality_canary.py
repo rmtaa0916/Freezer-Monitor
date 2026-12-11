@@ -8,6 +8,7 @@ import time
 from capture_metadata import jpeg_metadata
 from live_frame_check import check_frame, capture, extract_jpeg, FrameDecodeError
 from source_decode_evidence import decode_with_evidence
+from source_stream_reset import capture_with_reset
 
 
 def source_canary_enabled(config=None,now=None):
@@ -76,7 +77,11 @@ def source_quality_sample(data,key,config=None,now=None,capture_fn=None):
     request=dict(data)
     attribute=request.pop('video_attribute')
     request.pop('intent')
-    capture_fn=capture if capture_fn is None else capture_fn
+    if capture_fn is None:
+        active_config=os.environ if config is None else config
+        capture_fn=(capture_with_reset
+                    if active_config.get('FREEZER_SOURCE_CANARY_RESET_HLS')=='1'
+                    else capture)
     report={}
     sample=None
     dimensions=None
