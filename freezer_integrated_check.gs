@@ -460,6 +460,13 @@ function freezerStopTrialLocked_(p,reason) {
   freezerDeleteTrialTriggers_();
   console.log('TRIAL_STOPPED reason='+reason+' production_monitoring=DISABLED');
 }
+// A complete 72-hour run needs 864 five-minute slots plus one reserve row.
+// This function is deliberately pure and mirrors the independent read-only preflight.
+function freezerFullTrialCapacity_(lastRow,gridRows){
+  return Number.isSafeInteger(lastRow)&&Number.isSafeInteger(gridRows)&&lastRow>=1&&gridRows>=lastRow&&
+    lastRow<=136&&Math.min(gridRows-lastRow,1001-lastRow)>=865;
+}
+
 function freezerStartTrial() {
   var lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))throw Error('MONITOR_BUSY');
@@ -476,7 +483,8 @@ function freezerStartTrial() {
     var email=freezerTrialEmailConfig_(p);
     if(email&&MailApp.getRemainingDailyQuota()<freezerParseTrialRecipients_(email).length)throw Error('TRIAL_EMAIL_QUOTA_UNAVAILABLE');
     var tab=freezerTrialTab_(true);
-    if(tab.getLastRow()>136)throw Error('TRIAL_LOG_INSUFFICIENT_CAPACITY');
+    // Check actual physical AND logical capacity before touching scheduling state.
+    if(!freezerFullTrialCapacity_(tab.getLastRow(),tab.getMaxRows()))throw Error('TRIAL_LOG_INSUFFICIENT_CAPACITY');
     freezerDeleteTrialTriggers_();
     var now=Date.now(),cfg={v:1,active:true,started:now,ends:now+259200000,nextAllowed:now,
       threshold:threshold,email:email,spreadsheetId:p.getProperty('FREEZER_TRIAL_SPREADSHEET_ID'),lease:null};
