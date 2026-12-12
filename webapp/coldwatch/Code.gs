@@ -29,7 +29,7 @@ function readDashboardData_() {
   // Bounded read, no writes. The active trial is capped at 1,000 data rows.
   var rows=values.slice(1).map(normalizeDashboardRow_).filter(function(r){return r!==null;}).sort(function(a,b){return a.time-b.time;});
   var snapshot=null;try{snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
-  return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:values.length>=1001};
+  return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:values.length>=1001,archiveHistoryAvailable:isDashboardOwner_()};
 }
 function isDashboardOwner_(){
   var owner=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();

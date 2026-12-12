@@ -206,15 +206,81 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 <div id="trace" class="analysis-grid"><section class="card"><div class="panel-head"><h3 class="cw-heading"><span class="cw-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 16v5" /><path d="M16 14.639V21" /><path d="M20 10.656V21" /><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15" /><path d="M4 18.463V21" /><path d="M8 14.656V21" /></svg></span><span class="cw-heading-text">Temperature trend</span></h3><div class="segment" id="ranges" role="group" aria-label="Time range"><button data-hours="1" aria-pressed="false">1h</button><button data-hours="6" aria-pressed="true">6h</button><button data-hours="24" aria-pressed="false">24h</button><button data-hours="72" aria-pressed="false">72h</button></div></div><div class="legend"><span><i></i>Temperature (°C)</span><span><i class="limit"></i>Alert setting</span></div><div class="chart-wrap" id="chartWrap"><svg id="chart" viewBox="0 0 680 260" role="img" tabindex="0" aria-label="Reading trend. Use arrow keys, Home, End, or the previous and next buttons to explore readings. Escape clears selection."></svg><div class="tooltip" id="tooltip"></div></div><div class="chart-inspect"><div id="chartReadout" class="chart-readout" aria-live="polite"></div><div class="chart-nav"><button id="chartPrev" aria-label="Previous chart reading">Previous</button><button id="chartNext" aria-label="Next chart reading">Next</button></div></div><div class="chart-note">Temperature sign inferred from the freezer's negative operating range; camera OCR verifies digits only. Lines connect actual observations; no readings are estimated. Unavailable checks remain in history and events. Tap a point to inspect.</div></section>
 <section class="card" id="alerts"><div class="panel-head"><h3 class="cw-heading"><span class="cw-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></svg></span><span class="cw-heading-text">Alerts and incidents</span></h3></div><div class="events" id="events"><div class="empty">Waiting for data</div></div><div id="cw-incidents-anchor"></div></section></div>
 <div id="history"><section class="card table-card"><div class="panel-head"><div><h3 class="cw-heading"><span class="cw-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 2v3" /><path d="M17 15.5v1.7l1 .625" /><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" /><path d="M3 9h9.873" /><path d="M8 2v3" /><circle cx="17" cy="17" r="5" /></svg></span><span class="cw-heading-text">Reading history</span></h3><div class="sub" id="historyDetail">Philippine time</div></div><div class="top-actions"><label class="sr-only" for="filter">Filter readings</label><select id="filter"><option value="all">All checks</option><option value="usable">Available readings</option><option value="unavailable">Unavailable readings</option><option value="events">Alerts and updates</option></select><button id="export">Export CSV</button></div></div><div class="table-scroll" tabindex="0" role="region" aria-label="Reading history"><table><thead><tr><th>Date and time</th><th>Temperature (°C)</th><th>Status</th><th>Image delay</th></tr></thead><tbody id="rows"></tbody></table></div><div class="pagination"><span class="sub" id="pageLabel">—</span><div class="top-actions"><button id="prev">Previous</button><button id="next">Next</button></div></div></section></div>
+<section class="card table-card" id="archiveHistory" hidden aria-label="Verified historical archives"><div class="panel-head"><div><h3 class="cw-heading">Verified historical archives</h3><div class="sub">Owner only · advisory readings, not live monitoring</div></div><div class="top-actions"><button id="loadArchiveHistory" type="button">Load archived records</button></div></div><div class="sub" id="archiveStatus" role="status" aria-live="polite">Archived history has not been loaded.</div><div class="table-scroll" tabindex="0" role="region" aria-label="Archived observations"><table><thead><tr><th>Date and time (PHT)</th><th>Advisory temperature</th><th>Historical status</th><th>Image delay</th></tr></thead><tbody id="archiveRows"></tbody></table></div><div class="pagination"><span class="sub" id="archivePageLabel">0 records</span><div class="top-actions"><button id="archivePrev" type="button" disabled>Previous</button><button id="archiveNext" type="button" disabled>Next</button></div></div></section>
 <footer class="footer"><span>Read-only • Google Sheets</span><span id="footerStatus">Waiting for data</span></footer></main></div></div><dialog id="cameraDialog"><div class="dialog-head"><h3>Freezer camera</h3><button id="closeCamera">Close</button></div><img id="fullImage" alt="Full saved freezer image"><div class="camera-note" id="fullNote"></div></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id); const set=(id,v)=>{$(id).textContent=v}; const demo=!!window.__COLDWATCH_PREVIEW_FRAME__; const hasBridge=()=>typeof google!=='undefined'&&!!google.script&&!!google.script.run; let failureDetail='',data=null,fetching=false,failed=false,range=6,page=0,pointIndex=-1,chartRows=[],requestId=0; const pageSize=12; const ftime=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:true}); const ttime=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit',hour12:false}); const fmt=t=>Number.isFinite(t)?ftime.format(new Date(t)):'—';const num=(v,d=0)=>Number.isFinite(v)?v.toFixed(d):'—';const pct=v=>Number.isFinite(v)?(v*100).toFixed(1)+'%':'—'; const freezerTemperature=v=>Number.isInteger(v)&&v>=0&&v<=99?(v===0?'0':'−'+v)+'°C':'—'; const usable=r=>r&&r.visibility==='AVAILABLE_ADVISORY'&&Number.isInteger(r.value)&&r.value>=0&&r.value<=99;
 function healthFor(latest,now,threshold,failed){if(failed)return {name:'Connection lost',tone:'bad',detail:'Last saved readings may be outdated.',current:false};if(!latest)return {name:'Waiting for reading',tone:'warn',detail:'',current:false};const age=(now-latest.time)/60000;if(age< -1)return {name:'Time mismatch',tone:'warn',detail:'Check the camera time.',current:false};if(age>15)return {name:'No recent readings',tone:'bad',detail:'No update for over 15 minutes. Check the freezer.',current:false};if(age>10)return {name:'Update delayed',tone:'warn',detail:'No update for over 10 minutes.',current:false};if(!usable(latest))return {name:'Reading unavailable',tone:'warn',detail:'Check the freezer if the problem continues.',current:false};if(latest.value<=threshold)return {name:'Check freezer',tone:'bad',detail:'Reading meets the alert setting. Verify at the freezer.',current:true};return {name:'Available',tone:'good',detail:'',current:true}}
 function demoData(){const now=Date.now(),start=now-23*300000-5000;return {version:1,generatedAt:now,threshold:79,intervalMinutes:5,source:'demo',rows:Array.from({length:24},(_,i)=>({time:start+i*300000,clock:null,age:i===9?null:10.2+(i%4)*.2,capture:i===9?'FRAME_DECODE_FAILED':'INTEGRATED_CHECK_COMPLETE',alignment:i===9?'UNAVAILABLE':'ALIGNMENT_OK',score:i===9?null:.982+(i%6)*.001,visibility:i===9?'TEMPORARILY_UNAVAILABLE':i===10?'RECOVERING':'AVAILABLE_ADVISORY',value:i===9||i===10?null:i===15?79:i===16?78:[81,80,82,81,80][i%5],revision:1,events:i===15?['WOULD_ALERT_AT_OR_BELOW_THRESHOLD','ADVISORY_EMAIL_SUBMITTED']:i===17?['WOULD_REPORT_THRESHOLD_RECOVERED']:[],reason:i===9?'CAPTURE_UNAVAILABLE':'NO_ERROR'}))}}
+// ARCHIVE_HISTORY_UI_START
+// Keep archived observations outside the live dashboard's data.rows and health calculation.
+let archiveRows=[],archivePage=0,archiveTicket=0,archiveBusy=false,archiveOwner=false;
+const archivePageSize=12;
+function validatedArchiveRows(response){
+  if(!response||response.liveEvidence!==false||!Array.isArray(response.rows)||
+    !Number.isInteger(response.archiveCount)||response.archiveCount<0||response.archiveCount>3||response.rows.length>3000)return null;
+  if(response.status==='NO_ARCHIVES_CONFIGURED')return response.archiveCount===0&&response.rows.length===0?[]:null;
+  if(response.status!=='ARCHIVE_HISTORY_VERIFIED'||response.archiveCount<1)return null;
+  let previous=-Infinity;
+  for(const r of response.rows){
+    if(!r||r.historical!==true||!Number.isFinite(r.time)||r.time<=previous||
+      (r.value!==null&&(!Number.isInteger(r.value)||r.value<0||r.value>99))||
+      (r.value!==null&&r.visibility!=='AVAILABLE_ADVISORY'))return null;
+    previous=r.time;
+  }
+  return response.rows.slice().reverse();
+}
+function renderArchiveHistory(){
+  const body=$('archiveRows');body.replaceChildren();
+  archivePage=Math.min(archivePage,Math.max(0,Math.ceil(archiveRows.length/archivePageSize)-1));
+  for(const r of archiveRows.slice(archivePage*archivePageSize,(archivePage+1)*archivePageSize)){
+    const tr=document.createElement('tr');
+    for(const v of [fmt(r.time),usable(r)?freezerTemperature(r.value):'—',usable(r)?'Historical advisory':'Historical unavailable',Number.isFinite(r.age)?num(r.age,1)+' s':'—']){
+      const td=document.createElement('td');td.textContent=v;tr.append(td);
+    }
+    body.append(tr);
+  }
+  set('archivePageLabel',archiveRows.length?((archivePage*archivePageSize+1)+'–'+Math.min((archivePage+1)*archivePageSize,archiveRows.length)+' of '+archiveRows.length):'0 records');
+  $('archivePrev').disabled=archivePage===0||archiveBusy;
+  $('archiveNext').disabled=(archivePage+1)*archivePageSize>=archiveRows.length||archiveBusy;
+}
+function clearArchiveHistory(message){
+  archiveTicket++;archiveBusy=false;archiveRows=[];archivePage=0;
+  $('loadArchiveHistory').disabled=false;
+  set('archiveStatus',message);renderArchiveHistory();
+}
+function syncArchiveAccess(){
+  const allowed=!demo&&!failed&&!!data&&data.archiveHistoryAvailable===true;
+  $('archiveHistory').hidden=!allowed;
+  if(!allowed&&archiveOwner)clearArchiveHistory('Archived history has not been loaded.');
+  archiveOwner=allowed;
+}
+function loadArchiveHistory(){
+  if(!archiveOwner||archiveBusy||!hasBridge())return;
+  clearArchiveHistory('Verifying archived records…');
+  const ticket=++archiveTicket;archiveBusy=true;$('loadArchiveHistory').disabled=true;renderArchiveHistory();
+  function finishArchive(response,error){
+    if(ticket!==archiveTicket||!archiveOwner)return;
+    clearTimeout(timer);
+    archiveBusy=false;$('loadArchiveHistory').disabled=false;
+    const rows=error?null:validatedArchiveRows(response);
+    archiveRows=rows||[];archivePage=0;
+    set('archiveStatus',rows===null?'Archive verification unavailable. No historical records displayed.':
+      rows.length?rows.length+' verified historical observations · not live readings':'No verified archived observations configured.');
+    renderArchiveHistory();
+  }
+  const timer=setTimeout(()=>{if(ticket===archiveTicket){archiveTicket++;archiveBusy=false;$('loadArchiveHistory').disabled=false;set('archiveStatus','Archive request timed out. Retry when connected.');renderArchiveHistory()}},30000);
+  try{google.script.run.withSuccessHandler(d=>finishArchive(d,false)).withFailureHandler(()=>finishArchive(null,true)).getFreezerArchivedHistory()}
+  catch(e){finishArchive(null,true)}
+}
+$('loadArchiveHistory').onclick=loadArchiveHistory;
+$('archivePrev').onclick=()=>{if(!archiveBusy){archivePage=Math.max(0,archivePage-1);renderArchiveHistory()}};
+$('archiveNext').onclick=()=>{if(!archiveBusy){archivePage++;renderArchiveHistory()}};
+// ARCHIVE_HISTORY_UI_END
 function connectionError(e){const s=String(e&&e.message||'');const hints={DASHBOARD_ACCESS_DENIED:'Check your signed-in Google account.',DASHBOARD_CONFIGURATION_REQUIRED:'Check dashboard settings.',DASHBOARD_METADATA_READ_FAILED:'Check spreadsheet access.',DASHBOARD_TRIAL_TAB_MISSING:'Reading history is missing.',DASHBOARD_LOG_READ_FAILED:'Unable to open reading history.',DASHBOARD_LOG_SCHEMA_MISMATCH:'Check the source spreadsheet columns.'};for(const k of Object.keys(hints)){if(s.includes(k))return hints[k]}return 'Check your connection or dashboard settings.'}
 function load(){if(fetching)return;const ticket=++requestId;fetching=true;$('refresh').disabled=true;set('sourceText',demo?'Sample data':'Refreshing');if(demo){data=demoData();failed=false;failureDetail='';finish();return}if(!hasBridge()){failed=true;failureDetail='Open the deployed web app.';finish();return}const timer=setTimeout(()=>{if(ticket===requestId){requestId++;failed=true;failureDetail='Request timed out.';finish()}},30000);try{google.script.run.withSuccessHandler(d=>{clearTimeout(timer);if(ticket!==requestId)return;if(!d||d.version!==1||!Array.isArray(d.rows)||!Number.isInteger(d.threshold)||d.threshold<0||d.threshold>99){failed=true;failureDetail='Check the dashboard deployment.'}else{data=d;failed=false;failureDetail=''}finish()}).withFailureHandler(e=>{clearTimeout(timer);if(ticket!==requestId)return;failed=true;failureDetail=connectionError(e);finish()}).getFreezerDashboard()}catch(e){clearTimeout(timer);failed=true;failureDetail=connectionError(e);finish()}}
-function finish(){fetching=false;$('refresh').disabled=false;render()}
+function finish(){fetching=false;$('refresh').disabled=false;render();syncArchiveAccess()}
 // Presentation only: acknowledge a genuinely newer normal advisory sample.
 let readingMotionTime=null,readingMotion=null;
 const readingMotionPreference=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: no-preference)'):null;
