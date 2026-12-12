@@ -456,8 +456,23 @@ function freezerDeleteTrialTriggers_() {
   });
 }
 function freezerStopTrialLocked_(p,reason) {
+  // Stop evidence is advisory and must never prevent an intentional stop.
+  var evidence=null;
+  try{
+    var prior=freezerReadTrialControl_(p);
+    p.deleteProperty('FREEZER_TRIAL_STOP_EVIDENCE_V1');
+    evidence=freezerTrialStopEvidence_(prior,reason,Date.now(),'STOPPING');
+    p.setProperty('FREEZER_TRIAL_STOP_EVIDENCE_V1',JSON.stringify(evidence));
+  }catch(e){evidence=null;console.log('TRIAL_STOP_EVIDENCE_UNAVAILABLE');}
   p.deleteProperty('FREEZER_TRIAL_CONTROL_V1');
   freezerDeleteTrialTriggers_();
+  if(evidence){
+    try{
+      evidence.phase='STOPPED';
+      evidence.completedAt=Date.now();
+      p.setProperty('FREEZER_TRIAL_STOP_EVIDENCE_V1',JSON.stringify(evidence));
+    }catch(e){console.log('TRIAL_STOP_EVIDENCE_UNAVAILABLE');}
+  }
   console.log('TRIAL_STOPPED reason='+reason+' production_monitoring=DISABLED');
 }
 // A complete 72-hour run needs 864 five-minute slots plus one reserve row.
@@ -485,6 +500,8 @@ function freezerStartTrial() {
     var tab=freezerTrialTab_(true);
     // Check actual physical AND logical capacity before touching scheduling state.
     if(!freezerFullTrialCapacity_(tab.getLastRow(),tab.getMaxRows()))throw Error('TRIAL_LOG_INSUFFICIENT_CAPACITY');
+    // An explicit start invalidates every previous continuation checkpoint.
+    p.deleteProperty('FREEZER_TRIAL_STOP_EVIDENCE_V1');
     freezerDeleteTrialTriggers_();
     var now=Date.now(),cfg={v:1,active:true,started:now,ends:now+259200000,nextAllowed:now,
       threshold:threshold,email:email,spreadsheetId:p.getProperty('FREEZER_TRIAL_SPREADSHEET_ID'),lease:null};
