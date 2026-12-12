@@ -1,0 +1,5 @@
+# Migration storage audit — experimental
+
+The capture project now has a structured read-only audit for three separately configured private spreadsheets: original active log, archived copy and proposed empty next log. The audit checks ownership-related sharing restrictions, distinct identities, exact headers and populated columns, formulas, full typed value parity, final re-read of the original, inactive scheduler and at least 1,001 rows in the empty destination. It does not expose storage IDs or raw rows.
+
+No files are created, copied or deleted, no properties are changed and no trigger is modified. The archive and next log must be prepared through a separately authorized workflow. Storage verification does not establish receipt reconciliation, owner history access, session health or installation/activation permission. The script-lock scope prevents concurrent operations in this script project, not edits by unrelated actors. Reverify immediately before any approved operational switch. Tests use mocked Apps Script readers, including all 878 synthetic observations.
