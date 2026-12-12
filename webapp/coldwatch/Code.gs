@@ -8,6 +8,17 @@ function getFreezerDashboard() {
   try {authorizeViewer_();}catch(e){throw Error('DASHBOARD_ACCESS_DENIED');}
   return readDashboardData_();
 }
+/** Read header and most recent appended observations; no writes. */
+function readDashboardRecentRows_(sheet){
+  var last=sheet.getLastRow(), max=sheet.getMaxRows();
+  if(!Number.isSafeInteger(last)||!Number.isSafeInteger(max)||last<1||last>max)
+    throw Error('DASHBOARD_LOG_READ_FAILED');
+  var count=Math.min(1000,last-1);
+  var header=sheet.getRange(1,1,1,17).getValues()[0];
+  var data=count?sheet.getRange(last-count+1,1,count,17).getValues():[];
+  return {header:header,rows:data,truncated:last-1>count};
+}
+
 function readDashboardData_() {
   var p=PropertiesService.getScriptProperties();
   var id=p.getProperty('DASHBOARD_SPREADSHEET_ID');
@@ -18,18 +29,17 @@ function readDashboardData_() {
   try{sheet=SpreadsheetApp.openById(id).getSheetByName('Camera Trial - UNVALIDATED');}
   catch(e){console.log('DASHBOARD_METADATA_READ_FAILED');throw Error('DASHBOARD_METADATA_READ_FAILED');}
   if(!sheet)throw Error('DASHBOARD_TRIAL_TAB_MISSING');
-  var values;
+  var recent;
   try{
-    var maxRow=Math.min(1001,sheet.getLastRow(),sheet.getMaxRows());
-    values=maxRow>0?sheet.getRange(1,1,maxRow,17).getValues():[];
+    recent=readDashboardRecentRows_(sheet);
   }catch(e){console.log('DASHBOARD_LOG_READ_FAILED');throw Error('DASHBOARD_LOG_READ_FAILED');}
   var expected=['Received UTC','Camera timestamp candidate','Frame age seconds','Fingerprint','Capture status','Alignment status','Alignment score','Clock status','Digit status','Visibility state','Advisory magnitude (NOT VALIDATED)','Session revision','Manual reference magnitude','Reviewer notes','Raw digit candidate (NOT VALIDATED)','Trial alert simulation','Diagnostic reason'];
-  var headers=values[0];
+  var headers=recent.header;
   if(JSON.stringify(headers)!==JSON.stringify(expected))throw Error('DASHBOARD_LOG_SCHEMA_MISMATCH');
-  // Bounded read, no writes. The active trial is capped at 1,000 data rows.
-  var rows=values.slice(1).map(normalizeDashboardRow_).filter(function(r){return r!==null;}).sort(function(a,b){return a.time-b.time;});
+  // Bounded read, no writes. The newest 1,000 observations are displayed.
+  var rows=recent.rows.map(normalizeDashboardRow_).filter(function(r){return r!==null;}).sort(function(a,b){return a.time-b.time;});
   var snapshot=null;try{snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
-  return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:values.length>=1001};
+  return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:recent.truncated};
 }
 function isDashboardOwner_(){
   var owner=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();
