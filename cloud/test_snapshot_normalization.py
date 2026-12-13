@@ -18,12 +18,19 @@ class NormalizationTests(unittest.TestCase):
         self.raw = png(np.random.default_rng(90).integers(0, 256, (600, 1024, 3), dtype=np.uint8))
 
     def test_conversion_and_hashes(self):
-        result = m.normalize_png(self.raw, expected_dimensions=(1024, 600),
-                                 expected_sha256=hashlib.sha256(self.raw).hexdigest())
+        # A successful conversion fixture must be compressible within the production cap.
+        # Full-entropy random RGB is deliberately not assumed to fit at quality >= 90.
+        image = np.full((600, 1024, 3), 28, dtype=np.uint8)
+        cv2.rectangle(image, (140, 160), (880, 430), (80, 80, 80), -1)
+        cv2.putText(image, "-80.0", (200, 350), cv2.FONT_HERSHEY_SIMPLEX,
+                    4, (30, 220, 240), 8, cv2.LINE_AA)
+        raw = png(image)
+        result = m.normalize_png(raw, expected_dimensions=(1024, 600),
+                                 expected_sha256=hashlib.sha256(raw).hexdigest())
         self.assertEqual((result.width, result.height), (1024, 600))
         self.assertLessEqual(len(result.jpeg), m.MAX_JPEG_BYTES)
         self.assertEqual(result.jpeg_sha256, hashlib.sha256(result.jpeg).hexdigest())
-        self.assertEqual(result.original_sha256, hashlib.sha256(self.raw).hexdigest())
+        self.assertEqual(result.original_sha256, hashlib.sha256(raw).hexdigest())
         self.assertGreaterEqual(result.mean_abs_rgb, 0)
         self.assertIn(result.quality, (98, 95, 92, 90))
 
