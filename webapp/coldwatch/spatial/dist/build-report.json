@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-08T22:26:00.711Z",
-  "offlineHtmlBytes": 798213,
-  "offlineHtmlGzipBytes": null,
-  "appsScriptHtmlBytes": 1034488,
-  "appsScriptHtmlGzipBytes": null,
+  "generatedAt": "2026-12-13T15:39:40.278Z",
+  "offlineHtmlBytes": 798155,
+  "offlineHtmlGzipBytes": 222863,
+  "appsScriptHtmlBytes": 1034430,
+  "appsScriptHtmlGzipBytes": 342401,
   "spatialBundleBytes": 667207,
   "embeddedCssBytes": 20699,
   "threeVersion": "0.187.0",
-  "note": "Production Apps Script HTML is a single self-contained file. Size is measured; Google does not publish an individual HTML source-size limit. Signed-temperature presentation patch applied to existing build without changing the engine; gzip sizes require a fresh local package-build measurement."
+  "note": "Production Apps Script HTML is a single self-contained file. Size is measured; Google does not publish an individual HTML source-size limit."
 }
