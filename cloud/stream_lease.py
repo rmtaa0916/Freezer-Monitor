@@ -35,8 +35,8 @@ class StreamLease:
                 address, remaining = acquire()
                 if remaining is None:
                     ttl = 270
-                elif type(remaining) in (int, float) and 10 < remaining < float('inf'):
-                    ttl = min(270, remaining - 10)
+                elif type(remaining) in (int, float) and 10 < remaining <= 3600:
+                    ttl = min(600, remaining - 10)
                 else:
                     raise ValueError('STREAM_LEASE_EXPIRATION_INVALID')
                 deadline = started + ttl
