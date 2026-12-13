@@ -69,6 +69,13 @@ def inspect_gray(gray,reference=None):
     if len(gray)!=WIDTH*HEIGHT:
         raise ValueError("UNEXPECTED_DIMENSIONS")
     alignment=locate(gray,reference) if reference is not None else {"status":"ALIGNMENT_REFERENCE_REQUIRED"}
+    if alignment["status"]=="ALIGNMENT_FAILED":
+        try:
+            from sparse_crop_fallback import locate_shift
+            alignment=locate_shift(gray,reference,alignment)
+        except Exception:
+            # Preserve ordinary abstention if optional recovery cannot run.
+            pass
     result={"status":"CALIBRATION_ONLY","clock_candidate":clock_candidate(gray),
             "clock_validated":False,"alignment":alignment,
             "temperature_status":"ALIGNMENT_NOT_VALIDATED",
