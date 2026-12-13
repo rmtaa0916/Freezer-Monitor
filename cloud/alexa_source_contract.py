@@ -3,6 +3,7 @@
 An address classification is not a trust decision or successful capture.
 No address, credential, or device identifier is returned or logged.
 """
+import time
 from urllib.parse import urlsplit
 
 
@@ -25,7 +26,39 @@ def _address_kind(value, schemes):
         return 'INVALID'
 
 
-def classify_alexa_response(result, expected_device):
+def _ttl_seconds(value, now):
+    if type(value) is not int:
+        return None
+    if 0 <= value <= 3600:
+        return value
+    # Some cameras advertise a duration but return an absolute Unix expiry.
+    if 1_000_000_000 <= value < 10_000_000_000:
+        deadline = value
+    elif 1_000_000_000_000 <= value < 10_000_000_000_000:
+        deadline = value / 1000
+    else:
+        return None
+    remaining = deadline - now
+    return int(remaining) if 0 < remaining <= 3600 else None
+
+
+def _alexa_fields(out):
+    if not isinstance(out, list) or len(out) != 3:
+        return None
+    if not any(isinstance(item, dict) for item in out):
+        return tuple(out)
+    fields = {}
+    for item in out:
+        if not isinstance(item, dict):
+            return None
+        piid = item.get('piid')
+        if type(piid) is not int or piid not in (6, 7, 8) or piid in fields or 'value' not in item:
+            return None
+        fields[piid] = item['value']
+    return fields[6], fields[7], fields[8]
+
+
+def classify_alexa_response(result, expected_device, *, now=None):
     """Classify documented service 8/action 1 output only; never fetch it."""
     if not isinstance(expected_device, str) or not expected_device.isascii() or not expected_device.isdecimal() or not 1 <= len(expected_device) <= 24:
         return {'status': 'EXPECTED_DEVICE_INVALID'}
@@ -38,11 +71,12 @@ def classify_alexa_response(result, expected_device):
     for key, expected in [('siid', 8), ('aiid', 1)]:
         if key in result and (type(result[key]) is not int or result[key] != expected):
             return {'status': 'ACTION_ID_MISMATCH'}
-    out = result.get('out')
-    if not isinstance(out, list) or len(out) != 3:
+    fields = _alexa_fields(result.get('out'))
+    if fields is None:
         return {'status': 'RESPONSE_SHAPE_REVIEW_REQUIRED'}
-    stream, snapshot, ttl = out
-    if type(ttl) is not int or not 0 <= ttl <= 3600:
+    stream, snapshot, expiration = fields
+    ttl = _ttl_seconds(expiration, time.time() if now is None else now)
+    if ttl is None:
         return {'status': 'EXPIRATION_INVALID'}
     return {'status': 'RESPONSE_CLASSIFIED',
             'stream': _address_kind(stream, ('rtsp', 'rtsps')),
