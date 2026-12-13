@@ -125,7 +125,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == ALIGNMENT_REFERENCE:
                     result=enroll_alignment(data)
                 elif self.path == CALIBRATION:
-                    result=calibration_sample(data,key)
+                    from stream_lease_gate import select_calibration
+                    result=select_calibration(data,key,os.environ,baseline=calibration_sample)
                 elif self.path == FRAME_CHECK:
                     result=check_frame(data,key)
                 elif self.path == CAMERA_CHECK:
