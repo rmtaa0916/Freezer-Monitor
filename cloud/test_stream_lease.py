@@ -81,3 +81,14 @@ class LeaseTests(unittest.TestCase):
     def test_explicit_invalidation(self):
         self.sample(); self.lease.invalidate(); self.sample()
         self.assertEqual(self.calls, 2)
+
+    def test_known_long_expiration_reuses_at_five_minutes(self):
+        self.ttl = 3600; self.sample(); self.now = 300; self.sample()
+        self.assertEqual((self.calls, self.decodes), (1, 2))
+        self.now = 600; self.sample()
+        self.assertEqual(self.calls, 2)
+
+    def test_out_of_range_provider_expiration(self):
+        self.ttl = 3601
+        with self.assertRaises(ValueError): self.sample()
+        self.assertEqual(self.decodes, 0)
