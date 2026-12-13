@@ -1,8 +1,10 @@
 """Experimental display diagnostics. No accepted temperature reading or freshness assertion."""
 from datetime import datetime, timedelta, timezone
+from functools import partial
 import subprocess
 import imageio_ffmpeg
 from panel_alignment import locate, aligned_crop
+from perspective_alignment import locate_perspective, perspective_crop
 from digit_candidate import recognize_pair
 
 WIDTH, HEIGHT = 640, 360
@@ -41,12 +43,15 @@ def clock_candidate(gray):
 def pixels_metrics(p,w,h):
     return {"width":w,"height":h,"near_white_percent":round(100*sum(v>=245 for v in p)/len(p),1),"contrast":max(p)-min(p)}
 
-def recognize_aligned_pair(gray,alignment):
+def recognize_aligned_pair(gray,alignment,*,crop_aligned=None):
     """One-pixel crop tolerance; never search digits outside validated alignment."""
+    if crop_aligned is None:
+        crop_aligned = partial(aligned_crop, gray, alignment=alignment)
+
     def read(dx,dy):
         def crop(box):
             x,y,x2,y2=box
-            return aligned_crop(gray,(x+dx,y+dy,x2+dx,y2+dy),alignment)
+            return crop_aligned((x+dx,y+dy,x2+dx,y2+dy))
         return recognize_pair(crop(LEFT),crop(RIGHT))
     nominal=read(0,0)
     if nominal['status']=='ADVISORY_CANDIDATE':
@@ -69,22 +74,27 @@ def inspect_gray(gray,reference=None):
     if len(gray)!=WIDTH*HEIGHT:
         raise ValueError("UNEXPECTED_DIMENSIONS")
     alignment=locate(gray,reference) if reference is not None else {"status":"ALIGNMENT_REFERENCE_REQUIRED"}
+    crop_aligned = partial(aligned_crop, gray, alignment=alignment)
+    if alignment["status"] == "ALIGNMENT_FAILED":
+        bounds = (LEFT[0]-1, LEFT[1]-1, RIGHT[2]+1, RIGHT[3]+1)
+        fallback = locate_perspective(gray, reference, alignment, bounds)
+        if fallback is not None:
+            alignment, matrix = fallback
+            crop_aligned = partial(perspective_crop, gray, matrix=matrix)
     result={"status":"CALIBRATION_ONLY","clock_candidate":clock_candidate(gray),
             "clock_validated":False,"alignment":alignment,
             "temperature_status":"ALIGNMENT_NOT_VALIDATED",
             "reading":None,"fresh_frame_verified":False}
     if alignment["status"]=="ALIGNMENT_OK":
-        crops={}
         for label,box in (("left",LEFT),("right",RIGHT)):
-            crops[label]=aligned_crop(gray,box,alignment)
-            result[label]=pixels_metrics(crops[label],box[2]-box[0],box[3]-box[1])
-        result["recognition"]=recognize_aligned_pair(gray,alignment)
+            result[label]=pixels_metrics(crop_aligned(box),box[2]-box[0],box[3]-box[1])
+        result["recognition"]=recognize_aligned_pair(gray,alignment,crop_aligned=crop_aligned)
         consensus=result['recognition'].get('crop_consensus',{})
         if consensus.get('used'):
             dx,dy=consensus['dx'],consensus['dy']
             for label,box in (("left",LEFT),("right",RIGHT)):
                 x,y,x2,y2=box
-                selected=aligned_crop(gray,(x+dx,y+dy,x2+dx,y2+dy),alignment)
+                selected=crop_aligned((x+dx,y+dy,x2+dx,y2+dy))
                 result[label]=pixels_metrics(selected,x2-x,y2-y)
         result["temperature_status"]="UNVALIDATED_LOW_RESOLUTION"
     return result
