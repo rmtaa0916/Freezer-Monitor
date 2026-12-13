@@ -1,6 +1,6 @@
 # Coldwatch — canonical shared project state
 
-Last reconciled: 2026-12-13 (Asia/Manila). Maintainers: user-directed ChatGPT / Codex agents.
+Last reconciled: 2026-12-13 20:29 PHT (12:29 UTC). Maintainers: user-directed ChatGPT / Codex agents.
 This is the shared handoff record, not a production configuration, authorization token, deployment request, or assertion that monitoring works.
 
 ## Current priority and gate
@@ -14,13 +14,20 @@ Restore the original Xiaomi HLS acquisition before changing display recognition.
 | Component | Revision / state |
 |---|---|
 | Main | `99f783ba94211c1fc21f4f47747bfa1466e3cc5e` |
-| Render service | `srv-dcbcvkp7lnhs73ecbn80`; same main commit live; deployment `dep-dcf1cuc0916s739ibqsg`; auto-deploy and previews off |
+| Render staging service | `srv-dcbcvkp7lnhs73ecbn80`; same main commit live; deployment `dep-dcf1cuc0916s739ibqsg`; auto-deploy and previews off; not the separate Apps Script dashboard |
 | PR #3 | Open draft, not merged; `coldwatch-seven-file-recovery-20261213` @ `ffe941ca2c31f9cbef5d87f08295d6002842b854` |
 | PR #4 | Open draft, not merged; `coldwatch-alexa-evidence-correction-20261213` @ `ec3e05d6b5051322850a54fe070465ef9d5170f7` |
 | Crop experiment | `coldwatch-perspective-crop-fallback-20261213` @ `ecb897b031e2c1f456a0db2f3b01da1e346a99b6`; parked; no PR or deployment |
 | Live webapp | Direct HTTP response not verified; Render deployment status is not proof of reachability or working monitoring |
 
 Sources: [main](https://github.com/rmtaa0916/Freezer-Monitor/commit/99f783ba94211c1fc21f4f47747bfa1466e3cc5e), [PR #3](https://github.com/rmtaa0916/Freezer-Monitor/pull/3), [PR #4](https://github.com/rmtaa0916/Freezer-Monitor/pull/4), [crop candidate](https://github.com/rmtaa0916/Freezer-Monitor/commit/ecb897b031e2c1f456a0db2f3b01da1e346a99b6), [Render service/logs](https://dashboard.render.com/web/srv-dcbcvkp7lnhs73ecbn80).
+
+## Additional Codex reconciliation (read-only, 2026-12-13 20:29 PHT)
+
+- The user-provided Apps Script project was pulled successfully with local `clasp` 3.4.1 into a temporary directory. No remote files or deployments were changed; no source contents or ID were printed or stored here.
+- The pulled project contained 26 files (24 `.js`, one `.html`, one `.json`). The existing `FREEZER_ALEXA_PROBE_R83_JOURNAL` marker was present. The exact newer marker `FREEZER_ALEXA_PROBE_CALLER_ENABLED` and function name `freezerAlexaSourceProbe` were absent. This confirms source access, not that a particular release is the active monitoring deployment.
+- `clasp deployments` returned four deployment entries referencing versions 43 and 44. Their active mapping was not correlated with the Render service or the separate dashboard deployment.
+- A read-only GET to `https://freezer-monitor-staging.onrender.com/health` timed out after 10 seconds with no HTTP response. This is the Render staging backend; the actual Apps Script dashboard URL/revision remains unverified.
 
 ## Existing acquisition evidence (PHT, UTC+8)
 
@@ -31,7 +38,8 @@ Sources: [main](https://github.com/rmtaa0916/Freezer-Monitor/commit/99f783ba9421
 - Dec 13 09:47: HLS stop/start confirmed; subsequent decoding still returned UPSTREAM_NOT_FOUND.
 - Dec 13 10:42: upstream connection failure.
 - Dec 13 11:07:47: latest recorded UPSTREAM_NOT_FOUND in reviewed logs; no later acquisition success observed. Absence of logs does not prove current failure or scheduler status.
-- Main baseline restored at Dec 13 11:53:48. Repeated deployments have not established recovery.
+- Main baseline restored at Dec 13 11:53:48. Render history shows a manual candidate deployment of `c1de0479a72304012ae64dc5709f10317c2c669a` at 11:49 PHT, then an API deployment restored `99f783ba` at 11:53 PHT; this did not establish acquisition recovery.
+- A read-only query for app logs from Dec 13 19:14–20:14 PHT returned no entries; absence of logs does not establish scheduler or camera state. A read-only GET to the Render `/health` endpoint timed out after 10 seconds. Direct health remains unverified.
 
 Source contract: `cloud/live_frame_check.py` and `cloud/calibration_capture.py` on main. Xiaomi Singapore region, identity-pinned stream action (7,1,[2]), validated HTTPS HLS address, fixed sampling, existing bounded 404 retry. The sanitized decoder label cannot distinguish playlist vs media-segment 404. Do not infer an auth defect, camera movement, or persistent provider outage from that label alone.
 
@@ -67,3 +75,4 @@ Next gate if the user separately authorizes: confirm public service health; one 
 ## Handoff log
 
 - 2026-12-13 PHT — ChatGPT: reconciled main, Render live revision, PRs #3/#4 and parked crop branch; reviewed HLS history; recorded live diagnostic gate. Created coordination-only record with user approval. No changes to production or experimental branches.
+- 2026-12-13 20:29 PHT — Codex: read this state, reconciled GitHub/Render and the user-provided Apps Script project through read-only `clasp pull`; recorded source markers, deployment-version limits and Render health timeout. Main, PRs and crop branch unchanged; no live diagnostic, source write or deployment.
