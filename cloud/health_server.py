@@ -13,6 +13,7 @@ from calibration_capture import calibration_sample, enroll_alignment, integrated
 from session_renewal import renew_if_due
 from request_receipts import RequestReceipts
 from source_quality_canary import source_canary_enabled,source_quality_sample
+from hls_transport_diagnostic import diagnose_hls_transport
 
 RECEIPTS = RequestReceipts()
 SOURCE_RECEIPTS = RequestReceipts(purpose='source_quality')
@@ -28,6 +29,9 @@ INTEGRATED_RECEIPT = '/v1/camera/integrated-receipt'
 SESSION_RENEWAL = '/v1/session/renew-if-due'
 SOURCE_QUALITY = '/v1/camera/source-quality'
 SOURCE_QUALITY_RECEIPT = '/v1/camera/source-quality-receipt'
+HLS_TRANSPORT_DIAGNOSTIC = '/v1/camera/hls-transport-diagnostic'
+HLS_TRANSPORT_RECEIPT = '/v1/camera/hls-transport-receipt'
+HLS_TRANSPORT_RECEIPTS = RequestReceipts(purpose='hls_transport')
 
 def login_enabled():
     return os.environ.get('FREEZER_CLOUD_LOGIN_ENABLED') == '1'
@@ -77,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL,SOURCE_QUALITY,SOURCE_QUALITY_RECEIPT):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL,SOURCE_QUALITY,SOURCE_QUALITY_RECEIPT,HLS_TRANSPORT_DIAGNOSTIC,HLS_TRANSPORT_RECEIPT):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path in (LOGIN_BEGIN, LOGIN_FINISH) and not login_enabled():
@@ -89,6 +93,11 @@ class Handler(BaseHTTPRequestHandler):
             if (os.environ.get('FREEZER_CALIBRATION_ENABLED')!='1' or
                 os.environ.get('FREEZER_SOURCE_CANARY_ENABLED')!='1' or
                 (self.path==SOURCE_QUALITY and not source_canary_enabled())):
+                self.respond(404,{'status':'NOT_FOUND'})
+                return
+        if self.path in (HLS_TRANSPORT_DIAGNOSTIC,HLS_TRANSPORT_RECEIPT):
+            if (os.environ.get('FREEZER_CALIBRATION_ENABLED')!='1' or
+                os.environ.get('FREEZER_HLS_TRANSPORT_DIAGNOSTIC_ENABLED')!='1'):
                 self.respond(404,{'status':'NOT_FOUND'})
                 return
         if self.path in (CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT) and os.environ.get('FREEZER_CALIBRATION_ENABLED') != '1':
@@ -107,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size=int(self.headers.get("Content-Length",""))
-            limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK,SOURCE_QUALITY) else MAX_BODY)
+            limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK,SOURCE_QUALITY,HLS_TRANSPORT_DIAGNOSTIC) else MAX_BODY)
             if not 1<=size<=limit:
                 raise ValueError()
             body=self.rfile.read(size)
@@ -123,6 +132,17 @@ class Handler(BaseHTTPRequestHandler):
                     rid=self.headers.get('X-Freezer-Request-Id')
                     if rid is None:raise ValueError('REQUEST_ID_REQUIRED')
                     code,result=SOURCE_RECEIPTS.execute(rid,data,lambda:source_quality_sample(data,key))
+                    self.respond(code,result)
+                    return
+                elif self.path == HLS_TRANSPORT_DIAGNOSTIC:
+                    rid=self.headers.get('X-Freezer-Request-Id')
+                    if rid is None:raise ValueError('REQUEST_ID_REQUIRED')
+                    code,result=HLS_TRANSPORT_RECEIPTS.execute(rid,data,lambda:diagnose_hls_transport(data,key))
+                    self.respond(code,result)
+                    return
+                elif self.path == HLS_TRANSPORT_RECEIPT:
+                    if set(data)!={'request_id'}:raise ValueError('REQUEST_LOOKUP_INVALID')
+                    code,result=HLS_TRANSPORT_RECEIPTS.lookup(data['request_id'])
                     self.respond(code,result)
                     return
                 elif self.path == SOURCE_QUALITY_RECEIPT:
@@ -162,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError()
         except (ValueError,OSError):
-            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED",SOURCE_QUALITY:'SOURCE_QUALITY_REJECTED',SOURCE_QUALITY_RECEIPT:'REQUEST_LOOKUP_REJECTED'}.get(self.path,"CLOUD_LOGIN_REJECTED")})
+            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED",SOURCE_QUALITY:'SOURCE_QUALITY_REJECTED',SOURCE_QUALITY_RECEIPT:'REQUEST_LOOKUP_REJECTED',HLS_TRANSPORT_DIAGNOSTIC:'HLS_TRANSPORT_REJECTED',HLS_TRANSPORT_RECEIPT:'REQUEST_LOOKUP_REJECTED'}.get(self.path,"CLOUD_LOGIN_REJECTED")})
             return
         self.respond(200,result)
     def log_message(self, fmt, *args):

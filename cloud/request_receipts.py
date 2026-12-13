@@ -17,7 +17,7 @@ RECEIPT_TTL_MS = 300000
 
 class RequestReceipts:
     def __init__(self, clock=None, capacity=16, *, purpose='integrated'):
-        if purpose not in ('integrated','source_quality'):
+        if purpose not in ('integrated','source_quality','hls_transport'):
             raise ValueError('RECEIPT_PURPOSE_REJECTED')
         self.purpose=purpose
         self.clock = clock or (lambda: int(time.time()*1000))
@@ -67,7 +67,8 @@ class RequestReceipts:
             if len(self.entries)>=self.capacity:
                 return 503, {"status":"RECEIPT_CAPACITY","request_id":rid}
             self.entries[rid]={"state":"RUNNING","digest":digest}
-        prefix='SOURCE_QUALITY' if self.purpose=='source_quality' else 'INTEGRATED'
+        prefix={'source_quality':'SOURCE_QUALITY','hls_transport':'HLS_TRANSPORT',
+                'integrated':'INTEGRATED'}[self.purpose]
         print(prefix+"_REQUEST_START id="+rid,flush=True)
         try:
             result=operation()

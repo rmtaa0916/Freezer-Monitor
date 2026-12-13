@@ -1,0 +1,251 @@
+"""Opt-in, one-stream HLS transport comparison. Signed URLs never leave memory."""
+import http.client
+import json
+import re
+import socket
+import ssl
+import time
+from types import SimpleNamespace
+from urllib.parse import urlsplit
+
+from live_frame_check import (
+    ACTION, AuthData, CaptureSession, CloudApi, FrameDecodeError, Session,
+    TARGET_MODEL, TARGET_NAME, candidate_inventory, check_frame, extract_jpeg,
+    trusted_hls,
+)
+
+MAX_PLAYLIST_BYTES = 256 * 1024
+PLAYLIST_TAG = re.compile(rb"(?m)^#(?:EXTINF:|EXT-X-STREAM-INF:)")
+CONTENT_TYPES = {
+    "application/vnd.apple.mpegurl", "application/x-mpegurl",
+    "audio/mpegurl", "audio/x-mpegurl",
+}
+FFMPEG_FAILURES = {
+    "UPSTREAM_RATE_LIMIT", "UPSTREAM_ACCESS_REJECTED", "UPSTREAM_NOT_FOUND",
+    "UPSTREAM_UNAVAILABLE", "UPSTREAM_TIMEOUT", "UPSTREAM_CONNECTION_FAILED",
+    "PROTOCOL_BLOCKED", "STREAM_FORMAT_INVALID", "STREAM_PROBE_FAILED",
+    "FFMPEG_NONZERO_EXIT", "DECODER_TIMEOUT", "DECODER_START_FAILED",
+    "EMPTY_FRAME", "JPEG_INVALID",
+}
+class TransportSession(CaptureSession):
+    """Allow one identity-pinned stream start and one best-effort stop."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.identity_pinned = False
+        self.stop_attempted = False
+
+    def _request(self, method, path, **kwargs):
+        if path == ACTION:
+            body = kwargs.get("json_body")
+            params = body.get("params") if isinstance(body, dict) else None
+            if (self.identity_pinned and self.started and not self.stop_attempted
+                    and method == "POST" and isinstance(params, dict)
+                    and body == {"params": {"did": self.did, "siid": 7, "aiid": 2, "in": []}}):
+                self.stop_attempted = True
+                kwargs["retry_on_401"] = False
+                return Session._request(self, method, path, **kwargs)
+        return super()._request(method, path, **kwargs)
+
+
+def _stop_valid(result, did):
+    return (isinstance(result, dict) and type(result.get("code")) is int and
+            result["code"] == 0 and result.get("out", []) == [] and
+            str(result.get("did", did)) == did and
+            ("siid" not in result or (type(result["siid"]) is int and result["siid"] == 7)) and
+            ("aiid" not in result or (type(result["aiid"]) is int and result["aiid"] == 2)))
+
+
+def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
+                         direct_get=None, decoder=None):
+    """Pin identity, start once, compare both readers, then stop once if started."""
+    auth = AuthData.load(payload)
+    auth_profile = SimpleNamespace(require_auth=lambda: auth)
+    cleanup = "NOT_NEEDED"
+    with TransportSession(auth_profile, did, video_attribute=profile,
+                          region="sg", timeout=12) as session:
+        api = CloudApi(session)
+        try:
+            devices, dids = candidate_inventory(api)
+            device = devices.get(did, {})
+            if (did not in dids or device.get("model") != TARGET_MODEL or
+                    device.get("name") != TARGET_NAME):
+                raise ValueError("TARGET_IDENTITY_MISMATCH")
+            if device.get("online") is not True:
+                raise ValueError("TARGET_OFFLINE")
+            session.identity_pinned = True
+            stream = api.call_action(did, 7, 1, [profile])
+            if not isinstance(stream, dict) or str(stream.get("did", did)) != did:
+                raise ValueError("TARGET_IDENTITY_MISMATCH")
+            url = trusted_hls(stream)
+            _compare_same_url(url, profile, result, monotonic=monotonic,
+                              direct_get=direct_get, decoder=decoder)
+            return {"jpeg_bytes": result["jpeg_bytes"], "fingerprint": "0" * 16}
+        finally:
+            if session.started and session.identity_pinned:
+                try:
+                    stopped = api.call_action(did, 7, 2, [])
+                    cleanup = "STOP_CONFIRMED" if _stop_valid(stopped, did) else "STOP_REJECTED"
+                except Exception:
+                    cleanup = "STOP_FAILED"
+            result["stream_cleanup_status"] = cleanup
+
+
+def _content_type_bucket(value):
+    value = (value or "").split(";", 1)[0].strip().lower()
+    if not value:
+        return "MISSING"
+    if value in CONTENT_TYPES:
+        return "MPEGURL"
+    if value.startswith("text/"):
+        return "TEXT"
+    return "OTHER"
+
+
+def direct_playlist_get(url, *, monotonic=None):
+    """GET one trusted provider URL without following redirects or returning body."""
+    monotonic = time.monotonic if monotonic is None else monotonic
+    url = trusted_hls({"code": 0, "out": [url]})
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    target = parts.path or "/"
+    if parts.query:
+        target += "?" + parts.query
+    status = None
+    content_type = "MISSING"
+    playlist_valid = False
+    body_size = 0
+    error = None
+    connection = None
+    started = monotonic()
+    try:
+        connection = http.client.HTTPSConnection(
+            host, parts.port or 443, timeout=8, context=ssl.create_default_context()
+        )
+        connection.request("GET", target, headers={
+            "Accept": "application/vnd.apple.mpegurl, application/x-mpegURL, */*",
+            "Accept-Encoding": "identity",
+            "User-Agent": "Coldwatch-HLS-Transport-Diagnostic/1",
+        })
+        response = connection.getresponse()
+        status = int(response.status)
+        content_type = _content_type_bucket(response.getheader("Content-Type"))
+        body = response.read(MAX_PLAYLIST_BYTES + 1)
+        body_size = len(body)
+        playlist_valid = (
+            status == 200 and body_size <= MAX_PLAYLIST_BYTES
+            and body.startswith(b"#EXTM3U") and PLAYLIST_TAG.search(body) is not None
+        )
+        response.close()
+    except ssl.SSLError:
+        error = "TLS_ERROR"
+    except (socket.timeout, TimeoutError):
+        error = "TIMEOUT"
+    except http.client.HTTPException:
+        error = "HTTP_PROTOCOL_ERROR"
+    except OSError:
+        error = "NETWORK_ERROR"
+    except Exception:
+        error = "NETWORK_ERROR"
+    finally:
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                pass
+    elapsed = max(0, round((monotonic() - started) * 1000))
+    return {
+        "host": host,
+        "https_status": status,
+        "https_content_type": content_type,
+        "https_elapsed_ms": elapsed,
+        "playlist_valid": bool(playlist_valid),
+        "playlist_bytes_read": min(body_size, MAX_PLAYLIST_BYTES + 1),
+        "https_error": error,
+    }
+
+
+def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None):
+    monotonic = time.monotonic if monotonic is None else monotonic
+    direct_get = direct_playlist_get if direct_get is None else direct_get
+    decoder = extract_jpeg if decoder is None else decoder
+    # `url` is the same provider-issued address that is given to both clients.
+    direct = direct_get(url, monotonic=monotonic)
+    started = monotonic()
+    try:
+        jpeg = decoder(url, calibration=True)
+    except FrameDecodeError as error:
+        ffmpeg_status = error.reason if error.reason in FFMPEG_FAILURES else "FFMPEG_FAILED"
+        jpeg_valid = False
+        jpeg_bytes = 0
+    except Exception:
+        ffmpeg_status = "FFMPEG_FAILED"
+        jpeg_valid = False
+        jpeg_bytes = 0
+    else:
+        ffmpeg_status = "JPEG_DECODED"
+        jpeg_valid = bool(jpeg.startswith(b"\xff\xd8") and jpeg.endswith(b"\xff\xd9"))
+        jpeg_bytes = len(jpeg) if jpeg_valid else 0
+        del jpeg
+    result.update(direct)
+    result.update({
+        "profile": profile,
+        "ffmpeg_status": ffmpeg_status,
+        "ffmpeg_elapsed_ms": max(0, round((monotonic() - started) * 1000)),
+        "jpeg_valid": bool(jpeg_valid),
+        "jpeg_bytes": jpeg_bytes,
+        "monitoring_enabled": False,
+        "fresh_frame_verified": False,
+        "reading": None,
+        "validated": False,
+    })
+    # The caller receives only a marker through check_frame; no image leaves RAM.
+    return {"jpeg_bytes": jpeg_bytes, "fingerprint": "0" * 16}
+
+
+def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=None, decoder=None):
+    """Start one HLS stream, then compare direct HTTPS and FFmpeg on its URL."""
+    required = {"revision", "envelope", "expected_device_id", "video_attribute", "intent"}
+    if (not isinstance(data, dict) or set(data) != required
+            or type(data.get("video_attribute")) is not int
+            or data["video_attribute"] not in (1, 2)
+            or data.get("intent") != "compare-hls-transport"):
+        raise ValueError("HLS_TRANSPORT_REQUEST_INVALID")
+
+    profile = data["video_attribute"]
+    checked_request = {key_name: data[key_name] for key_name in ("revision", "envelope", "expected_device_id")}
+    result = {
+        "status": "HLS_TRANSPORT_NOT_RUN",
+        "profile": profile,
+        "host": None,
+        "https_status": None,
+        "https_content_type": "MISSING",
+        "https_elapsed_ms": None,
+        "playlist_valid": False,
+        "playlist_bytes_read": 0,
+        "https_error": None,
+        "ffmpeg_status": "NOT_RUN",
+        "ffmpeg_elapsed_ms": None,
+        "jpeg_valid": False,
+        "jpeg_bytes": 0,
+        "stream_cleanup_status": "NOT_NEEDED",
+        "monitoring_enabled": False,
+        "fresh_frame_verified": False,
+        "reading": None,
+        "validated": False,
+    }
+
+    def probe(payload, device_id):
+        return _capture_and_compare(payload, device_id, profile, result,
+                                    monotonic=monotonic, direct_get=direct_get,
+                                    decoder=decoder)
+
+    checked = check_frame(checked_request, key, probe=probe, now=now)
+    if result["ffmpeg_status"] != "NOT_RUN":
+        result["status"] = "HLS_TRANSPORT_DIAGNOSTIC_COMPLETE"
+        result["revision"] = checked.get("revision")
+    else:
+        result["status"] = checked.get("status", "HLS_TRANSPORT_DIAGNOSTIC_FAILED")
+        result["failure_reason"] = checked.get("decoder_reason")
+        result["revision"] = checked.get("revision")
+    print("HLS_TRANSPORT_DIAGNOSTIC " + json.dumps(result, separators=(",", ":")), flush=True)
+    return result
