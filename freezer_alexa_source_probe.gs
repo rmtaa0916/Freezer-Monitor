@@ -1,7 +1,9 @@
 // Manual diagnostic only; never publishes a reading or fetches a snapshot address.
 function freezerAlexaProbePreflight() {
   var p=PropertiesService.getScriptProperties();
-  if(p.getProperty('FREEZER_ALEXA_PROBE_R83_JOURNAL')) return 'PROBE_JOURNAL_EXISTS';
+  if(p.getProperty('FREEZER_ALEXA_PROBE_CALLER_ENABLED')!=='1') return 'PROBE_CALLER_DISABLED';
+  // Any existing property is consumed, including empty or malformed records.
+  if(p.getProperty('FREEZER_ALEXA_PROBE_R83_JOURNAL')!==null) return 'PROBE_JOURNAL_EXISTS';
   var s=freezerVaultRead_();
   var did=p.getProperty('FREEZER_EXPECTED_DEVICE_ID'),token=p.getProperty('FREEZER_STAGING_API_TOKEN');
   if(!did || !/^[0-9]{1,24}$/.test(did) || !token || !/^[a-f0-9]{64}$/.test(token) ||
@@ -33,11 +35,14 @@ function freezerRunAlexaSourceProbe() {
   var lock=LockService.getScriptLock();
   if(!lock.tryLock(10000)) throw Error('ALEXA_PROBE_BUSY');
   try {
-    if(freezerAlexaProbePreflight()!=='ALEXA_PREFLIGHT_READY') throw Error('PROBE_JOURNAL_EXISTS');
+    var preflight=freezerAlexaProbePreflight();
+    if(preflight!=='ALEXA_PREFLIGHT_READY') throw Error(preflight);
     var p=PropertiesService.getScriptProperties(),s=freezerVaultRead_();
     var journal='FREEZER_ALEXA_PROBE_R83_JOURNAL';
     var request={revision:s.revision,envelope:s.envelope,expected_device_id:p.getProperty('FREEZER_EXPECTED_DEVICE_ID')};
-    p.setProperty(journal,JSON.stringify({state:'DISPATCHED',revision:s.revision,at:Date.now()}));
+    var reservation=JSON.stringify({state:'DISPATCHED',revision:s.revision,at:Date.now()});
+    p.setProperty(journal,reservation);
+    if(p.getProperty(journal)!==reservation) throw Error('PROBE_RESERVATION_UNCONFIRMED');
     var r;
     try {
       r=UrlFetchApp.fetch('https://freezer-monitor-staging.onrender.com/v1/camera/alexa-probe',{
