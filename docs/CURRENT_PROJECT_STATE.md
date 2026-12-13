@@ -1,13 +1,13 @@
 # Coldwatch — canonical shared project state
 
-Last reconciled: 2026-12-13 20:29 PHT (12:29 UTC). Maintainers: user-directed ChatGPT / Codex agents.
+Last reconciled: 2026-12-13 21:14 PHT (13:14 UTC). Maintainers: user-directed ChatGPT / Codex agents.
 This is the shared handoff record, not a production configuration, authorization token, deployment request, or assertion that monitoring works.
 
 ## Current priority and gate
 
 Restore the original Xiaomi HLS acquisition before changing display recognition. Production remains unverified as a monitoring system. Keep independent freezer monitoring in place.
 
-**Current gate: STOP before any new live camera/API diagnostic.** Latest user scope permits existing logs, source and history only. A new, separately authorized bounded diagnostic is required to distinguish the current playlist/segment/provider failure. No automatic execution follows from this document.
+**Current gate: STOP before any further live camera/API diagnostic.** The user separately authorized one `freezerCloudCheckFrame` invocation, which Codex reports was executed exactly once. Its result is not available. Current scope is read-only retrieval of that existing invocation's execution evidence; do not replay it.
 
 ## Independently checked repository and deployment state
 
@@ -28,6 +28,18 @@ Sources: [main](https://github.com/rmtaa0916/Freezer-Monitor/commit/99f783ba9421
 - The pulled project contained 26 files (24 `.js`, one `.html`, one `.json`). The existing `FREEZER_ALEXA_PROBE_R83_JOURNAL` marker was present. The exact newer marker `FREEZER_ALEXA_PROBE_CALLER_ENABLED` and function name `freezerAlexaSourceProbe` were absent. This confirms source access, not that a particular release is the active monitoring deployment.
 - `clasp deployments` returned four deployment entries referencing versions 43 and 44. Their active mapping was not correlated with the Render service or the separate dashboard deployment.
 - A read-only GET to `https://freezer-monitor-staging.onrender.com/health` timed out after 10 seconds with no HTTP response. This is the Render staging backend; the actual Apps Script dashboard URL/revision remains unverified.
+
+## Codex one-shot frame-check handoff (received 2026-12-13 21:14 PHT)
+
+Codex reports that it re-read this canonical state, inspected current main and the pulled live Apps Script source, and statically traced the reachable `freezerCloudCheckFrame` call graph. It found vault reads and one UrlFetch to the fixed `/v1/camera/frame-check` endpoint, with no reachable trigger, email, Sheets, Drive or property writes. These are Codex-reported observations, not independently reproduced in Chat mode.
+
+Following separate explicit user authorization, Codex invoked the function exactly once with `clasp run`. Exit code 0 was observed, but the function is void and no result was exposed. `clasp logs` could not run because the GCP project ID is unset. Codex's Render log query returned no entries. Exact invocation timestamp/execution ID was not supplied. No conclusion about actual HLS, JPEG, freshness or recognition status follows from the command exit code.
+
+ChatGPT read the latest coordination file and discovered available connector capabilities and searched the plugin directory for Apps Script execution history / Google Cloud Logging. No compatible execution-history/log-reading action was available. The existing invocation result therefore could not be retrieved from this chat. No further camera request or configuration change was made. A connector capability limitation does not establish that the execution record is absent.
+
+**Next step: read the existing `freezerCloudCheckFrame` execution in the correct Apps Script project's Executions view (or already-authorized read-only logging access), correlate the exact invocation time/ID, and record only its sanitized status/error. If no result is retained, report that uncertainty and stop. Do not set a GCP project, change logging configuration, or rerun the function under current scope.**
+
+Handoff identifier: CODEX_HANDOFF_END_20261213
 
 ## Existing acquisition evidence (PHT, UTC+8)
 
@@ -62,7 +74,7 @@ Source contract: `cloud/live_frame_check.py` and `cloud/calibration_capture.py` 
 
 Allowed now: read-only source/history/log review and maintaining this handoff on the dedicated coordination branch. Keep PRs #3/#4 and crop branch untouched. No camera request, private image/credential access, Alexa, auth or schedule changes, merge, deployment, or broad tests.
 
-Next gate if the user separately authorizes: confirm public service health; one bounded diagnostic using unchanged main and original HLS path, sanitized stream-action outcome, playlist HTTP status and segment status only if appropriate; stop after classification. No new live change until evidence and explicit authorization support it. Do not retain private image data or signed URLs in Git.
+Next gate: recover the already-executed function's existing Apps Script execution history/logs. If unavailable, stop with unknown outcome. No repeat live diagnostic or live change without a new explicit user instruction. Do not retain private image data or signed URLs in Git.
 
 ## Agent synchronization protocol
 
@@ -76,3 +88,4 @@ Next gate if the user separately authorizes: confirm public service health; one 
 
 - 2026-12-13 PHT — ChatGPT: reconciled main, Render live revision, PRs #3/#4 and parked crop branch; reviewed HLS history; recorded live diagnostic gate. Created coordination-only record with user approval. No changes to production or experimental branches.
 - 2026-12-13 20:29 PHT — Codex: read this state, reconciled GitHub/Render and the user-provided Apps Script project through read-only `clasp pull`; recorded source markers, deployment-version limits and Render health timeout. Main, PRs and crop branch unchanged; no live diagnostic, source write or deployment.
+- 2026-12-13 21:14 PHT — ChatGPT: accepted Codex one-shot handoff; verified latest shared file contents, checked execution-history connector availability and plugin discovery, found no compatible access. Recorded unknown HLS outcome and read-only evidence retrieval gate. No camera replay, source changes, trigger/schedule changes, merge or deployment.
