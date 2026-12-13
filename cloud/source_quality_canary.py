@@ -53,11 +53,11 @@ def source_jpeg_with_404_retry(url, *, allowed, report, decode=None, pause=None,
         except FrameDecodeError as error:
             if error.reason!='UPSTREAM_NOT_FOUND' or attempt==2:
                 raise
-            # Only profile 1 with explicit root-playlist 404 evidence receives
-            # a longer initialization interval. No repeated camera action.
+            # Both profiles receive a longer interval only for explicit root-playlist
+            # 404 evidence. No repeated camera action.
             details=report.get('attempt_details',[])
             stage=details[-1].get('failure_stage') if details else None
-            delay=8 if video_attribute==1 and stage=='PLAYLIST_404' else 3
+            delay=8 if stage=='PLAYLIST_404' else 3
             if monotonic()-started+delay>=20 or not allowed():
                 report['status']='RETRY_BUDGET_EXHAUSTED'
                 raise
