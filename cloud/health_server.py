@@ -24,6 +24,7 @@ ALIGNMENT_REFERENCE = '/v1/camera/alignment-reference'
 INTEGRATED_CHECK = '/v1/camera/integrated-check'
 INTEGRATED_RECEIPT = '/v1/camera/integrated-receipt'
 SESSION_RENEWAL = '/v1/session/renew-if-due'
+ALEXA_PROBE = '/v1/camera/alexa-probe'
 
 def login_enabled():
     return os.environ.get('FREEZER_CLOUD_LOGIN_ENABLED') == '1'
@@ -73,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL, ALEXA_PROBE):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path in (LOGIN_BEGIN, LOGIN_FINISH) and not login_enabled():
@@ -95,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size=int(self.headers.get("Content-Length",""))
-            limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK) else MAX_BODY)
+            limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK, ALEXA_PROBE) else MAX_BODY)
             if not 1<=size<=limit:
                 raise ValueError()
             body=self.rfile.read(size)
@@ -107,7 +108,10 @@ class Handler(BaseHTTPRequestHandler):
                 data=json.loads(body)
                 if not isinstance(data,dict):
                     raise ValueError()
-                if self.path == SESSION_RENEWAL:
+                if self.path == ALEXA_PROBE:
+                    from alexa_source_probe import alexa_probe
+                    result=alexa_probe(data,key,os.environ)
+                elif self.path == SESSION_RENEWAL:
                     result=renew_if_due(data,key,allow_refresh=os.environ.get('FREEZER_SESSION_RENEWAL_ENABLED')=='1')
                 elif self.path == INTEGRATED_RECEIPT:
                     if set(data)!={'request_id'}:
