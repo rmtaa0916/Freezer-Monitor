@@ -43,6 +43,7 @@ class ReacquireTests(unittest.TestCase):
             clock[0]+=delay_elapsed
         cfg={"FREEZER_INTEGRATED_HLS_F17_REACQUIRE_404":"1" if enabled else "0",
              "FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER":"0",
+             "FREEZER_INTEGRATED_HLS_F21_DIRECT_FALLBACK":"0",
              "FREEZER_INTEGRATED_HLS_F18_COOLDOWN_EXPERIMENT":"1" if f18 else "0"}
         with patch.dict(os.environ,cfg),patch.object(h,"jpeg_metadata",return_value={"calibrated_dimensions":True}),patch.object(h.time,"monotonic",side_effect=lambda:clock[0]),patch.object(h.time,"sleep",side_effect=sleep),contextlib.redirect_stdout(io.StringIO()):
             try:
