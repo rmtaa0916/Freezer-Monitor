@@ -551,10 +551,14 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
         # Limit admission, not an assertion that the provider's second
         # request will finish by this time. Existing request/decoder timeouts
         # still apply. Never retry the second outcome.
-        if monotonic()-started+2>=18:
+        # F18 experimental cooldown: default off; preserve the F17 admission limit.
+        cooldown=5 if os.environ.get("FREEZER_INTEGRATED_HLS_F18_COOLDOWN_EXPERIMENT")=="1" else 2
+        if monotonic()-started+cooldown>=18:
             print("F17_REACQUIRE_SKIPPED reason=ADMISSION_BUDGET",flush=True)
             raise
-        sleeper(2)
+        if cooldown!=2:
+            print("F18_REACQUIRE_COOLDOWN seconds="+str(cooldown),flush=True)
+        sleeper(cooldown)
         if monotonic()-started>=18:
             print("F17_REACQUIRE_SKIPPED reason=ADMISSION_BUDGET",flush=True)
             raise
