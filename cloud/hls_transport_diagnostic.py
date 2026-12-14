@@ -167,7 +167,9 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
             # F20: one read-only observation after the final confirmed 404 and stop.
             # Do not delay cleanup, start a stream, refresh auth or affect acceptance.
             if (post_failure_status and cleanup == "STOP_CONFIRMED" and
-                    result.get("https_status") == 404 and
+                    (result.get("https_status") == 404 or
+                     (result.get("transport_mode") == "DIRECT_DECODER" and
+                      result.get("https_status") is None)) and
                     result.get("https_error") is None and
                     result.get("ffmpeg_status") == "UPSTREAM_NOT_FOUND" and
                     result.get("jpeg_bytes") == 0 and
@@ -494,7 +496,8 @@ def integrated_transport_evidence(result):
     e["playlist_valid"] = result.get("playlist_valid") is True
     return e
 
-def _capture_for_integrated_once(payload,did,*,capture_impl=None,sequence_decoder=None):
+def _capture_for_integrated_once(payload,did,*,capture_impl=None,sequence_decoder=None,
+                                 direct_fallback=False):
     """Recurring advisory adapter: one stream, same-URL readiness, confirmed stop.
 
     Invoked inside calibration_sample's existing check_frame lock. Never
@@ -524,7 +527,8 @@ def _capture_for_integrated_once(payload,did,*,capture_impl=None,sequence_decode
             return sequence[0]
         kwargs["decoder"]=decode_sequence
     decoder_first=(sequence_decoder is not None and
-                   os.environ.get("FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER")=="1")
+                   (direct_fallback or
+                    os.environ.get("FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER")=="1"))
     if decoder_first:
         kwargs["decoder_first"]=True
     transient_retry=os.environ.get("FREEZER_INTEGRATED_HLS_F13_TRANSIENT_RETRY")=="1"
@@ -636,9 +640,17 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
             raise
         print("F17_REACQUIRE_START reason=CONFIRMED_404_STOPPED attempt=2",flush=True)
         final_attempt = True
+        # F21: only after the proven primary 404 and confirmed cleanup.
+        # Reuse the existing second-stream budget and F15 decoder contract.
+        # No additional stream, URL rewrite, or relaxed image acceptance.
+        direct_fallback = (sequence_decoder is not None and
+                           os.environ.get("FREEZER_INTEGRATED_HLS_F21_DIRECT_FALLBACK", "1") == "1")
+        if direct_fallback:
+            print("F21_REACQUIRE_MODE mode=DIRECT_DECODER",flush=True)
         try:
             sample=_capture_for_integrated_once(payload,did,capture_impl=observed_impl,
-                                                sequence_decoder=sequence_decoder)
+                                                sequence_decoder=sequence_decoder,
+                                                direct_fallback=direct_fallback)
         except Exception:
             print("F17_REACQUIRE_COMPLETE status=FAILED_NO_MORE_RETRIES",flush=True)
             raise
