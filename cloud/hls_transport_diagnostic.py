@@ -20,6 +20,7 @@ from live_frame_check import (
 from hls_provisioning_contract import inspect_provisioning, classify_transport, GUARD_SECONDS
 from capture_metadata import jpeg_metadata
 
+STREAM_STATUS_PATH = "/app/v2/miotspec/prop/get"
 MAX_PLAYLIST_BYTES = 256 * 1024
 # F08: retry only readiness of the exact same signed playlist, never stream start.
 PLAYLIST_READY_DELAYS = (1.5, 3.0)
@@ -44,8 +45,18 @@ class TransportSession(CaptureSession):
         super().__init__(*args, **kwargs)
         self.identity_pinned = False
         self.stop_attempted = False
+        self.status_read_attempted = False
 
     def _request(self, method, path, **kwargs):
+        if path == STREAM_STATUS_PATH:
+            expected = {"datasource": 1, "params": [{"did": self.did, "siid": 7, "piid": 9}]}
+            if (not self.identity_pinned or not self.stop_attempted or
+                    self.status_read_attempted or method != "POST" or
+                    kwargs.get("json_body") != expected):
+                raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
+            self.status_read_attempted = True
+            kwargs["retry_on_401"] = False
+            return Session._request(self, method, path, **kwargs)
         if path == ACTION:
             body = kwargs.get("json_body")
             params = body.get("params") if isinstance(body, dict) else None
@@ -56,6 +67,36 @@ class TransportSession(CaptureSession):
                 kwargs["retry_on_401"] = False
                 return Session._request(self, method, path, **kwargs)
         return super()._request(method, path, **kwargs)
+
+
+def _stream_status_value(response, did):
+    """Accept only the requested property; never expose raw provider values."""
+    if isinstance(response, dict):
+        if type(response.get("code")) is not int or response["code"] != 0:
+            return "REJECTED"
+        response = response.get("result")
+    if not isinstance(response, list) or len(response) != 1:
+        return "INVALID"
+    item = response[0]
+    if (not isinstance(item, dict) or str(item.get("did")) != did or
+            type(item.get("siid")) is not int or item["siid"] != 7 or
+            type(item.get("piid")) is not int or item["piid"] != 9 or
+            type(item.get("code")) is not int):
+        return "INVALID"
+    if item["code"] != 0:
+        return "REJECTED"
+    value = item.get("value")
+    return {1: "AVAILABLE", 2: "IN_USE", 3: "UNAVAILABLE"}.get(value, "INVALID") if type(value) is int else "INVALID"
+
+
+def _read_stream_status(session, did):
+    try:
+        response = session._request(
+            "POST", STREAM_STATUS_PATH,
+            json_body={"datasource": 1, "params": [{"did": did, "siid": 7, "piid": 9}]})
+        return _stream_status_value(response, did)
+    except Exception:
+        return "READ_FAILED"
 
 
 def _stop_valid(result, did):
@@ -70,7 +111,8 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
                          readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
                          transient_retry=False, late_readiness=False,
-                         decoder_first=False, provisioning_observer=None):
+                         decoder_first=False, provisioning_observer=None,
+                         post_failure_status=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -122,6 +164,16 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 except Exception:
                     cleanup = "STOP_FAILED"
             result["stream_cleanup_status"] = cleanup
+            # F20: one read-only observation after the final confirmed 404 and stop.
+            # Do not delay cleanup, start a stream, refresh auth or affect acceptance.
+            if (post_failure_status and cleanup == "STOP_CONFIRMED" and
+                    result.get("https_status") == 404 and
+                    result.get("https_error") is None and
+                    result.get("ffmpeg_status") == "UPSTREAM_NOT_FOUND" and
+                    result.get("jpeg_bytes") == 0 and
+                    result.get("jpeg_valid") is False):
+                state = _read_stream_status(session, did)
+                print("F20_POST_STOP_STREAM_STATUS status="+state, flush=True)
 
 
 def _content_type_bucket(value):
@@ -531,6 +583,7 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
     started=monotonic()
     evidence={}
     first_address_digest = None
+    final_attempt = False
     def observe_address(digest):
         # Compare only within this bounded call. Neither URLs nor digests are logged.
         nonlocal first_address_digest
@@ -545,6 +598,8 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
         evidence.clear()
         if capture_impl is None:
             kwargs["provisioning_observer"] = observe_address
+            if final_attempt and os.environ.get("FREEZER_INTEGRATED_HLS_F20_STATUS", "1") == "1":
+                kwargs["post_failure_status"] = True
         try:
             return impl(*args,**kwargs)
         finally:
@@ -580,6 +635,7 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
             print("F17_REACQUIRE_SKIPPED reason=ADMISSION_BUDGET",flush=True)
             raise
         print("F17_REACQUIRE_START reason=CONFIRMED_404_STOPPED attempt=2",flush=True)
+        final_attempt = True
         try:
             sample=_capture_for_integrated_once(payload,did,capture_impl=observed_impl,
                                                 sequence_decoder=sequence_decoder)
