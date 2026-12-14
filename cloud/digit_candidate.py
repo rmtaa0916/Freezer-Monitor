@@ -4,9 +4,9 @@ import numpy as np
 
 PATTERNS=('1111110','0110000','1101101','1111001','0110011','1011011','1011111','1110000','1111111','1111011')
 
-@lru_cache(maxsize=2)
-def bank(w,h):
-    if (w,h) not in ((9,11),(8,11)):
+@lru_cache(maxsize=4)
+def bank(w,h,wide_geometry=False):
+    if (w,h) not in ((9,11),(8,11)) or type(wide_geometry) is not bool:
         raise ValueError("DIGIT_DIMENSIONS")
     yy,xx=np.indices((h,w),dtype=float)
     entries=[]; labels=[]
@@ -16,19 +16,22 @@ def bank(w,h):
                 for stroke in (.6,.9):
                     for slant in (-.08,0,.08):
                         x=xx-dx-slant*(yy-5); y=yy-dy
-                        l=w*.25; r=w*.71; t=h*.16; m=h*.49; b=h*.81
-                        segs=[(l,t,r,t),(r,t,r,m),(r,m,r,b),(l,b,r,b),(l,m,l,b),(l,t,l,m),(l,m,r,m)]
-                        fields=[]
-                        for x0,y0,x1,y1 in segs:
-                            ux=x1-x0; uy=y1-y0
-                            a=np.clip(((x-x0)*ux+(y-y0)*uy)/(ux*ux+uy*uy),0,1)
-                            dist=np.sqrt((x-x0-a*ux)**2+(y-y0-a*uy)**2)
-                            fields.append(np.exp(-.5*(np.maximum(dist-stroke,0)/blur)**2))
-                        fields=np.array(fields)
-                        for d,pat in enumerate(PATTERNS):
-                            v=np.max(fields[np.array(list(pat))=='1'],axis=0)
-                            for amp in (1.,1.5,2.5,4.):
-                                entries.append(np.minimum(v*amp,1).ravel()); labels.append(d)
+                        # Bounded physical geometry, applied equally to all ten digits.
+                        # Keep the original bank unchanged for the primary classifier.
+                        for lf,rf in (((.25,.71),(.25,.78),(.30,.71),(.30,.78)) if wide_geometry else ((.25,.71),)):
+                            l=w*lf; r=w*rf; t=h*.16; m=h*.49; b=h*.81
+                            segs=[(l,t,r,t),(r,t,r,m),(r,m,r,b),(l,b,r,b),(l,m,l,b),(l,t,l,m),(l,m,r,m)]
+                            fields=[]
+                            for x0,y0,x1,y1 in segs:
+                                ux=x1-x0; uy=y1-y0
+                                a=np.clip(((x-x0)*ux+(y-y0)*uy)/(ux*ux+uy*uy),0,1)
+                                dist=np.sqrt((x-x0-a*ux)**2+(y-y0-a*uy)**2)
+                                fields.append(np.exp(-.5*(np.maximum(dist-stroke,0)/blur)**2))
+                            fields=np.array(fields)
+                            for d,pat in enumerate(PATTERNS):
+                                v=np.max(fields[np.array(list(pat))=='1'],axis=0)
+                                for amp in (1.,1.5,2.5,4.):
+                                    entries.append(np.minimum(v*amp,1).ravel()); labels.append(d)
     return np.array(entries,dtype=np.float32),np.array(labels)
 
 def classify(raw,w,h):
