@@ -242,8 +242,12 @@ def integrated_check(data,key):
     # Resolve once per request; all existing bounded retries retain that mode.
     f09=os.environ.get("FREEZER_INTEGRATED_HLS_F09_ENABLED")=="1"
     f12=f09 and os.environ.get("FREEZER_INTEGRATED_HLS_F12_SEQUENCE_ENABLED")=="1"
-    mode="f12_same_stream_sequence" if f12 else ("f09_same_stream" if f09 else sampling_mode(os.environ,time.time()))
+    historical=f12 and os.environ.get("FREEZER_INTEGRATED_HLS_F22_HISTORICAL","1")=="1"
+    mode="f22_historical_fixed_sequence" if historical else ("f12_same_stream_sequence" if f12 else ("f09_same_stream" if f09 else sampling_mode(os.environ,time.time())))
     def retry_capture(payload,did,decoder):
+        if historical:
+            from hls_transport_diagnostic import capture_historical_for_integrated
+            return capture_historical_for_integrated(payload,did,sequence_decoder=extract_calibration_frames,report=report)
         if f09:
             from hls_transport_diagnostic import capture_for_integrated
             report.update(attempts=1,status="FIRST_ATTEMPT_FAILED")
