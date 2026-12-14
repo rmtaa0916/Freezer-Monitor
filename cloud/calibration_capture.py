@@ -10,9 +10,12 @@ from capture_metadata import jpeg_metadata
 from alignment_telemetry import alignment_summary
 from panel_alignment import make_reference, reference_parts as legacy_reference_parts
 import panel_profile_f09
+import panel_profile_f10
 
 
 def reference_parts(reference):
+    if isinstance(reference,str) and reference.startswith(panel_profile_f10.PREFIX):
+        return panel_profile_f10.reference_parts(reference)
     if isinstance(reference,str) and reference.startswith(panel_profile_f09.PREFIX):
         return panel_profile_f09.reference_parts(reference)
     return legacy_reference_parts(reference)
@@ -168,7 +171,10 @@ def diagnose(jpeg,reference):
         reason="GRAY_DECODE_ERROR"
     else:
         try:
-            result=(panel_profile_f09.inspect(gray,reference) if isinstance(reference,str) and reference.startswith(panel_profile_f09.PREFIX) else inspect_gray(gray,reference))
+            if isinstance(reference,str) and reference.startswith(panel_profile_f10.PREFIX):
+                result=panel_profile_f10.inspect(gray,reference)
+            else:
+                result=(panel_profile_f09.inspect(gray,reference) if isinstance(reference,str) and reference.startswith(panel_profile_f09.PREFIX) else inspect_gray(gray,reference))
             # Metrics are best effort and do not affect recognition or response schema.
             try:
                 from image_quality import quality_log
@@ -224,6 +230,8 @@ def integrated_check(data,key):
     include_snapshot=data.pop("include_snapshot",False)
     if type(include_snapshot) is not bool:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
+    if isinstance(data["alignment_reference"],str) and data["alignment_reference"].startswith(panel_profile_f10.PREFIX) and os.environ.get("FREEZER_FULL_FRAME_F10_ENABLED")!="1":
+        raise ValueError("F10_NOT_ENABLED")
     reference_parts(data["alignment_reference"])
     session=session_readiness(data,key)
     if session["status"] in ("SESSION_EXPIRED","SESSION_STATUS_UNAVAILABLE"):
