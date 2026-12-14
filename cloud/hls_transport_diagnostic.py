@@ -380,18 +380,35 @@ def integrated_transport_evidence(result):
     e["playlist_valid"] = result.get("playlist_valid") is True
     return e
 
-def capture_for_integrated(payload,did,*,capture_impl=None):
+def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None):
     """Recurring advisory adapter: one stream, same-URL readiness, confirmed stop.
 
     Invoked inside calibration_sample's existing check_frame lock. Never
     opens a private diagnostic window, starts a second stream, or retries
-    a request after an ambiguous outcome. Return only the original JPEG.
+    a request after an ambiguous outcome. By default return the original JPEG.
+    An explicitly selected F12 decoder may return up to three original JPEGs
+    from that same stream, without changing transport or recognition gates.
     """
     impl=_capture_and_compare if capture_impl is None else capture_impl
     samples=[]
     result={}
     kwargs={"readiness_retry":True,
             "snapshot_sink":lambda jpeg:samples.append(jpeg) if not samples else None}
+    sequence=[]
+    if sequence_decoder is not None:
+        def decode_sequence(url, *, calibration):
+            if calibration is not True or sequence:
+                raise FrameDecodeError("JPEG_INVALID")
+            frames=sequence_decoder(url)
+            if (not isinstance(frames,tuple) or not 1<=len(frames)<=3 or any(
+                    type(f) is not bytes or not 4<=len(f)<=262144 or
+                    not f.startswith(b"\xff\xd8") or not f.endswith(b"\xff\xd9") or
+                    jpeg_metadata(f).get("calibrated_dimensions") is not True
+                    for f in frames)):
+                raise FrameDecodeError("JPEG_INVALID")
+            sequence.extend(frames)
+            return sequence[0]
+        kwargs["decoder"]=decode_sequence
     if os.environ.get("FREEZER_INTEGRATED_HLS_F11_READY_RETRY")=="1":
         kwargs["allow_ready_expiry_retry"]=True
     try:
@@ -410,4 +427,9 @@ def capture_for_integrated(payload,did,*,capture_impl=None):
     sample=samples[0]
     if jpeg_metadata(sample).get("calibrated_dimensions") is not True:
         raise FrameDecodeError("JPEG_INVALID")
+    if sequence_decoder is not None:
+        if not sequence or sequence[0]!=sample:
+            raise FrameDecodeError("JPEG_INVALID")
+        print("INTEGRATED_HLS_SEQUENCE frames="+str(len(sequence)),flush=True)
+        return tuple(sequence)
     return sample
