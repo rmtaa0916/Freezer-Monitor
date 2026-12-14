@@ -149,17 +149,21 @@ def geometry_rescue(primary,rectified,recompute):
     h=primary.get('hypothesis')
     if (type(h) is not int or not 0<=h<=9 or
             type(fit) not in (int,float) or not .075<fit<=.09 or
-            type(margin) not in (int,float) or margin<.012 or
+            type(margin) not in (int,float) or not .012<=margin<=1 or
             rectified.get('hypothesis')!=h or
-            rectified.get('status') not in ('DIGIT_CANDIDATE','DIGIT_AMBIGUOUS')):
+            rectified.get('status') not in ('DIGIT_CANDIDATE','DIGIT_AMBIGUOUS') or
+            type(rectified.get('fit_error')) not in (int,float) or
+            not 0<=rectified['fit_error']<=.10 or
+            type(rectified.get('margin')) not in (int,float) or
+            not .008<=rectified['margin']<=1):
         return primary
     alternate=recompute()
     if (alternate.get('status')=='DIGIT_CANDIDATE' and
             alternate.get('hypothesis')==h and
             type(alternate.get('fit_error')) in (int,float) and
-            alternate['fit_error']<=.075 and
+            0<=alternate['fit_error']<=.075 and
             type(alternate.get('margin')) in (int,float) and
-            alternate['margin']>=.012):
+             .012<=alternate['margin']<=1):
         return dict(alternate,geometry='BOUNDED_WIDE_SEGMENTS')
     return primary
 
