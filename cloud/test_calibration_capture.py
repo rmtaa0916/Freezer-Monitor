@@ -1,4 +1,5 @@
 import base64
+import os
 import json
 import time
 import unittest
@@ -85,6 +86,10 @@ class CalibrationCaptureTests(unittest.TestCase):
 
 class IntegratedRetryTests(unittest.TestCase):
     def setUp(self):
+        # Exercise the legacy route regardless of the Render build environment.
+        route=patch.dict(os.environ,{"FREEZER_INTEGRATED_HLS_F09_ENABLED":"0"})
+        route.start()
+        self.addCleanup(route.stop)
         self.report={}
         self.decoder=Mock()
         self.pause=Mock()
@@ -238,6 +243,10 @@ class FrameSelectionTests(unittest.TestCase):
 
 class IntegratedSnapshotTests(unittest.TestCase):
     def setUp(self):
+        # Exercise the legacy route regardless of the Render build environment.
+        route=patch.dict(os.environ,{"FREEZER_INTEGRATED_HLS_F09_ENABLED":"0"})
+        route.start()
+        self.addCleanup(route.stop)
         self.key=b"k"*32
         self.frame=b"\xff\xd8snapshot\xff\xd9"
         gray=np.random.default_rng(123).integers(0,256,WIDTH*HEIGHT,dtype=np.uint8).tobytes()
