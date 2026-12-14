@@ -23,6 +23,8 @@ from capture_metadata import jpeg_metadata
 MAX_PLAYLIST_BYTES = 256 * 1024
 # F08: retry only readiness of the exact same signed playlist, never stream start.
 PLAYLIST_READY_DELAYS = (1.5, 3.0)
+# F14: one late readiness GET, within the existing 12-second total budget.
+PLAYLIST_LATE_DELAYS = (1.5, 3.0, 3.0)
 PLAYLIST_READY_BUDGET = 12.0
 PLAYLIST_TAG = re.compile(rb"(?m)^#(?:EXTINF:|EXT-X-STREAM-INF:)")
 CONTENT_TYPES = {
@@ -67,7 +69,7 @@ def _stop_valid(result, did):
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
                          readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
-                         transient_retry=False):
+                         transient_retry=False, late_readiness=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -97,7 +99,8 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
                               readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
-                              sleeper=sleeper, transient_retry=transient_retry)
+                              sleeper=sleeper, transient_retry=transient_retry,
+                              late_readiness=late_readiness)
             result["transport_classification"] = classify_transport(
                 provisioning, result["https_status"], result["playlist_valid"],
                 result["ffmpeg_status"])
@@ -217,7 +220,7 @@ def integrated_playlist_failure(result, transient_retry=False):
 
 def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None,
                       snapshot_sink=None, readiness_retry=False, sleeper=None,
-                      transient_retry=False):
+                      transient_retry=False, late_readiness=False):
     monotonic = time.monotonic if monotonic is None else monotonic
     sleeper = time.sleep if sleeper is None else sleeper
     direct_get = direct_playlist_get if direct_get is None else direct_get
@@ -228,7 +231,11 @@ def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, 
     attempts = 1
     first_status = direct.get("https_status")
     if readiness_retry:
-        for delay in PLAYLIST_READY_DELAYS:
+        delays = PLAYLIST_LATE_DELAYS if late_readiness else PLAYLIST_READY_DELAYS
+        for index, delay in enumerate(delays):
+            # The additional probe is for a persistent clean 404 only, not repeated network errors.
+            if index>=len(PLAYLIST_READY_DELAYS) and not (direct.get('https_status')==404 and direct.get('https_error') is None):
+                break
             # Optional F13: bounded transient GET retries, never TLS/auth/rate-limit errors.
             if not playlist_retryable(direct, transient_retry):
                 break
@@ -403,7 +410,7 @@ def integrated_transport_evidence(result):
         ("expiration_remaining_s",p,0,3600),
         ("https_status",result,100,599),
         ("playlist_first_https_status",result,100,599),
-        ("playlist_readiness_attempts",result,1,3),
+        ("playlist_readiness_attempts",result,1,4),
         ("playlist_readiness_elapsed_ms",result,0,60000),
         ("ffmpeg_elapsed_ms",result,0,120000),
     ):
@@ -444,6 +451,8 @@ def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None
     transient_retry=os.environ.get("FREEZER_INTEGRATED_HLS_F13_TRANSIENT_RETRY")=="1"
     if transient_retry:
         kwargs["transient_retry"]=True
+    if os.environ.get("FREEZER_INTEGRATED_HLS_F14_LATE_READINESS")=="1":
+        kwargs["late_readiness"]=True
     if os.environ.get("FREEZER_INTEGRATED_HLS_F11_READY_RETRY")=="1":
         kwargs["allow_ready_expiry_retry"]=True
     try:
