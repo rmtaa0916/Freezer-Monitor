@@ -581,7 +581,13 @@ function freezerScheduledTrialTickCore_() {
   try{
     var cfg=freezerReadTrialControl_(p),now=Date.now(),decision=freezerTrialTickDecision_(cfg,now);
     if(decision==='INACTIVE'){freezerDeleteTrialTriggers_();return 'INACTIVE';}
-    if(decision==='EXPIRED'){freezerStopTrialLocked_(p,'TIME_LIMIT');return 'EXPIRED';}
+    if(decision==='EXPIRED'){
+      if(p.getProperty('FREEZER_TRIAL_AUTO_CONTINUE_V1')==='1'){
+        var rollover=freezerContinueExpiredTrialLocked_(p,cfg,now);
+        console.log('TRIAL_CYCLE '+rollover);return rollover;
+      }
+      freezerStopTrialLocked_(p,'TIME_LIMIT');return 'EXPIRED';
+    }
     if(decision!=='RUN'){console.log('TRIAL_TICK_'+decision);return decision;}
     var tab=freezerTrialTab_(false);
     if(tab.getLastRow()>=1001){freezerStopTrialLocked_(p,'ROW_LIMIT');return 'ROW_LIMIT';}
@@ -621,7 +627,7 @@ function freezerScheduledTrialTickCore_() {
       try{
         var current=freezerReadTrialControl_(p);
         if(current&&current.lease&&current.lease.id===id){
-          if(Date.now()>=current.ends)freezerStopTrialLocked_(p,'TIME_LIMIT');
+          if(Date.now()>=current.ends&&p.getProperty('FREEZER_TRIAL_AUTO_CONTINUE_V1')!=='1')freezerStopTrialLocked_(p,'TIME_LIMIT');
           else{current.lease=null;p.setProperty('FREEZER_TRIAL_CONTROL_V1',JSON.stringify(current));}
         }
       }finally{lock.releaseLock();}
