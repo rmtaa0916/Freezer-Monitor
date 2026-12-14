@@ -14,6 +14,8 @@ from live_frame_check import (
     trusted_hls,
 )
 
+from hls_provisioning_contract import inspect_provisioning, classify_transport
+
 MAX_PLAYLIST_BYTES = 256 * 1024
 PLAYLIST_TAG = re.compile(rb"(?m)^#(?:EXTINF:|EXT-X-STREAM-INF:)")
 CONTENT_TYPES = {
@@ -76,9 +78,18 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
             stream = api.call_action(did, 7, 1, [profile])
             if not isinstance(stream, dict) or str(stream.get("did", did)) != did:
                 raise ValueError("TARGET_IDENTITY_MISMATCH")
-            url = trusted_hls(stream)
+            received_at = time.time()
+            url, provisioning = inspect_provisioning(
+                stream, did, received_at=received_at, now=time.time())
+            result["provisioning"] = provisioning
+            if url is None:
+                result["transport_classification"] = "PROVISIONING_REJECTED"
+                raise ValueError("STREAM_ACTION_REJECTED")
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder)
+            result["transport_classification"] = classify_transport(
+                provisioning, result["https_status"], result["playlist_valid"],
+                result["ffmpeg_status"])
             return {"jpeg_bytes": result["jpeg_bytes"], "fingerprint": "0" * 16}
         finally:
             if session.started and session.identity_pinned:
@@ -215,6 +226,8 @@ def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=No
     checked_request = {key_name: data[key_name] for key_name in ("revision", "envelope", "expected_device_id")}
     result = {
         "status": "HLS_TRANSPORT_NOT_RUN",
+        "provisioning": None,
+        "transport_classification": "NOT_RUN",
         "profile": profile,
         "host": None,
         "https_status": None,
