@@ -69,7 +69,8 @@ def _stop_valid(result, did):
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
                          readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
-                         transient_retry=False, late_readiness=False):
+                         transient_retry=False, late_readiness=False,
+                         decoder_first=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -100,10 +101,16 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
                               readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
                               sleeper=sleeper, transient_retry=transient_retry,
-                              late_readiness=late_readiness)
-            result["transport_classification"] = classify_transport(
-                provisioning, result["https_status"], result["playlist_valid"],
-                result["ffmpeg_status"])
+                              late_readiness=late_readiness, decoder_first=decoder_first)
+            if decoder_first:
+                result["transport_classification"] = (
+                    "DIRECT_DECODER_JPEG_UNVERIFIED"
+                    if result["ffmpeg_status"] == "JPEG_DECODED"
+                    else "DIRECT_DECODER_FAILED")
+            else:
+                result["transport_classification"] = classify_transport(
+                    provisioning, result["https_status"], result["playlist_valid"],
+                    result["ffmpeg_status"])
             return {"jpeg_bytes": result["jpeg_bytes"], "fingerprint": "0" * 16}
         finally:
             if session.started and session.identity_pinned:
@@ -220,17 +227,26 @@ def integrated_playlist_failure(result, transient_retry=False):
 
 def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None,
                       snapshot_sink=None, readiness_retry=False, sleeper=None,
-                      transient_retry=False, late_readiness=False):
+                      transient_retry=False, late_readiness=False, decoder_first=False):
     monotonic = time.monotonic if monotonic is None else monotonic
     sleeper = time.sleep if sleeper is None else sleeper
     direct_get = direct_playlist_get if direct_get is None else direct_get
     decoder = extract_jpeg if decoder is None else decoder
     # Keep the exact provider address; no redirect, new stream, token rewrite or profile switch.
     ready_started = monotonic()
-    direct = direct_get(url, monotonic=monotonic)
-    attempts = 1
+    # F15: explicitly selected direct decoder route. No independent playlist
+    # probe, extra stream action, URL rewrite, or fabricated HTTP success.
+    # The same provider URL has already passed identity and provisioning checks.
+    if decoder_first:
+        direct = {"https_status": None, "playlist_valid": False,
+                  "https_error": None, "transport_mode": "DIRECT_DECODER"}
+        attempts = 0
+    else:
+        direct = direct_get(url, monotonic=monotonic)
+        attempts = 1
+        direct["transport_mode"] = "PLAYLIST_PROBE"
     first_status = direct.get("https_status")
-    if readiness_retry:
+    if readiness_retry and not decoder_first:
         delays = PLAYLIST_LATE_DELAYS if late_readiness else PLAYLIST_READY_DELAYS
         for index, delay in enumerate(delays):
             # The additional probe is for a persistent clean 404 only, not repeated network errors.
@@ -400,8 +416,9 @@ def integrated_transport_evidence(result):
         "provisioning_status": (p, {"READY","EXPIRATION_UNVERIFIED","STREAM_EXPIRATION_GUARD","EXPIRATION_INVALID","ACTION_REJECTED"}),
         "ffmpeg_status": (result, FFMPEG_FAILURES | {"JPEG_DECODED","FFMPEG_FAILED"}),
         "stream_cleanup_status": (result, {"STOP_CONFIRMED","STOP_REJECTED","STOP_FAILED","NOT_NEEDED"}),
-        "transport_classification": (result, {"UPSTREAM_PLAYLIST_404_FRESH_PROVISIONING","UPSTREAM_PLAYLIST_404_EXPIRATION_UNVERIFIED","PLAYLIST_AND_DECODER_OK_FRESHNESS_UNVERIFIED","PLAYLIST_OK_DECODER_NOT_VERIFIED","TRANSPORT_UNRESOLVED","PROVISIONING_REJECTED"}),
+        "transport_classification": (result, {"UPSTREAM_PLAYLIST_404_FRESH_PROVISIONING","UPSTREAM_PLAYLIST_404_EXPIRATION_UNVERIFIED","PLAYLIST_AND_DECODER_OK_FRESHNESS_UNVERIFIED","PLAYLIST_OK_DECODER_NOT_VERIFIED","TRANSPORT_UNRESOLVED","PROVISIONING_REJECTED","DIRECT_DECODER_JPEG_UNVERIFIED","DIRECT_DECODER_FAILED"}),
         "https_error": (result, {"TLS_ERROR","TIMEOUT","HTTP_PROTOCOL_ERROR","NETWORK_ERROR"}),
+        "transport_mode": (result, {"DIRECT_DECODER","PLAYLIST_PROBE"}),
     }
     for key, (src, allowed) in choices.items():
         v = src.get(key)
@@ -448,6 +465,10 @@ def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None
             sequence.extend(frames)
             return sequence[0]
         kwargs["decoder"]=decode_sequence
+    decoder_first=(sequence_decoder is not None and
+                   os.environ.get("FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER")=="1")
+    if decoder_first:
+        kwargs["decoder_first"]=True
     transient_retry=os.environ.get("FREEZER_INTEGRATED_HLS_F13_TRANSIENT_RETRY")=="1"
     if transient_retry:
         kwargs["transient_retry"]=True
@@ -461,8 +482,13 @@ def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None
         print("INTEGRATED_HLS_EVIDENCE "+json.dumps(integrated_transport_evidence(result),separators=(",",":")),flush=True)
     if result.get("stream_cleanup_status")!="STOP_CONFIRMED":
         raise ValueError("FRAME_DECODE_FAILED")
-    if result.get("https_status")!=200 or result.get("playlist_valid") is not True:
-        # Do not turn an invalid playlist into a valid observation.
+    if decoder_first:
+        # An actual direct decoder success is necessary; an absent independent
+        # probe is not an HTTP success. All JPEG, dimensions, freshness,
+        # alignment and digit gates still apply.
+        if result.get("transport_mode")!="DIRECT_DECODER":
+            raise FrameDecodeError("STREAM_FORMAT_INVALID")
+    elif result.get("https_status")!=200 or result.get("playlist_valid") is not True:
         raise FrameDecodeError(integrated_playlist_failure(result,transient_retry))
     if (result.get("ffmpeg_status")!="JPEG_DECODED" or result.get("jpeg_valid") is not True
             or len(samples)!=1 or len(samples[0])!=result.get("jpeg_bytes")):
