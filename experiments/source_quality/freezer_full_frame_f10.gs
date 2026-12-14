@@ -59,3 +59,27 @@ function freezerF10EvaluateSavedPair(){
       independent:independent,original_clock_ok:clockOk,capture_attempts:0,validated:false,monitoring_enabled:false};
   }finally{lock.releaseLock();}
 }
+
+
+// Operator preparation only. No camera capture, no trigger creation or email.
+// An independent-view failure is reported, never interpreted as a passed reading.
+function freezerF10PrepareLiveValidation(){
+  var result=freezerF10EvaluateSavedPair();
+  if(result.status!=='F10_SAVED_REFERENCE_PASS'||result.original_clock_ok!==true||
+      result.original.profile!=='F10'||result.original.advisory_candidate!==true||
+      result.original.magnitude!==80||result.original.sign!=='NEGATIVE'||
+      result.capture_attempts!==0||result.validated!==false)throw Error('F10_SAVED_GATE_REQUIRED');
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))throw Error('F10_BUSY');
+  try{
+    var p=PropertiesService.getScriptProperties();
+    if(freezerReadTrialControl_(p)||ScriptApp.getProjectTriggers().some(function(t){
+      return t.getHandlerFunction()==='freezerScheduledTrialTick';
+    }))throw Error('F10_TRIAL_MUST_BE_INACTIVE');
+    if(p.getProperty('FREEZER_RENEWAL_INTENT_V1'))throw Error('RENEWAL_REVIEW_REQUIRED');
+    freezerF10Reference_(p,p.getProperty('FREEZER_PANEL_ALIGNMENT_F09'));
+    p.setProperties({FREEZER_F09_ADVISORY_ENABLED:'1',FREEZER_F10_ADVISORY_ENABLED:'1'});
+    return {status:'F10_MANUAL_VALIDATION_READY',independent_candidate:result.independent.advisory_candidate===true,
+      capture_attempts:0,monitoring_enabled:false,validated:false};
+  }finally{lock.releaseLock();}
+}
