@@ -241,12 +241,16 @@ def integrated_check(data,key):
     from sampling_window import sampling_mode
     # Resolve once per request; all existing bounded retries retain that mode.
     f09=os.environ.get("FREEZER_INTEGRATED_HLS_F09_ENABLED")=="1"
-    mode="f09_same_stream" if f09 else sampling_mode(os.environ,time.time())
+    f12=f09 and os.environ.get("FREEZER_INTEGRATED_HLS_F12_SEQUENCE_ENABLED")=="1"
+    mode="f12_same_stream_sequence" if f12 else ("f09_same_stream" if f09 else sampling_mode(os.environ,time.time()))
     def retry_capture(payload,did,decoder):
         if f09:
             from hls_transport_diagnostic import capture_for_integrated
             report.update(attempts=1,status="FIRST_ATTEMPT_FAILED")
-            sample=capture_for_integrated(payload,did)
+            if f12:
+                sample=capture_for_integrated(payload,did,sequence_decoder=extract_calibration_frames)
+            else:
+                sample=capture_for_integrated(payload,did)
             report["status"]="FIRST_ATTEMPT_SUCCEEDED"
             return sample
         if mode=="staggered":
