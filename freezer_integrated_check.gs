@@ -30,7 +30,9 @@ function freezerIntegratedCheck_(writeTrial,trialRunId) {
     };
     var token=p.getProperty('FREEZER_STAGING_API_TOKEN');
     var did=p.getProperty('FREEZER_EXPECTED_DEVICE_ID');
-    var ref=p.getProperty('FREEZER_PANEL_ALIGNMENT_V1');
+    var f09=p.getProperty('FREEZER_F09_ADVISORY_ENABLED')==='1';
+    var ref=f09?p.getProperty('FREEZER_PANEL_ALIGNMENT_F09'):p.getProperty('FREEZER_PANEL_ALIGNMENT_V1');
+    if(f09&&(!ref||ref.indexOf('F09:')!==0))throw Error('F09_REFERENCE_REQUIRED');
     var previous=p.getProperty('FREEZER_ADVISORY_CLOCK_V1');
     if(!token||! /^[a-f0-9]{64}$/.test(token)||!did||! /^[0-9]{1,24}$/.test(did)||s.revision<1||!ref)
       throw Error('INTEGRATED_CONFIGURATION_REQUIRED');
