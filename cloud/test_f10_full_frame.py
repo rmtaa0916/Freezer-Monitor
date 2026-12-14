@@ -20,7 +20,7 @@ def reference(image):
     ok,buf=cv2.imencode('.jpg',image,[cv2.IMWRITE_JPEG_QUALITY,85])
     assert ok
     b=buf.tobytes()
-    return 'F10:'+hashlib.sha256(b).hexdigest()+':'+base64.b64encode(b).decode()+':'+old.enroll(image)[4:]
+    return 'F10:'+hashlib.sha256(b).hexdigest()+':'+base64.b64encode(b).decode()+':'+old.enroll(image.tobytes())[4:]
 
 class FullFrameTests(unittest.TestCase):
     def test_reference_hash_and_dimensions(self):
