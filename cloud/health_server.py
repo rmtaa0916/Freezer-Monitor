@@ -117,6 +117,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             size=int(self.headers.get("Content-Length",""))
             limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK,SOURCE_QUALITY,HLS_TRANSPORT_DIAGNOSTIC) else MAX_BODY)
+            # Only authenticated, explicitly enabled integrated requests may carry a private F10 reference.
+            if self.path == INTEGRATED_CHECK and os.environ.get("FREEZER_FULL_FRAME_F10_ENABLED")=="1":
+                limit=64000
             if not 1<=size<=limit:
                 raise ValueError()
             body=self.rfile.read(size)
