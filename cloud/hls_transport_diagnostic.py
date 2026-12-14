@@ -17,7 +17,7 @@ from live_frame_check import (
     trusted_hls,
 )
 
-from hls_provisioning_contract import inspect_provisioning, classify_transport
+from hls_provisioning_contract import inspect_provisioning, classify_transport, GUARD_SECONDS
 from capture_metadata import jpeg_metadata
 
 MAX_PLAYLIST_BYTES = 256 * 1024
@@ -66,7 +66,7 @@ def _stop_valid(result, did):
 
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
-                         readiness_retry=False, sleeper=None):
+                         readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -95,7 +95,7 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 raise ValueError("STREAM_ACTION_REJECTED")
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
-                              readiness_retry=(readiness_retry and provisioning.get("expiration_state") == "UNVERIFIED"),
+                              readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
                               sleeper=sleeper)
             result["transport_classification"] = classify_transport(
                 provisioning, result["https_status"], result["playlist_valid"],
@@ -341,6 +341,45 @@ def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=No
     return result
 
 
+
+def readiness_allowed(provisioning, allow_ready_expiry_retry=False):
+    """F11: only admit known-fresh retries when the existing TTL covers the
+    entire readiness budget plus the original expiration guard. No URL changes."""
+    state = provisioning.get("expiration_state")
+    ttl = provisioning.get("expiration_remaining_s")
+    return state == "UNVERIFIED" or (
+        allow_ready_expiry_retry and state == "READY" and type(ttl) is int
+        and ttl > PLAYLIST_READY_BUDGET + GUARD_SECONDS
+    )
+
+
+def integrated_transport_evidence(result):
+    """Strictly allowlisted diagnostic metadata, never addresses or credentials."""
+    p = result.get("provisioning") or {}
+    e = {}
+    choices = {
+        "expiration_state": (p, {"UNVERIFIED","READY","EXPIRED","NEAR_EXPIRY","OUT_OF_RANGE"}),
+        "provisioning_status": (p, {"READY","EXPIRATION_UNVERIFIED","STREAM_EXPIRATION_GUARD","EXPIRATION_INVALID","ACTION_REJECTED"}),
+        "ffmpeg_status": (result, FFMPEG_FAILURES | {"JPEG_DECODED","FFMPEG_FAILED"}),
+        "stream_cleanup_status": (result, {"STOP_CONFIRMED","STOP_REJECTED","STOP_FAILED","NOT_NEEDED"}),
+        "transport_classification": (result, {"UPSTREAM_PLAYLIST_404_FRESH_PROVISIONING","UPSTREAM_PLAYLIST_404_EXPIRATION_UNVERIFIED","PLAYLIST_AND_DECODER_OK_FRESHNESS_UNVERIFIED","PLAYLIST_OK_DECODER_NOT_VERIFIED","TRANSPORT_UNRESOLVED","PROVISIONING_REJECTED"}),
+    }
+    for key, (src, allowed) in choices.items():
+        v = src.get(key)
+        e[key] = v if isinstance(v,str) and v in allowed else "UNKNOWN"
+    for key, src, lo, hi in (
+        ("expiration_remaining_s",p,0,3600),
+        ("https_status",result,100,599),
+        ("playlist_first_https_status",result,100,599),
+        ("playlist_readiness_attempts",result,1,3),
+        ("playlist_readiness_elapsed_ms",result,0,60000),
+        ("ffmpeg_elapsed_ms",result,0,120000),
+    ):
+        v=src.get(key)
+        e[key]=v if type(v) is int and lo<=v<=hi else None
+    e["playlist_valid"] = result.get("playlist_valid") is True
+    return e
+
 def capture_for_integrated(payload,did,*,capture_impl=None):
     """Recurring advisory adapter: one stream, same-URL readiness, confirmed stop.
 
@@ -351,8 +390,14 @@ def capture_for_integrated(payload,did,*,capture_impl=None):
     impl=_capture_and_compare if capture_impl is None else capture_impl
     samples=[]
     result={}
-    impl(payload,did,2,result,readiness_retry=True,
-         snapshot_sink=lambda jpeg:samples.append(jpeg) if not samples else None)
+    kwargs={"readiness_retry":True,
+            "snapshot_sink":lambda jpeg:samples.append(jpeg) if not samples else None}
+    if os.environ.get("FREEZER_INTEGRATED_HLS_F11_READY_RETRY")=="1":
+        kwargs["allow_ready_expiry_retry"]=True
+    try:
+        impl(payload,did,2,result,**kwargs)
+    finally:
+        print("INTEGRATED_HLS_EVIDENCE "+json.dumps(integrated_transport_evidence(result),separators=(",",":")),flush=True)
     if result.get("stream_cleanup_status")!="STOP_CONFIRMED":
         raise ValueError("FRAME_DECODE_FAILED")
     if result.get("https_status")!=200 or result.get("playlist_valid") is not True:
