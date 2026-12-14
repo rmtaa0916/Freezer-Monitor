@@ -75,3 +75,25 @@ function freezerContinueExpiredTrialLocked_(p,cfg,now){
     return 'CYCLE_CONTINUED_ADVISORY';
   }catch(e){return 'CYCLE_REVIEW_REQUIRED';}
 }
+
+// Explicit operator opt-in; never starts or replaces a scheduler.
+function freezerEnableCycleContinuation(){
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))return {status:'MONITOR_BUSY',enabled:false};
+  try{
+    var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p),now=Date.now();
+    if(!cfg||now>=cfg.ends)return {status:'ACTIVE_TRIAL_REQUIRED',enabled:false};
+    if(p.getProperty('FREEZER_TRIAL_CYCLE_JOURNAL_V1')||p.getProperty('FREEZER_RENEWAL_INTENT_V1'))
+      return {status:'PENDING_JOURNAL_REVIEW',enabled:false};
+    var n=ScriptApp.getProjectTriggers().filter(function(t){return t.getHandlerFunction()==='freezerScheduledTrialTick';}).length;
+    if(n!==1)return {status:'SCHEDULER_COUNT_REVIEW',enabled:false,trigger_count:n};
+    if(p.getProperty('FREEZER_TRIAL_SPREADSHEET_ID')!==cfg.spreadsheetId)
+      return {status:'CYCLE_CONFIG_CHANGED',enabled:false};
+    var tab=freezerTrialTab_(false);
+    freezerCycleLogSnapshot_(tab);
+    if(!freezerCycleCapacity_(1,tab.getMaxRows()))return {status:'CYCLE_GRID_CAPACITY',enabled:false};
+    p.setProperty('FREEZER_TRIAL_AUTO_CONTINUE_V1','1');
+    return {status:'CYCLE_CONTINUATION_ENABLED',enabled:p.getProperty('FREEZER_TRIAL_AUTO_CONTINUE_V1')==='1',
+      trigger_count:n,cycle_end_utc:new Date(cfg.ends).toISOString(),production_validated:false};
+  }finally{lock.releaseLock();}
+}
