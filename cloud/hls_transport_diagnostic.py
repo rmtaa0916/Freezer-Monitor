@@ -70,7 +70,7 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
                          readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
                          transient_retry=False, late_readiness=False,
-                         decoder_first=False):
+                         decoder_first=False, provisioning_observer=None):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -97,6 +97,8 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
             if url is None:
                 result["transport_classification"] = "PROVISIONING_REJECTED"
                 raise ValueError("STREAM_ACTION_REJECTED")
+            if provisioning_observer is not None:
+                provisioning_observer(hashlib.sha256(url.encode("utf-8")).digest())
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
                               readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
@@ -412,6 +414,8 @@ def integrated_transport_evidence(result):
     p = result.get("provisioning") or {}
     e = {}
     choices = {
+        "response_shape": (p, {"LEGACY_URL_ONLY","POSITIONAL","TAGGED"}),
+        "expiration_kind": (p, {"MISSING","INVALID","DURATION_SECONDS","UNIX_SECONDS","UNIX_MILLISECONDS"}),
         "expiration_state": (p, {"UNVERIFIED","READY","EXPIRED","NEAR_EXPIRY","OUT_OF_RANGE"}),
         "provisioning_status": (p, {"READY","EXPIRATION_UNVERIFIED","STREAM_EXPIRATION_GUARD","EXPIRATION_INVALID","ACTION_REJECTED"}),
         "ffmpeg_status": (result, FFMPEG_FAILURES | {"JPEG_DECODED","FFMPEG_FAILED"}),
@@ -433,6 +437,8 @@ def integrated_transport_evidence(result):
     ):
         v=src.get(key)
         e[key]=v if type(v) is int and lo<=v<=hi else None
+    e["receiver_present"] = p.get("receiver_present") is True
+    e["stream_token_present"] = p.get("stream_token_present") is True
     e["playlist_valid"] = result.get("playlist_valid") is True
     return e
 
@@ -524,10 +530,21 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
     sleeper=time.sleep if sleeper is None else sleeper
     started=monotonic()
     evidence={}
+    first_address_digest = None
+    def observe_address(digest):
+        # Compare only within this bounded call. Neither URLs nor digests are logged.
+        nonlocal first_address_digest
+        if first_address_digest is None:
+            first_address_digest = digest
+        else:
+            relation = "SAME" if first_address_digest == digest else "DIFFERENT"
+            print("F19_REPROVISION_ADDRESS relation="+relation, flush=True)
     def observed_impl(*args,**kwargs):
         # Capture a reference to the adapter's sanitized outcome, including
         # its finally-block stop evidence; no URL, auth, or image is retained.
         evidence.clear()
+        if capture_impl is None:
+            kwargs["provisioning_observer"] = observe_address
         try:
             return impl(*args,**kwargs)
         finally:
