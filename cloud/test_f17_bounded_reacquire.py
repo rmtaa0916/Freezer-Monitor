@@ -13,7 +13,7 @@ FAIL=dict(https_status=404,https_error=None,playlist_valid=False,
           stream_cleanup_status="STOP_CONFIRMED")
 
 class ReacquireTests(unittest.TestCase):
-    def invoke(self, outcomes, *, sequence=False, elapsed=0, enabled=True, delay_elapsed=2):
+    def invoke(self, outcomes, *, sequence=False, elapsed=0, enabled=True, delay_elapsed=2, f18=False):
         calls=[]
         sleeps=[]
         clock=[0]
@@ -42,7 +42,8 @@ class ReacquireTests(unittest.TestCase):
             sleeps.append(seconds)
             clock[0]+=delay_elapsed
         cfg={"FREEZER_INTEGRATED_HLS_F17_REACQUIRE_404":"1" if enabled else "0",
-             "FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER":"0"}
+             "FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER":"0",
+             "FREEZER_INTEGRATED_HLS_F18_COOLDOWN_EXPERIMENT":"1" if f18 else "0"}
         with patch.dict(os.environ,cfg),patch.object(h,"jpeg_metadata",return_value={"calibrated_dimensions":True}),patch.object(h.time,"monotonic",side_effect=lambda:clock[0]),patch.object(h.time,"sleep",side_effect=sleep),contextlib.redirect_stdout(io.StringIO()):
             try:
                 v=h.capture_for_integrated({}, "123",capture_impl=impl,sequence_decoder=decoder if sequence else None)
@@ -82,6 +83,26 @@ class ReacquireTests(unittest.TestCase):
     def test_budget_rechecked_after_wait(self):
         v,c,s,d=self.invoke([FAIL],elapsed=15,delay_elapsed=4)
         self.assertEqual((c,s),([0],[2]))
+
+    def test_f18_primary_success_no_delay(self):
+        v,c,s,d=self.invoke(["ok"],f18=True)
+        self.assertEqual((v,c,s),(A,[0],[]))
+    def test_f18_reacquire_uses_five_seconds(self):
+        v,c,s,d=self.invoke([FAIL,"ok"],f18=True,delay_elapsed=5,sequence=True)
+        self.assertEqual((v,c,s),((A,B),[0,1],[5]))
+    def test_f18_persistent_404_remains_bounded(self):
+        v,c,s,d=self.invoke([FAIL,FAIL],f18=True,delay_elapsed=5)
+        self.assertEqual(v.reason,"UPSTREAM_NOT_FOUND")
+        self.assertEqual((c,s),([0,1],[5]))
+    def test_f18_budget_blocks_longer_wait(self):
+        v,c,s,d=self.invoke([FAIL],f18=True,elapsed=13)
+        self.assertEqual((c,s),([0],[]))
+    def test_f18_budget_rechecked_after_wait(self):
+        v,c,s,d=self.invoke([FAIL],f18=True,elapsed=12,delay_elapsed=6)
+        self.assertEqual((c,s),([0],[5]))
+    def test_f18_never_retries_unconfirmed_stop(self):
+        v,c,s,d=self.invoke([dict(FAIL,stream_cleanup_status="STOP_FAILED")],f18=True)
+        self.assertEqual((c,s),([0],[]))
 
 if __name__=="__main__":
     unittest.main()
