@@ -1,5 +1,8 @@
 """Opt-in, one-stream HLS transport comparison. Signed URLs never leave memory."""
+import base64
+import hashlib
 import http.client
+import os
 import json
 import re
 import socket
@@ -15,6 +18,7 @@ from live_frame_check import (
 )
 
 from hls_provisioning_contract import inspect_provisioning, classify_transport
+from capture_metadata import jpeg_metadata
 
 MAX_PLAYLIST_BYTES = 256 * 1024
 PLAYLIST_TAG = re.compile(rb"(?m)^#(?:EXTINF:|EXT-X-STREAM-INF:)")
@@ -58,7 +62,7 @@ def _stop_valid(result, did):
 
 
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
-                         direct_get=None, decoder=None):
+                         direct_get=None, decoder=None, snapshot_sink=None):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -86,7 +90,7 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 result["transport_classification"] = "PROVISIONING_REJECTED"
                 raise ValueError("STREAM_ACTION_REJECTED")
             _compare_same_url(url, profile, result, monotonic=monotonic,
-                              direct_get=direct_get, decoder=decoder)
+                              direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink)
             result["transport_classification"] = classify_transport(
                 provisioning, result["https_status"], result["playlist_valid"],
                 result["ffmpeg_status"])
@@ -175,7 +179,7 @@ def direct_playlist_get(url, *, monotonic=None):
     }
 
 
-def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None):
+def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None, snapshot_sink=None):
     monotonic = time.monotonic if monotonic is None else monotonic
     direct_get = direct_playlist_get if direct_get is None else direct_get
     decoder = extract_jpeg if decoder is None else decoder
@@ -196,6 +200,8 @@ def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, 
         ffmpeg_status = "JPEG_DECODED"
         jpeg_valid = bool(jpeg.startswith(b"\xff\xd8") and jpeg.endswith(b"\xff\xd9"))
         jpeg_bytes = len(jpeg) if jpeg_valid else 0
+        if jpeg_valid and snapshot_sink is not None and len(jpeg) <= 262144:
+            snapshot_sink(jpeg)
         del jpeg
     result.update(direct)
     result.update({
@@ -209,18 +215,41 @@ def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, 
         "reading": None,
         "validated": False,
     })
-    # The caller receives only a marker through check_frame; no image leaves RAM.
+    # The caller receives only a marker through check_frame; optional image stays in private memory.
     return {"jpeg_bytes": jpeg_bytes, "fingerprint": "0" * 16}
 
 
-def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=None, decoder=None):
+def private_snapshot_enabled(config=None, now=None):
+    """A separate, default-off, bounded admission window for private evidence."""
+    config = os.environ if config is None else config
+    now = time.time() if now is None else now
+    start, end = (config.get("FREEZER_HLS_PRIVATE_SNAPSHOT_"+k+"_UTC","") for k in ("START","END"))
+    if (config.get("FREEZER_HLS_PRIVATE_SNAPSHOT_ENABLED") != "1"
+            or not all(isinstance(v,str) and re.fullmatch(r"[0-9]{10}",v) for v in (start,end))):
+        return False
+    start,end=int(start),int(end)
+    return 0 < end-start <= 120 and start <= now < end
+
+
+def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=None, decoder=None, config=None):
     """Start one HLS stream, then compare direct HTTPS and FFmpeg on its URL."""
     required = {"revision", "envelope", "expected_device_id", "video_attribute", "intent"}
-    if (not isinstance(data, dict) or set(data) != required
+    if (not isinstance(data, dict) or set(data) not in (required, required | {"include_snapshot"})
             or type(data.get("video_attribute")) is not int
             or data["video_attribute"] not in (1, 2)
             or data.get("intent") != "compare-hls-transport"):
         raise ValueError("HLS_TRANSPORT_REQUEST_INVALID")
+
+    include_snapshot = data.get("include_snapshot", False)
+    if type(include_snapshot) is not bool or (include_snapshot and
+            (data["video_attribute"] != 2 or not private_snapshot_enabled(config, now))):
+        raise ValueError("HLS_PRIVATE_SNAPSHOT_REJECTED")
+    private_sample = []
+    started_ms = round(time.time()*1000)
+    def retain(jpeg):
+        # Retain one exact decoded frame only, never a new request.
+        if not private_sample:
+            private_sample.append((jpeg, round(time.time()*1000)))
 
     profile = data["video_attribute"]
     checked_request = {key_name: data[key_name] for key_name in ("revision", "envelope", "expected_device_id")}
@@ -250,7 +279,7 @@ def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=No
     def probe(payload, device_id):
         return _capture_and_compare(payload, device_id, profile, result,
                                     monotonic=monotonic, direct_get=direct_get,
-                                    decoder=decoder)
+                                    decoder=decoder, snapshot_sink=retain if include_snapshot else None)
 
     checked = check_frame(checked_request, key, probe=probe, now=now)
     if result["ffmpeg_status"] != "NOT_RUN":
@@ -260,5 +289,25 @@ def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=No
         result["status"] = checked.get("status", "HLS_TRANSPORT_DIAGNOSTIC_FAILED")
         result["failure_reason"] = checked.get("decoder_reason")
         result["revision"] = checked.get("revision")
+    image = None
+    if include_snapshot:
+        result["snapshot_status"] = "SNAPSHOT_UNAVAILABLE"
+        if (private_sample and result["status"] == "HLS_TRANSPORT_DIAGNOSTIC_COMPLETE"
+                and result["stream_cleanup_status"] == "STOP_CONFIRMED"
+                and result["https_status"] == 200 and result["playlist_valid"] is True
+                and result["ffmpeg_status"] == "JPEG_DECODED" and result["jpeg_valid"] is True):
+            raw, decoded_ms = private_sample[0]
+            meta = jpeg_metadata(raw)
+            if (meta.get("calibrated_dimensions") is True
+                    and len(raw) == result["jpeg_bytes"]
+                    and 0 <= decoded_ms-started_ms <= 120000):
+                digest = hashlib.sha256(raw).hexdigest()
+                result.update(snapshot_status="PRIVATE_SNAPSHOT_READY", image_sha256=digest,
+                              fingerprint=digest[:16], observed_dimensions={"width":meta["width"],"height":meta["height"]},
+                              request_started_ms=started_ms, frame_decoded_ms=decoded_ms)
+                image = base64.b64encode(raw).decode("ascii")
+    # Image data is attached only AFTER the sanitized metadata log.
     print("HLS_TRANSPORT_DIAGNOSTIC " + json.dumps(result, separators=(",", ":")), flush=True)
+    if image is not None:
+        result["image_b64"] = image
     return result

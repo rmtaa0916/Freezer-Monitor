@@ -81,8 +81,18 @@ class RequestReceipts:
             if "image_b64" in metadata:
                 opted_in=(data.get('intent')=='compare-source-quality' if self.purpose=='source_quality'
                           else data.get('include_snapshot') is True)
-                expected_status=('SOURCE_QUALITY_SAMPLE_READY' if self.purpose=='source_quality'
-                                 else 'INTEGRATED_CHECK_COMPLETE')
+                expected_status={'source_quality':'SOURCE_QUALITY_SAMPLE_READY',
+                                 'hls_transport':'HLS_TRANSPORT_DIAGNOSTIC_COMPLETE',
+                                 'integrated':'INTEGRATED_CHECK_COMPLETE'}[self.purpose]
+                if self.purpose=='hls_transport':
+                    opted_in = (opted_in and data.get('intent')=='compare-hls-transport'
+                                and data.get('video_attribute')==2
+                                and result.get('snapshot_status')=='PRIVATE_SNAPSHOT_READY'
+                                and result.get('stream_cleanup_status')=='STOP_CONFIRMED'
+                                and result.get('fresh_frame_verified') is False
+                                and result.get('validated') is False
+                                and result.get('reading') is None
+                                and result.get('monitoring_enabled') is False)
                 if not opted_in:
                     raise ValueError("RECEIPT_RESULT_REJECTED")
                 image=metadata.pop("image_b64")
@@ -93,7 +103,9 @@ class RequestReceipts:
                     if (result.get("status")!=expected_status or
                         not 4<=len(jpeg)<=1000000 or len(jpeg)!=result.get("jpeg_bytes") or
                         not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9") or
-                        hashlib.sha256(jpeg).hexdigest()[:16]!=result.get("fingerprint")):
+                        hashlib.sha256(jpeg).hexdigest()[:16]!=result.get("fingerprint") or
+                        (self.purpose=='hls_transport' and
+                         (len(jpeg)>262144 or hashlib.sha256(jpeg).hexdigest()!=result.get("image_sha256")))):
                         raise ValueError()
                 except (ValueError,binascii.Error):
                     # Never discard valid telemetry merely because publication failed.
