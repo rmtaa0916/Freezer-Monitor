@@ -581,7 +581,16 @@ function freezerManualCaptureDecision_(cfg,now,backoff) {
   if(decision==='RUN'&&now<backoff.nextMs)return 'CAPTURE_COOLDOWN';
   return decision;
 }
+// The manual entry point is for the authenticated executing operator, not
+// a viewer of an execute-as-owner web app.
+function freezerManualCaptureOperator_() {
+  try {
+    var active=Session.getActiveUser().getEmail(),effective=Session.getEffectiveUser().getEmail();
+    return !!active&&!!effective&&active.toLowerCase()===effective.toLowerCase();
+  }catch(e){return false;}
+}
 function freezerCaptureNowStatus() {
+  if(!freezerManualCaptureOperator_())return {status:'OPERATOR_AUTH_REQUIRED'};
   var lock=LockService.getScriptLock();
   if(!lock.tryLock(1000))return {status:'LOCK_BUSY'};
   try {
@@ -594,6 +603,7 @@ function freezerCaptureNowStatus() {
   }finally{lock.releaseLock();}
 }
 function freezerCaptureNow() {
+  if(!freezerManualCaptureOperator_())return 'OPERATOR_AUTH_REQUIRED';
   console.log('MANUAL_CAPTURE_START');
   var result=freezerScheduledTrialTickCore_(true);
   console.log('MANUAL_CAPTURE_END status='+result);
