@@ -1,6 +1,7 @@
 """Full-frame projective localization. Private reference, advisory only."""
 import base64
 import hashlib
+import os
 import re
 import cv2
 import numpy as np
@@ -95,7 +96,7 @@ def locate(reference,frame):
     return dict(out,status='ALIGNMENT_OK',reason='FULL_FRAME_LOCALIZED'),rect
 
 
-def native_digit(frame,H,box):
+def native_digit(frame,H,box,*,wide_geometry=False):
     """Compare physical segment templates in native sensor pixels, not a second
     resampling of the low-resolution display. Strict existing fit/margin gates.
     """
@@ -124,7 +125,7 @@ def native_digit(frame,H,box):
     a=np.clip(a,0,w-1);b=np.clip(b,0,h-1)
     i=a.astype(int);j=b.astype(int);I=np.minimum(i+1,w-1);J=np.minimum(j+1,h-1)
     u=(a-i).astype(np.float32);v=(b-j).astype(np.float32)
-    templates,labels=bank(w,h);errs=[]
+    templates,labels=bank(w,h,True) if wide_geometry else bank(w,h);errs=[]
     for start in range(0,len(templates),256):
         t=templates[start:start+256]
         pred=t[:,j*w+i]*(1-u)*(1-v)+t[:,j*w+I]*u*(1-v)+t[:,J*w+i]*(1-u)*v+t[:,J*w+I]*u*v
@@ -134,6 +135,34 @@ def native_digit(frame,H,box):
     fit,d=ranks[0];margin=ranks[1][0]-fit
     return {'status':'DIGIT_CANDIDATE' if fit<=.075 and margin>=.012 else 'DIGIT_AMBIGUOUS',
             'hypothesis':d,'fit_error':round(fit,5),'margin':round(margin,5),'native_pixels':len(obs)}
+
+def geometry_rescue(primary,rectified,recompute):
+    """Only a near-fit failure with agreeing hypotheses may use wider geometry.
+
+    The alternate bank uses the same fit/margin criteria for all ten digits.
+    The original native margin must already pass; low contrast, low margin,
+    conflicting hypotheses and any out-of-bounds input are not rescuable.
+    """
+    if primary.get('status')!='DIGIT_AMBIGUOUS':
+        return primary
+    fit,margin=primary.get('fit_error'),primary.get('margin')
+    h=primary.get('hypothesis')
+    if (type(h) is not int or not 0<=h<=9 or
+            type(fit) not in (int,float) or not .075<fit<=.09 or
+            type(margin) not in (int,float) or margin<.012 or
+            rectified.get('hypothesis')!=h or
+            rectified.get('status') not in ('DIGIT_CANDIDATE','DIGIT_AMBIGUOUS')):
+        return primary
+    alternate=recompute()
+    if (alternate.get('status')=='DIGIT_CANDIDATE' and
+            alternate.get('hypothesis')==h and
+            type(alternate.get('fit_error')) in (int,float) and
+            alternate['fit_error']<=.075 and
+            type(alternate.get('margin')) in (int,float) and
+            alternate['margin']>=.012):
+        return dict(alternate,geometry='BOUNDED_WIDE_SEGMENTS')
+    return primary
+
 
 def reconcile_digits(rectified,native):
     # Do not let one estimator override confident disagreement. Native pixels
@@ -168,6 +197,11 @@ def inspect(gray,reference):
     rectified=recognize_pair(crop(f09.LEFT),crop(f09.RIGHT))
     H=cv2.getPerspectiveTransform(PANEL,np.float32(a['panel_quad']))
     left=native_digit(gray,H,f09.LEFT);right=native_digit(gray,H,f09.RIGHT)
+    if os.environ.get('FREEZER_F16_NATIVE_GEOMETRY_ENABLED')=='1':
+        left=geometry_rescue(left,rectified.get('left',{}),
+                             lambda:native_digit(gray,H,f09.LEFT,wide_geometry=True))
+        right=geometry_rescue(right,rectified.get('right',{}),
+                              lambda:native_digit(gray,H,f09.RIGHT,wide_geometry=True))
     ok=left.get('status')==right.get('status')=='DIGIT_CANDIDATE'
     native=dict(status='ADVISORY_CANDIDATE' if ok else 'DIGIT_PAIR_UNCERTAIN',
                 candidate=10*left['hypothesis']+right['hypothesis'] if ok else None,
