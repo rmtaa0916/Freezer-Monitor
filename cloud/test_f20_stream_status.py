@@ -46,7 +46,7 @@ class StreamStatusTests(unittest.TestCase):
             request.assert_not_called()
             self.assertEqual(h._read_stream_status(session, "123"), "AVAILABLE")
             request.assert_called_once_with(
-                "POST", h.STREAM_STATUS_PATH, retry_on_401=False,
+                session, "POST", h.STREAM_STATUS_PATH, retry_on_401=False,
                 json_body={"datasource": 1, "params": [{"did": "123", "siid": 7, "piid": 9}]})
             self.assertEqual(h._read_stream_status(session, "123"), "READ_FAILED")
             self.assertEqual(request.call_count, 1)
