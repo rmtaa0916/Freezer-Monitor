@@ -436,7 +436,7 @@ def integrated_transport_evidence(result):
     e["playlist_valid"] = result.get("playlist_valid") is True
     return e
 
-def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None):
+def _capture_for_integrated_once(payload,did,*,capture_impl=None,sequence_decoder=None):
     """Recurring advisory adapter: one stream, same-URL readiness, confirmed stop.
 
     Invoked inside calibration_sample's existing check_frame lock. Never
@@ -503,3 +503,67 @@ def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None
         print("INTEGRATED_HLS_SEQUENCE frames="+str(len(sequence)),flush=True)
         return tuple(sequence)
     return sample
+
+
+# F17: one additional *newly provisioned* stream only after a definitive
+# provider 404, confirmed stop, and bounded admission. The existing adapter
+# (including F11 readiness and F12 sequence decoding) is otherwise unchanged.
+# The outer check_frame lock spans both attempts; no concurrent camera session.
+def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None):
+    if os.environ.get("FREEZER_INTEGRATED_HLS_F17_REACQUIRE_404")!="1":
+        return _capture_for_integrated_once(payload,did,capture_impl=capture_impl,
+                                            sequence_decoder=sequence_decoder)
+    return _f17_reacquire(payload,did,capture_impl=capture_impl,
+                          sequence_decoder=sequence_decoder)
+
+
+def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
+                   monotonic=None,sleeper=None):
+    impl=_capture_and_compare if capture_impl is None else capture_impl
+    monotonic=time.monotonic if monotonic is None else monotonic
+    sleeper=time.sleep if sleeper is None else sleeper
+    started=monotonic()
+    evidence={}
+    def observed_impl(*args,**kwargs):
+        # Capture a reference to the adapter's sanitized outcome, including
+        # its finally-block stop evidence; no URL, auth, or image is retained.
+        evidence.clear()
+        try:
+            return impl(*args,**kwargs)
+        finally:
+            result=args[3]
+            evidence.update({k:result.get(k) for k in (
+                "https_status","https_error","playlist_valid","ffmpeg_status",
+                "jpeg_valid","jpeg_bytes","stream_cleanup_status")})
+    try:
+        return _capture_for_integrated_once(payload,did,capture_impl=observed_impl,
+                                            sequence_decoder=sequence_decoder)
+    except FrameDecodeError as first:
+        if not (first.reason=="UPSTREAM_NOT_FOUND"
+                and evidence.get("https_status")==404
+                and evidence.get("https_error") is None
+                and evidence.get("playlist_valid") is False
+                and evidence.get("ffmpeg_status")=="UPSTREAM_NOT_FOUND"
+                and evidence.get("jpeg_valid") is False
+                and evidence.get("jpeg_bytes")==0
+                and evidence.get("stream_cleanup_status")=="STOP_CONFIRMED"):
+            raise
+        # Limit admission, not an assertion that the provider's second
+        # request will finish by this time. Existing request/decoder timeouts
+        # still apply. Never retry the second outcome.
+        if monotonic()-started+2>=18:
+            print("F17_REACQUIRE_SKIPPED reason=ADMISSION_BUDGET",flush=True)
+            raise
+        sleeper(2)
+        if monotonic()-started>=18:
+            print("F17_REACQUIRE_SKIPPED reason=ADMISSION_BUDGET",flush=True)
+            raise
+        print("F17_REACQUIRE_START reason=CONFIRMED_404_STOPPED attempt=2",flush=True)
+        try:
+            sample=_capture_for_integrated_once(payload,did,capture_impl=observed_impl,
+                                                sequence_decoder=sequence_decoder)
+        except Exception:
+            print("F17_REACQUIRE_COMPLETE status=FAILED_NO_MORE_RETRIES",flush=True)
+            raise
+        print("F17_REACQUIRE_COMPLETE status=RECOVERED",flush=True)
+        return sample
