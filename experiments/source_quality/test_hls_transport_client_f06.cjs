@@ -101,4 +101,14 @@ check('successful decode does not claim verified freshness',()=>{
   const f=fixture(d=>{d.https_status=200;d.playlist_valid=true;d.ffmpeg_status='JPEG_DECODED';d.jpeg_valid=true;d.jpeg_bytes=6;d.transport_classification='PLAYLIST_AND_DECODER_OK_FRESHNESS_UNVERIFIED';});
   f.ctx.freezerHlsTransportDiagnosticF06();assert.equal(f.journal().result.fresh_frame_verified,false);assert.equal(f.journal().result.reading,null);
 });
+check('read-only preflight returns journal state without network or mutation',()=>{
+  const f=fixture();assert.equal(f.ctx.freezerHlsTransportPreflightF06().journal,'ABSENT');
+  for(const state of ['PENDING','DISPATCHED','COMPLETE']){
+    f.state.props[KEY]=JSON.stringify({version:1,state});
+    assert.equal(f.ctx.freezerHlsTransportPreflightF06().journal,state);
+  }
+  f.state.props[KEY]='invalid';
+  assert.equal(f.ctx.freezerHlsTransportPreflightF06().journal,'INVALID');
+  assert.equal(f.state.calls.length,0);assert.equal(f.state.writes.length,0);assert.equal(f.state.logs.length,0);
+});
 console.log('TOTAL '+n+' PASS');

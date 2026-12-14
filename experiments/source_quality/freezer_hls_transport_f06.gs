@@ -147,3 +147,21 @@ function freezerHlsTransportProvisioningF06_(d){
     expiration_state:e,expiration_remaining_s:t,receiver_present:p.receiver_present,
     stream_token_present:p.stream_token_present},transport_classification:c};
 }
+
+// Read-only admission check. Never call Render or change the journal.
+function freezerHlsTransportPreflightF06(){
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))return {status:'BUSY',journal:'UNVERIFIED'};
+  try{
+    var p=PropertiesService.getScriptProperties();
+    var raw=p.getProperty('FREEZER_HLS_TRANSPORT_F06_JOURNAL');
+    var state='ABSENT';
+    if(raw!==null){
+      try{
+        var j=JSON.parse(raw);
+        state=j&&j.version===1&&['PENDING','DISPATCHED','COMPLETE'].indexOf(j.state)>=0?j.state:'INVALID';
+      }catch(e){state='INVALID';}
+    }
+    return {status:'PREFLIGHT_COMPLETE',journal:state};
+  }finally{lock.releaseLock();}
+}
