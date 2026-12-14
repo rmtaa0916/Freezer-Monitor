@@ -15,6 +15,8 @@ References:
 - https://github.com/al-one/hass-xiaomi-miot/blob/master/custom_components/xiaomi_miot/camera.py
 - https://github.com/slightc/mi_home_cli/blob/v0.1.3/src/mi_home_cli/cli/prop.py
 
-This is a candidate for the experimental server diagnostic only, not the production capture path. The existing Apps Script F06 client does not yet persist these new metadata fields; the candidate emits them in the server result and sanitized diagnostic log. Before another live test, review how the result is retrieved, including the Apps Script journal guard. Do not enable a flag, deploy, start a stream, or repeat stop-before-start without explicit authorization. No camera freshness, OCR, alerts or recovery success is established by these tests.
+This is a candidate for the experimental server diagnostic only, not the production capture path. The experimental Apps Script F06 client validates and persists the seven allowlisted provisioning fields and a transport classification in its existing journal. Legacy responses with both fields absent are explicitly marked LEGACY_METADATA_UNAVAILABLE. Partial, contradictory, or unexpected nested fields fail closed. Setup failures use the same bounded transport validation. A failed validation leaves the request DISPATCHED; receipt lookup cannot start another stream. No journal reset or migration is performed. The Render receipt cache is process-local (five-minute TTL); an unknown receipt is not permission to redispatch. Do not enable a flag, deploy, start a stream, or repeat stop-before-start without explicit authorization. No camera freshness, OCR, alerts or recovery success is established by these tests.
 
 Run focused synthetic tests from cloud: python -B -m unittest -v test_hls_provisioning_contract.
+
+Client tests (synthetic service mocks only): `node experiments/source_quality/test_hls_transport_client_f06.cjs`.
