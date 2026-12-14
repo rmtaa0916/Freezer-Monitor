@@ -66,7 +66,8 @@ def _stop_valid(result, did):
 
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
-                         readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False):
+                         readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
+                         transient_retry=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -96,7 +97,7 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
                               readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
-                              sleeper=sleeper)
+                              sleeper=sleeper, transient_retry=transient_retry)
             result["transport_classification"] = classify_transport(
                 provisioning, result["https_status"], result["playlist_valid"],
                 result["ffmpeg_status"])
@@ -185,8 +186,38 @@ def direct_playlist_get(url, *, monotonic=None, timeout=8):
     }
 
 
+def playlist_retryable(direct, transient_retry=False):
+    """Retry the identical provider URL only; never bypass security failures."""
+    status, error = direct.get("https_status"), direct.get("https_error")
+    if status == 404 and error is None:
+        return True
+    if not transient_retry:
+        return False
+    return ((status is None and error in ("TIMEOUT", "NETWORK_ERROR"))
+            or (status in (502, 503, 504) and error is None))
+
+
+def integrated_playlist_failure(result, transient_retry=False):
+    status = result.get("https_status")
+    if status == 404:
+        return "UPSTREAM_NOT_FOUND"
+    if transient_retry:
+        if status in (401, 403):
+            return "UPSTREAM_ACCESS_REJECTED"
+        if status == 429:
+            return "UPSTREAM_RATE_LIMIT"
+        if status in (502, 503, 504):
+            return "UPSTREAM_UNAVAILABLE"
+        if status is None and result.get("https_error") == "TIMEOUT":
+            return "UPSTREAM_TIMEOUT"
+        if status is None and result.get("https_error") == "NETWORK_ERROR":
+            return "UPSTREAM_CONNECTION_FAILED"
+    return "STREAM_FORMAT_INVALID"
+
+
 def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None,
-                      snapshot_sink=None, readiness_retry=False, sleeper=None):
+                      snapshot_sink=None, readiness_retry=False, sleeper=None,
+                      transient_retry=False):
     monotonic = time.monotonic if monotonic is None else monotonic
     sleeper = time.sleep if sleeper is None else sleeper
     direct_get = direct_playlist_get if direct_get is None else direct_get
@@ -198,8 +229,8 @@ def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, 
     first_status = direct.get("https_status")
     if readiness_retry:
         for delay in PLAYLIST_READY_DELAYS:
-            # Only 404 is eligible. Auth, rate limits, errors and invalid 200 are terminal.
-            if direct.get("https_status") != 404 or direct.get("https_error") is not None:
+            # Optional F13: bounded transient GET retries, never TLS/auth/rate-limit errors.
+            if not playlist_retryable(direct, transient_retry):
                 break
             remaining = PLAYLIST_READY_BUDGET - (monotonic() - ready_started)
             if remaining <= delay + 0.5:
@@ -363,6 +394,7 @@ def integrated_transport_evidence(result):
         "ffmpeg_status": (result, FFMPEG_FAILURES | {"JPEG_DECODED","FFMPEG_FAILED"}),
         "stream_cleanup_status": (result, {"STOP_CONFIRMED","STOP_REJECTED","STOP_FAILED","NOT_NEEDED"}),
         "transport_classification": (result, {"UPSTREAM_PLAYLIST_404_FRESH_PROVISIONING","UPSTREAM_PLAYLIST_404_EXPIRATION_UNVERIFIED","PLAYLIST_AND_DECODER_OK_FRESHNESS_UNVERIFIED","PLAYLIST_OK_DECODER_NOT_VERIFIED","TRANSPORT_UNRESOLVED","PROVISIONING_REJECTED"}),
+        "https_error": (result, {"TLS_ERROR","TIMEOUT","HTTP_PROTOCOL_ERROR","NETWORK_ERROR"}),
     }
     for key, (src, allowed) in choices.items():
         v = src.get(key)
@@ -409,6 +441,9 @@ def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None
             sequence.extend(frames)
             return sequence[0]
         kwargs["decoder"]=decode_sequence
+    transient_retry=os.environ.get("FREEZER_INTEGRATED_HLS_F13_TRANSIENT_RETRY")=="1"
+    if transient_retry:
+        kwargs["transient_retry"]=True
     if os.environ.get("FREEZER_INTEGRATED_HLS_F11_READY_RETRY")=="1":
         kwargs["allow_ready_expiry_retry"]=True
     try:
@@ -419,7 +454,7 @@ def capture_for_integrated(payload,did,*,capture_impl=None,sequence_decoder=None
         raise ValueError("FRAME_DECODE_FAILED")
     if result.get("https_status")!=200 or result.get("playlist_valid") is not True:
         # Do not turn an invalid playlist into a valid observation.
-        raise FrameDecodeError("UPSTREAM_NOT_FOUND" if result.get("https_status")==404 else "STREAM_FORMAT_INVALID")
+        raise FrameDecodeError(integrated_playlist_failure(result,transient_retry))
     if (result.get("ffmpeg_status")!="JPEG_DECODED" or result.get("jpeg_valid") is not True
             or len(samples)!=1 or len(samples[0])!=result.get("jpeg_bytes")):
         reason=result.get("ffmpeg_status")
