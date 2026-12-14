@@ -5,7 +5,7 @@ import re
 import cv2
 import numpy as np
 import panel_profile_f09 as f09
-from digit_candidate import recognize_pair
+from digit_candidate import recognize_pair, bank
 from display_diagnostics import clock_candidate
 
 PREFIX = "F10:"
@@ -94,19 +94,86 @@ def locate(reference,frame):
     if np.mean(scores)<.83 or min(scores)<.72:return fail('ANCHOR_CORRELATION_FAILED')
     return dict(out,status='ALIGNMENT_OK',reason='FULL_FRAME_LOCALIZED'),rect
 
+
+def native_digit(frame,H,box):
+    """Compare physical segment templates in native sensor pixels, not a second
+    resampling of the low-resolution display. Strict existing fit/margin gates.
+    """
+    frame=_plane(frame)
+    x,y,X,Y=box;w,h=X-x,Y-y
+    if (w,h) not in ((9,11),(8,11)):
+        raise ValueError('F10_DIGIT_DIMENSIONS')
+    corners=cv2.perspectiveTransform(np.float32([[[x-.5,y-.5],[X-.5,y-.5],[X-.5,Y-.5],[x-.5,Y-.5]]]),H)[0]
+    if not np.isfinite(corners).all():
+        return {'status':'DIGIT_INPUT_REJECTED'}
+    lo=np.floor(corners.min(0)).astype(int);hi=np.ceil(corners.max(0)).astype(int)
+    if (hi-lo+1).prod()>4096 or min(lo)<0 or hi[0]>=640 or hi[1]>=360:
+        return {'status':'DIGIT_INPUT_REJECTED'}
+    xx,yy=np.meshgrid(np.arange(lo[0],hi[0]+1),np.arange(lo[1],hi[1]+1))
+    xy=np.float32(np.stack([xx.ravel(),yy.ravel()],-1))
+    try:coords=cv2.perspectiveTransform(xy[None],np.linalg.inv(H))[0]-[x,y]
+    except (np.linalg.LinAlgError,cv2.error):return {'status':'DIGIT_INPUT_REJECTED'}
+    a,b=coords.T
+    mask=(a>=-.5)&(a<=w-.5)&(b>=-.5)&(b<=h-.5)
+    a,b=a[mask],b[mask];xy=xy[mask].astype(int)
+    if not 45<=len(xy)<=512:return {'status':'DIGIT_INPUT_REJECTED'}
+    obs=frame[xy[:,1],xy[:,0]].astype(np.float32)
+    v0,v1=np.percentile(obs,[10,95])
+    if v1-v0<45:return {'status':'DIGIT_LOW_CONTRAST'}
+    obs=np.clip((obs-v0)/(v1-v0),0,1)
+    a=np.clip(a,0,w-1);b=np.clip(b,0,h-1)
+    i=a.astype(int);j=b.astype(int);I=np.minimum(i+1,w-1);J=np.minimum(j+1,h-1)
+    u=(a-i).astype(np.float32);v=(b-j).astype(np.float32)
+    templates,labels=bank(w,h);errs=[]
+    for start in range(0,len(templates),256):
+        t=templates[start:start+256]
+        pred=t[:,j*w+i]*(1-u)*(1-v)+t[:,j*w+I]*u*(1-v)+t[:,J*w+i]*(1-u)*v+t[:,J*w+I]*u*v
+        errs.extend(np.mean((pred-obs)**2,axis=1))
+    err=np.asarray(errs)
+    ranks=sorted((float(err[labels==d].min()),d) for d in range(10))
+    fit,d=ranks[0];margin=ranks[1][0]-fit
+    return {'status':'DIGIT_CANDIDATE' if fit<=.075 and margin>=.012 else 'DIGIT_AMBIGUOUS',
+            'hypothesis':d,'fit_error':round(fit,5),'margin':round(margin,5),'native_pixels':len(obs)}
+
+def reconcile_digits(rectified,native):
+    # Do not let one estimator override confident disagreement. Native pixels
+    # are still advisory: agreement cannot establish a validated reading.
+    r=dict(rectified)
+    q=native
+    values=[x.get('candidate') for x in (r,q) if x.get('status')=='ADVISORY_CANDIDATE']
+    if not values or len(set(values))>1:
+        r.update(status='DIGIT_PAIR_UNCERTAIN',candidate=None)
+    elif q.get('status')=='ADVISORY_CANDIDATE' and r.get('status')!='ADVISORY_CANDIDATE':
+        # Native-only promotion requires agreement with both rectified hypotheses.
+        if all(r.get(k,{}).get('hypothesis')==q.get(k,{}).get('hypothesis') for k in ('left','right')):
+            r=dict(q)
+    r['validated']=False
+    return r
+
 def inspect(gray,reference):
     jpeg,fallback=reference_parts(reference)
     r=cv2.imdecode(np.frombuffer(jpeg,np.uint8),cv2.IMREAD_GRAYSCALE)
     a,rect=locate(r,gray)
     if rect is None:
-        out=f09.inspect(gray,fallback)
-        out['full_frame_alignment']=a
-        return out
+        if a.get('reason') in ('FEATURES_INSUFFICIENT','MATCHES_INSUFFICIENT','INLIERS_INSUFFICIENT','LANDMARK_COVERAGE_INSUFFICIENT','ANCHOR_CORRELATION_FAILED'):
+            out=f09.inspect(gray,fallback)
+            out['full_frame_alignment']=a
+            return out
+        return dict(status='CALIBRATION_ONLY',clock_candidate=clock_candidate(gray),clock_validated=False,
+                    alignment=a,temperature_status='ALIGNMENT_NOT_VALIDATED',reading=None,fresh_frame_verified=False)
     out=dict(status='CALIBRATION_ONLY',clock_candidate=clock_candidate(gray),clock_validated=False,
              alignment=a,temperature_status='UNVALIDATED_F10_ADVISORY',reading=None,fresh_frame_verified=False)
     def crop(box):
         x,y,X,Y=box;return rect[y:Y,x:X].tobytes()
-    q=recognize_pair(crop(f09.LEFT),crop(f09.RIGHT))
+    rectified=recognize_pair(crop(f09.LEFT),crop(f09.RIGHT))
+    H=cv2.getPerspectiveTransform(PANEL,np.float32(a['panel_quad']))
+    left=native_digit(gray,H,f09.LEFT);right=native_digit(gray,H,f09.RIGHT)
+    ok=left.get('status')==right.get('status')=='DIGIT_CANDIDATE'
+    native=dict(status='ADVISORY_CANDIDATE' if ok else 'DIGIT_PAIR_UNCERTAIN',
+                candidate=10*left['hypothesis']+right['hypothesis'] if ok else None,
+                left=left,right=right,validated=False)
+    q=reconcile_digits(rectified,native)
+    out['native_recognition']=native
     sign=f09.negative_sign(crop(f09.SIGN))
     q['sign_candidate']='NEGATIVE' if sign else 'UNVERIFIED'
     if not sign:q.update(status='DIGIT_PAIR_UNCERTAIN',candidate=None)
