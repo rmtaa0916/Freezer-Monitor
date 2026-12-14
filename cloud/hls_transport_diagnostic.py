@@ -656,3 +656,76 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
             raise
         print("F17_REACQUIRE_COMPLETE status=RECOVERED",flush=True)
         return sample
+
+
+def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
+                                      capture_impl=None, pause=None, monotonic=None):
+    """F22: December 9 fixed sequence/direct FFmpeg transport, with modern gates.
+
+    Match the historical three-attempt, 3/7-second, 20-second admission policy.
+    Each new stream requires an unambiguous decoder 404 and confirmed cleanup.
+    The outer check_frame lock and all F12 image/recognition gates stay intact.
+    """
+    if not callable(sequence_decoder):
+        raise ValueError("HISTORICAL_SEQUENCE_REQUIRED")
+    impl = _capture_and_compare if capture_impl is None else capture_impl
+    pause = time.sleep if pause is None else pause
+    monotonic = time.monotonic if monotonic is None else monotonic
+    started = monotonic()
+    evidence = {}
+    previous_digest = None
+    attempt = 1
+
+    def observe_address(digest):
+        nonlocal previous_digest
+        if previous_digest is not None:
+            relation = "SAME" if previous_digest == digest else "DIFFERENT"
+            print("F19_REPROVISION_ADDRESS relation=" + relation, flush=True)
+        previous_digest = digest
+
+    def observed_impl(*args, **kwargs):
+        evidence.clear()
+        if capture_impl is None:
+            kwargs["provisioning_observer"] = observe_address
+            if attempt == 3 and os.environ.get("FREEZER_INTEGRATED_HLS_F20_STATUS", "1") == "1":
+                kwargs["post_failure_status"] = True
+        try:
+            return impl(*args, **kwargs)
+        finally:
+            result = args[3]
+            evidence.update({k: result.get(k) for k in (
+                "transport_mode", "https_status", "https_error", "playlist_valid",
+                "ffmpeg_status", "jpeg_valid", "jpeg_bytes", "stream_cleanup_status")})
+
+    print("F22_HISTORICAL_MODE mode=DIRECT_DECODER_FIXED_SEQUENCE", flush=True)
+    for attempt in (1, 2, 3):
+        report.update(attempts=attempt, status="FIRST_ATTEMPT_FAILED" if attempt == 1 else "RETRY_FAILED")
+        try:
+            sample = _capture_for_integrated_once(
+                payload, did, capture_impl=observed_impl,
+                sequence_decoder=sequence_decoder, direct_fallback=True)
+        except FrameDecodeError as error:
+            if not (attempt < 3 and error.reason == "UPSTREAM_NOT_FOUND"
+                    and evidence.get("transport_mode") == "DIRECT_DECODER"
+                    and evidence.get("https_status") is None
+                    and evidence.get("https_error") is None
+                    and evidence.get("playlist_valid") is False
+                    and evidence.get("ffmpeg_status") == "UPSTREAM_NOT_FOUND"
+                    and evidence.get("jpeg_valid") is False
+                    and evidence.get("jpeg_bytes") == 0
+                    and evidence.get("stream_cleanup_status") == "STOP_CONFIRMED"):
+                raise
+            delay = (3, 7)[attempt - 1]
+            # Historical budget limits admission, not the duration of an admitted decode.
+            if monotonic() - started + delay >= 20:
+                report["status"] = "RETRY_BUDGET_EXHAUSTED"
+                raise
+            pause(delay)
+            if monotonic() - started >= 20:
+                report["status"] = "RETRY_BUDGET_EXHAUSTED"
+                raise
+            print("F22_REACQUIRE_START attempt=" + str(attempt + 1) +
+                  " delay_seconds=" + str(delay), flush=True)
+        else:
+            report["status"] = "FIRST_ATTEMPT_SUCCEEDED" if attempt == 1 else "RETRY_SUCCEEDED"
+            return sample
