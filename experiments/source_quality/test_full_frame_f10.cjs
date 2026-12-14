@@ -14,7 +14,8 @@ function fixture(){
       getBlob:()=>({getBytes:()=>Array(16).fill(id===refid?1:2)})};
   }
   const ctx=vm.createContext({LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})},
-    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(...a)=>writes.push(a)})},
+    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(...a)=>writes.push(a),setProperties:x=>writes.push(x)})},
+    ScriptApp:{getProjectTriggers:()=>state.activeTrigger?[{getHandlerFunction:()=> 'freezerScheduledTrialTick'}]:[]},freezerReadTrialControl_:()=>state.activeTrial?{}:null,
     DriveApp:{getFileById:file},Utilities:{base64Encode:b=>Buffer.from(b).toString('base64')},
     freezerPrivateFileF08_:()=>state.private,
     freezerPrivateHashF08_:b=>b[0]===1?state.originalHash:other,
@@ -56,5 +57,23 @@ test('nonprivate image prevents network requests',()=>{
 test('validated claim rejected',()=>{
   const {ctx,state}=fixture();state.valid=false;
   assert.throws(()=>ctx.freezerF10EvaluateSavedPair(),/F10_INSPECTION_INVALID/);
+});
+test('manual preparation enables recognition only, without any capture or trigger change',()=>{
+  const {ctx,state}=fixture(),r=ctx.freezerF10PrepareLiveValidation();
+  assert.equal(r.status,'F10_MANUAL_VALIDATION_READY');assert.equal(r.capture_attempts,0);
+  assert.equal(r.monitoring_enabled,false);assert.equal(state.calls.length,2);
+  assert.equal(state.writes.length,1);
+  assert.equal(state.writes[0].FREEZER_F10_ADVISORY_ENABLED,'1');
+  assert.equal(state.writes[0].FREEZER_F09_ADVISORY_ENABLED,'1');
+});
+test('manual preparation rejects an existing scheduled trigger',()=>{
+  const {ctx,state}=fixture();state.activeTrigger=true;
+  assert.throws(()=>ctx.freezerF10PrepareLiveValidation(),/F10_TRIAL_MUST_BE_INACTIVE/);
+  assert.equal(state.writes.length,0);
+});
+test('manual preparation rejects failed full-frame gate',()=>{
+  const {ctx,state}=fixture();state.originalProfile='F09';
+  assert.throws(()=>ctx.freezerF10PrepareLiveValidation(),/F10_SAVED_GATE_REQUIRED/);
+  assert.equal(state.writes.length,0);
 });
 console.log('TOTAL '+n+' PASS');
