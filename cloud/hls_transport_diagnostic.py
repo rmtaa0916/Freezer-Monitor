@@ -339,3 +339,30 @@ def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=No
     if image is not None:
         result["image_b64"] = image
     return result
+
+
+def capture_for_integrated(payload,did,*,capture_impl=None):
+    """Recurring advisory adapter: one stream, same-URL readiness, confirmed stop.
+
+    Invoked inside calibration_sample's existing check_frame lock. Never
+    opens a private diagnostic window, starts a second stream, or retries
+    a request after an ambiguous outcome. Return only the original JPEG.
+    """
+    impl=_capture_and_compare if capture_impl is None else capture_impl
+    samples=[]
+    result={}
+    impl(payload,did,2,result,readiness_retry=True,
+         snapshot_sink=lambda jpeg:samples.append(jpeg) if not samples else None)
+    if result.get("stream_cleanup_status")!="STOP_CONFIRMED":
+        raise ValueError("FRAME_DECODE_FAILED")
+    if result.get("https_status")!=200 or result.get("playlist_valid") is not True:
+        # Do not turn an invalid playlist into a valid observation.
+        raise FrameDecodeError("UPSTREAM_NOT_FOUND" if result.get("https_status")==404 else "STREAM_FORMAT_INVALID")
+    if (result.get("ffmpeg_status")!="JPEG_DECODED" or result.get("jpeg_valid") is not True
+            or len(samples)!=1 or len(samples[0])!=result.get("jpeg_bytes")):
+        reason=result.get("ffmpeg_status")
+        raise FrameDecodeError(reason if reason in FFMPEG_FAILURES else "JPEG_INVALID")
+    sample=samples[0]
+    if jpeg_metadata(sample).get("calibrated_dimensions") is not True:
+        raise FrameDecodeError("JPEG_INVALID")
+    return sample
