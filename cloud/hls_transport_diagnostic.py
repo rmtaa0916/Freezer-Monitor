@@ -21,6 +21,9 @@ from hls_provisioning_contract import inspect_provisioning, classify_transport
 from capture_metadata import jpeg_metadata
 
 MAX_PLAYLIST_BYTES = 256 * 1024
+# F08: retry only readiness of the exact same signed playlist, never stream start.
+PLAYLIST_READY_DELAYS = (1.5, 3.0)
+PLAYLIST_READY_BUDGET = 12.0
 PLAYLIST_TAG = re.compile(rb"(?m)^#(?:EXTINF:|EXT-X-STREAM-INF:)")
 CONTENT_TYPES = {
     "application/vnd.apple.mpegurl", "application/x-mpegurl",
@@ -62,7 +65,8 @@ def _stop_valid(result, did):
 
 
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
-                         direct_get=None, decoder=None, snapshot_sink=None):
+                         direct_get=None, decoder=None, snapshot_sink=None,
+                         readiness_retry=False, sleeper=None):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -90,7 +94,9 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 result["transport_classification"] = "PROVISIONING_REJECTED"
                 raise ValueError("STREAM_ACTION_REJECTED")
             _compare_same_url(url, profile, result, monotonic=monotonic,
-                              direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink)
+                              direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
+                              readiness_retry=(readiness_retry and provisioning.get("expiration_state") == "UNVERIFIED"),
+                              sleeper=sleeper)
             result["transport_classification"] = classify_transport(
                 provisioning, result["https_status"], result["playlist_valid"],
                 result["ffmpeg_status"])
@@ -116,7 +122,7 @@ def _content_type_bucket(value):
     return "OTHER"
 
 
-def direct_playlist_get(url, *, monotonic=None):
+def direct_playlist_get(url, *, monotonic=None, timeout=8):
     """GET one trusted provider URL without following redirects or returning body."""
     monotonic = time.monotonic if monotonic is None else monotonic
     url = trusted_hls({"code": 0, "out": [url]})
@@ -134,7 +140,7 @@ def direct_playlist_get(url, *, monotonic=None):
     started = monotonic()
     try:
         connection = http.client.HTTPSConnection(
-            host, parts.port or 443, timeout=8, context=ssl.create_default_context()
+            host, parts.port or 443, timeout=min(8, max(0.1, timeout)), context=ssl.create_default_context()
         )
         connection.request("GET", target, headers={
             "Accept": "application/vnd.apple.mpegurl, application/x-mpegURL, */*",
@@ -179,12 +185,33 @@ def direct_playlist_get(url, *, monotonic=None):
     }
 
 
-def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None, snapshot_sink=None):
+def _compare_same_url(url, profile, result, *, monotonic=None, direct_get=None, decoder=None,
+                      snapshot_sink=None, readiness_retry=False, sleeper=None):
     monotonic = time.monotonic if monotonic is None else monotonic
+    sleeper = time.sleep if sleeper is None else sleeper
     direct_get = direct_playlist_get if direct_get is None else direct_get
     decoder = extract_jpeg if decoder is None else decoder
-    # `url` is the same provider-issued address that is given to both clients.
+    # Keep the exact provider address; no redirect, new stream, token rewrite or profile switch.
+    ready_started = monotonic()
     direct = direct_get(url, monotonic=monotonic)
+    attempts = 1
+    first_status = direct.get("https_status")
+    if readiness_retry:
+        for delay in PLAYLIST_READY_DELAYS:
+            # Only 404 is eligible. Auth, rate limits, errors and invalid 200 are terminal.
+            if direct.get("https_status") != 404 or direct.get("https_error") is not None:
+                break
+            remaining = PLAYLIST_READY_BUDGET - (monotonic() - ready_started)
+            if remaining <= delay + 0.5:
+                break
+            sleeper(delay)
+            remaining = PLAYLIST_READY_BUDGET - (monotonic() - ready_started)
+            if remaining <= 0.5:
+                break
+            direct = direct_get(url, monotonic=monotonic, timeout=min(8, remaining))
+            attempts += 1
+        result.update(playlist_readiness_attempts=attempts, playlist_first_https_status=first_status,
+                      playlist_readiness_elapsed_ms=max(0, round((monotonic()-ready_started)*1000)))
     started = monotonic()
     try:
         jpeg = decoder(url, calibration=True)
@@ -279,7 +306,8 @@ def diagnose_hls_transport(data, key, *, now=None, monotonic=None, direct_get=No
     def probe(payload, device_id):
         return _capture_and_compare(payload, device_id, profile, result,
                                     monotonic=monotonic, direct_get=direct_get,
-                                    decoder=decoder, snapshot_sink=retain if include_snapshot else None)
+                                    decoder=decoder, snapshot_sink=retain if include_snapshot else None,
+                                    readiness_retry=(include_snapshot and (os.environ if config is None else config).get("FREEZER_HLS_PLAYLIST_READINESS_ENABLED") == "1"))
 
     checked = check_frame(checked_request, key, probe=probe, now=now)
     if result["ffmpeg_status"] != "NOT_RUN":
