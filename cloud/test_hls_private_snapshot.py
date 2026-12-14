@@ -94,4 +94,56 @@ class PrivateSnapshotTests(unittest.TestCase):
         self.assertNotIn("image_b64",v)
         self.assertEqual(v["snapshot_status"],"SNAPSHOT_REJECTED")
 
+
+class PlaylistReadinessTests(unittest.TestCase):
+    URL="https://example.livestreaming.io.mi.com/synthetic.m3u8?fixture=1"
+    def exercise(self,statuses,enabled=True,costs=None,errors=None):
+        clock=[0.0];calls=[];sleeps=[];decoded=[];retained=[];result={}
+        def sleep(delay):sleeps.append(delay);clock[0]+=delay
+        def direct(url,monotonic=None,timeout=8):
+            i=len(calls);calls.append((url,timeout))
+            clock[0]+=(costs or [0.1]*len(statuses))[i]
+            status=statuses[i]
+            return dict(https_status=status,https_error=(errors or [None]*len(statuses))[i],
+                        playlist_valid=status==200,https_elapsed_ms=100,playlist_bytes_read=10)
+        def decoder(url,calibration=False):
+            decoded.append((url,calibration))
+            return JPEG
+        h._compare_same_url(self.URL,2,result,monotonic=lambda:clock[0],
+                            direct_get=direct,decoder=decoder,snapshot_sink=retained.append,
+                            readiness_retry=enabled,sleeper=sleep)
+        self.assertTrue(all(url==self.URL for url,_ in calls))
+        self.assertEqual(decoded,[(self.URL,True)])
+        self.assertEqual(retained,[JPEG])
+        return result,calls,sleeps
+    def test_404_then_ready(self):
+        r,c,s=self.exercise([404,200])
+        self.assertEqual((len(c),s,r["https_status"]),(2,[1.5],200))
+        self.assertEqual(r["playlist_first_https_status"],404)
+        self.assertEqual(r["playlist_readiness_attempts"],2)
+    def test_persistent_404_bounded(self):
+        r,c,s=self.exercise([404,404,404])
+        self.assertEqual((len(c),s,r["https_status"]),(3,[1.5,3.0],404))
+    def test_auth_rate_limit_and_network_are_not_retried(self):
+        for status in (401,403,429,503,None):
+            with self.subTest(status=status):
+                r,c,s=self.exercise([status])
+                self.assertEqual((len(c),s),(1,[]))
+        r,c,s=self.exercise([404],errors=["NETWORK_ERROR"])
+        self.assertEqual((len(c),s),(1,[]))
+    def test_budget_prevents_late_retry(self):
+        r,c,s=self.exercise([404],costs=[11.0])
+        self.assertEqual((len(c),s),(1,[]))
+    def test_disabled_preserves_single_get(self):
+        r,c,s=self.exercise([404],enabled=False)
+        self.assertEqual((len(c),s),(1,[]))
+        self.assertNotIn("playlist_readiness_attempts",r)
+    def test_success_never_retries(self):
+        r,c,s=self.exercise([200])
+        self.assertEqual((len(c),s),(1,[]))
+    def test_retry_timeout_is_clamped(self):
+        r,c,s=self.exercise([404,200],costs=[7.0,0.1])
+        self.assertGreater(c[1][1],0)
+        self.assertLessEqual(c[1][1],3.5)
+
 if __name__=="__main__":unittest.main()
