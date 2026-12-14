@@ -574,12 +574,42 @@ function freezerScheduledTrialTick() {
     }
   }
 }
-function freezerScheduledTrialTickCore_() {
+// Explicit operator invocation: independent of the four-minute scheduler gate.
+function freezerManualCaptureDecision_(cfg,now,backoff) {
+  var decision=freezerTrialTickDecision_(cfg,now);
+  if(decision==='EARLY')decision='RUN';
+  if(decision==='RUN'&&now<backoff.nextMs)return 'CAPTURE_COOLDOWN';
+  return decision;
+}
+function freezerCaptureNowStatus() {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return {status:'LOCK_BUSY'};
+  try {
+    var p=PropertiesService.getScriptProperties(),cfg=freezerReadTrialControl_(p);
+    var now=Date.now(),backoff=freezerReadCaptureBackoff_(p);
+    var status=freezerManualCaptureDecision_(cfg,now,backoff);
+    if(status==='RUN'&&p.getProperty('FREEZER_RENEWAL_INTENT_V1'))status='RENEWAL_REVIEW_REQUIRED';
+    return {status:status,retry_after_seconds:status==='CAPTURE_COOLDOWN'?Math.ceil((backoff.nextMs-now)/1000):0,
+      scheduled_interval_ignored:true};
+  }finally{lock.releaseLock();}
+}
+function freezerCaptureNow() {
+  console.log('MANUAL_CAPTURE_START');
+  var result=freezerScheduledTrialTickCore_(true);
+  console.log('MANUAL_CAPTURE_END status='+result);
+  return result;
+}
+function freezerScheduledTrialTickCore_(manual) {
   var lock=LockService.getScriptLock(),id=null;
   if(!lock.tryLock(1000)){console.log('TRIAL_TICK_BUSY');return 'LOCK_BUSY';}
   var p=PropertiesService.getScriptProperties();
   try{
     var cfg=freezerReadTrialControl_(p),now=Date.now(),decision=freezerTrialTickDecision_(cfg,now);
+    if(manual===true){
+      decision=freezerManualCaptureDecision_(cfg,now,freezerReadCaptureBackoff_(p));
+      if(decision==='RUN'&&p.getProperty('FREEZER_RENEWAL_INTENT_V1'))decision='RENEWAL_REVIEW_REQUIRED';
+      if(decision!=='RUN'){console.log('MANUAL_CAPTURE_'+decision);return decision;}
+    }
     if(decision==='INACTIVE'){freezerDeleteTrialTriggers_();return 'INACTIVE';}
     if(decision==='EXPIRED'){freezerStopTrialLocked_(p,'TIME_LIMIT');return 'EXPIRED';}
     if(decision!=='RUN'){console.log('TRIAL_TICK_'+decision);return decision;}
