@@ -12,6 +12,13 @@ C=b"\xff\xd8third\xff\xd9"
 URL="https://example.invalid/playlist.m3u8"
 
 class SequenceTests(unittest.TestCase):
+    def setUp(self):
+        # F12 regression tests must exercise their own transport mode even when
+        # the Render build environment enables the F15 production route.
+        guard=patch.dict(os.environ,{"FREEZER_INTEGRATED_HLS_F15_DIRECT_DECODER":"0"})
+        guard.start()
+        self.addCleanup(guard.stop)
+
     def invoke(self, frames, *, cleanup="STOP_CONFIRMED", status=200,
                mismatch=False, dimensions=True, repeat=False):
         calls=[]
