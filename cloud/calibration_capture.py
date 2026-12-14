@@ -8,7 +8,14 @@ from monitor_readiness import freshness_candidate, session_readiness, parse_cloc
 from display_diagnostics import decode_gray, inspect_gray
 from capture_metadata import jpeg_metadata
 from alignment_telemetry import alignment_summary
-from panel_alignment import make_reference, reference_parts
+from panel_alignment import make_reference, reference_parts as legacy_reference_parts
+import panel_profile_f09
+
+
+def reference_parts(reference):
+    if isinstance(reference,str) and reference.startswith(panel_profile_f09.PREFIX):
+        return panel_profile_f09.reference_parts(reference)
+    return legacy_reference_parts(reference)
 from live_frame_check import check_frame, capture, extract_calibration_jpeg, extract_calibration_frames, FrameDecodeError
 
 def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
@@ -128,7 +135,7 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
     return reply
 
 def enroll_alignment(data):
-    if not isinstance(data,dict) or set(data) not in ({"image_b64","fingerprint"},{"image_b64","fingerprint","alignment_reference"}):
+    if not isinstance(data,dict) or set(data) not in ({"image_b64","fingerprint"},{"image_b64","fingerprint","alignment_reference"},{"image_b64","fingerprint","alignment_profile"}):
         raise ValueError("REFERENCE_REQUEST_INVALID")
     raw=data["image_b64"]
     if not isinstance(raw,str) or not 4<=len(raw)<=350000:
@@ -143,8 +150,10 @@ def enroll_alignment(data):
         reference_parts(data["alignment_reference"])
         return {"status":"ALIGNMENT_SAMPLE_INSPECTED","fingerprint":fingerprint,"monitoring_enabled":False,
                 "diagnostics":diagnose(jpeg,data["alignment_reference"])}
-    ref=make_reference(decode_gray(jpeg))
-    return {"status":"ALIGNMENT_REFERENCE_READY","version":1,"reference":ref,
+    profile=data.get("alignment_profile")
+    if profile is not None and profile!="F09":raise ValueError("REFERENCE_PROFILE_INVALID")
+    ref=panel_profile_f09.enroll(decode_gray(jpeg)) if profile=="F09" else make_reference(decode_gray(jpeg))
+    return {"status":"ALIGNMENT_REFERENCE_READY","version":9 if profile=="F09" else 1,"reference":ref,
             "fingerprint":fingerprint,"monitoring_enabled":False}
 
 def diagnose(jpeg,reference):
@@ -159,7 +168,7 @@ def diagnose(jpeg,reference):
         reason="GRAY_DECODE_ERROR"
     else:
         try:
-            result=inspect_gray(gray,reference)
+            result=(panel_profile_f09.inspect(gray,reference) if isinstance(reference,str) and reference.startswith(panel_profile_f09.PREFIX) else inspect_gray(gray,reference))
             # Metrics are best effort and do not affect recognition or response schema.
             try:
                 from image_quality import quality_log
@@ -223,8 +232,15 @@ def integrated_check(data,key):
     report={"attempts":0,"status":"NOT_ATTEMPTED"}
     from sampling_window import sampling_mode
     # Resolve once per request; all existing bounded retries retain that mode.
-    mode=sampling_mode(os.environ,time.time())
+    f09=os.environ.get("FREEZER_INTEGRATED_HLS_F09_ENABLED")=="1"
+    mode="f09_same_stream" if f09 else sampling_mode(os.environ,time.time())
     def retry_capture(payload,did,decoder):
+        if f09:
+            from hls_transport_diagnostic import capture_for_integrated
+            report.update(attempts=1,status="FIRST_ATTEMPT_FAILED")
+            sample=capture_for_integrated(payload,did)
+            report["status"]="FIRST_ATTEMPT_SUCCEEDED"
+            return sample
         if mode=="staggered":
             from live_frame_check import extract_staggered_calibration_frames
             decoder=extract_staggered_calibration_frames
