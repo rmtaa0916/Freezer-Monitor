@@ -105,9 +105,20 @@ def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
                    and q.get("status")=="ADVISORY_CANDIDATE" and q.get("validated") is False
                    and type(candidate) is int and 0<=candidate<=99)
         evaluated.append((frame,diag,fresh,qualified,candidate))
-    # The relaxed result is for diagnostics only, never selection or alerts.
+    # Publish only a separate advisory result. Never alter strict selection or alerts.
+    relaxed_advisory=None
     try:
         status,n,count=relaxed_threshold_consensus(evaluated)
+        if status=="ADVISORY_AGREEMENT" and type(n) is int and 0<=n<=99 and count>=2:
+            agreeing=[row for row in evaluated
+                      if row[2].get("status")=="CLOCK_AGE_CANDIDATE_OK"
+                      and row[1].get("alignment",{}).get("status")=="ALIGNMENT_OK"
+                      and row[1].get("_relaxed_threshold",{}).get("candidate")==n]
+            observed=max(agreeing,key=lambda row:parse_clock(row[1]["clock_candidate"]))
+            relaxed_advisory=dict(status="ADVISORY_AGREEMENT",temperature_c=-n,
+                agreeing_frames=count,clock_candidate=observed[1]["clock_candidate"],
+                fingerprint=hashlib.sha256(observed[0]).hexdigest()[:16],
+                validated=False,alert_eligible=False,method="RELAXED_THRESHOLD_V1")
         print("LIVE_RELAXED_THRESHOLD status="+status+" agreeing_frames="+str(count)
               +" advisory_temperature="+(str(-n) if n is not None else "NONE")
               +" shadow_only=1",flush=True)
@@ -169,6 +180,8 @@ def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
         diag=dict(diag,recognition=dict(diag["recognition"],status="DIGIT_PAIR_UNCERTAIN",candidate=None))
     diag=dict(diag,frame_selection={"distinct_frames":len(evaluated),"qualified_frames":len(good),
                                    "conflict":conflict})
+    if relaxed_advisory is not None and not conflict:
+        diag["relaxed_advisory"]=relaxed_advisory
     return frame,diag,fresh
 
 def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_frame=False):
