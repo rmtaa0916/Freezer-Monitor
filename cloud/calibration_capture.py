@@ -21,6 +21,72 @@ def reference_parts(reference):
     return legacy_reference_parts(reference)
 from live_frame_check import check_frame, capture, extract_calibration_jpeg, extract_calibration_frames, FrameDecodeError
 
+def relaxed_threshold_evidence(primary, others, conflict=False):
+    """Relax asymmetric fit/margin limits for a log-only advisory."""
+    observations=[q for q in (primary,*others) if isinstance(q,dict)]
+    confident={}
+    for key in ("left","right"):
+        confident[key]=sorted({q[key]["hypothesis"] for q in observations
+            if isinstance(q.get(key),dict) and q[key].get("status")=="DIGIT_CANDIDATE"
+            and type(q[key].get("hypothesis")) is int and 0<=q[key]["hypothesis"]<=9})
+    out=dict(candidate=None,conflict=bool(conflict),**confident)
+    if conflict or primary.get("sign_candidate")!="NEGATIVE":
+        return out
+    digits=[]
+    for key,max_fit,min_margin in (("left",.075,.007),("right",.080,.012)):
+        d=primary.get(key,{})
+        fit=d.get("fit_error"); margin=d.get("margin"); digit=d.get("hypothesis")
+        if (d.get("status") not in ("DIGIT_CANDIDATE","DIGIT_AMBIGUOUS")
+            or type(digit) is not int or not 0<=digit<=9
+            or type(fit) not in (int,float) or not 0<=fit<=max_fit
+            or type(margin) not in (int,float) or not min_margin<=margin<=1):
+            return out
+        if any(v!=digit for v in confident[key]):
+            out["conflict"]=True
+            return out
+        digits.append(digit)
+    out["candidate"]=10*digits[0]+digits[1]
+    return out
+
+
+def relaxed_threshold_consensus(evaluated):
+    """Require advancing fresh frames and reject every confident contradiction."""
+    eligible=[]
+    seen=set()
+    for frame,diag,fresh,qualified,candidate in evaluated:
+        if (fresh.get("status")!="CLOCK_AGE_CANDIDATE_OK"
+            or diag.get("alignment",{}).get("status")!="ALIGNMENT_OK"):
+            continue
+        fingerprint=hashlib.sha256(frame).digest()
+        if fingerprint in seen:
+            continue
+        seen.add(fingerprint)
+        stamp=parse_clock(diag.get("clock_candidate"))
+        if stamp is None:
+            return "CLOCK_INVALID",None,0
+        e=diag.get("_relaxed_threshold",{})
+        eligible.append((stamp,e,candidate if qualified else None))
+    clocks=[row[0] for row in eligible]
+    if len(clocks)<2 or any(b<=a for a,b in zip(clocks,clocks[1:])) or clocks[-1]-clocks[0]>4:
+        return "INSUFFICIENT_FRESH_FRAMES",None,0
+    candidates=[e.get("candidate") for _,e,_ in eligible if type(e.get("candidate")) is int]
+    if any(e.get("conflict") for _,e,_ in eligible) or len(set(candidates))>1:
+        return "CONFLICT",None,len(candidates)
+    if len(candidates)<2:
+        return "UNCERTAIN",None,len(candidates)
+    n=candidates[0]
+    if any((strict is not None and strict!=n)
+           or any(v!=n//10 for v in e.get("left",[]))
+           or any(v!=n%10 for v in e.get("right",[]))
+           for _,e,strict in eligible):
+        return "CONFLICT",None,len(candidates)
+    return "ADVISORY_AGREEMENT",n,len(candidates)
+
+
+def without_relaxed_threshold(diag):
+    return {k:v for k,v in diag.items() if k!="_relaxed_threshold"}
+
+
 def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
     """Select only existing qualified candidates; conflicting candidates are uncertain."""
     evaluated=[]
@@ -39,6 +105,16 @@ def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
                    and q.get("status")=="ADVISORY_CANDIDATE" and q.get("validated") is False
                    and type(candidate) is int and 0<=candidate<=99)
         evaluated.append((frame,diag,fresh,qualified,candidate))
+    # The relaxed result is for diagnostics only, never selection or alerts.
+    try:
+        status,n,count=relaxed_threshold_consensus(evaluated)
+        print("LIVE_RELAXED_THRESHOLD status="+status+" agreeing_frames="+str(count)
+              +" advisory_temperature="+(str(-n) if n is not None else "NONE")
+              +" shadow_only=1",flush=True)
+    except Exception:
+        print("LIVE_RELAXED_THRESHOLD status=ERROR shadow_only=1",flush=True)
+    evaluated=[(frame,without_relaxed_threshold(diag),fresh,qualified,candidate)
+               for frame,diag,fresh,qualified,candidate in evaluated]
     if shadow_frames is not None:
         eligible=[x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"]
         try:
@@ -121,7 +197,7 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
         sample,diagnostics,freshness=select_frame(frames,reference,started,finished,previous,shadow_frames)
     else:
         sample=frames[0]
-        diagnostics=diagnose(sample,reference)
+        diagnostics=without_relaxed_threshold(diagnose(sample,reference))
         freshness=freshness_candidate(diagnostics.get("clock_candidate"),started,finished,previous)
     reply={**result,"jpeg_bytes":len(sample),"fingerprint":hashlib.sha256(sample).hexdigest()[:16],
            "diagnostics":diagnostics,"freshness":freshness,
@@ -167,7 +243,7 @@ def enroll_alignment(data):
     if "alignment_reference" in data:
         reference_parts(data["alignment_reference"])
         return {"status":"ALIGNMENT_SAMPLE_INSPECTED","fingerprint":fingerprint,"monitoring_enabled":False,
-                "diagnostics":diagnose(jpeg,data["alignment_reference"])}
+                "diagnostics":without_relaxed_threshold(diagnose(jpeg,data["alignment_reference"]))}
     profile=data.get("alignment_profile")
     if profile is not None and profile!="F09":raise ValueError("REFERENCE_PROFILE_INVALID")
     ref=panel_profile_f09.enroll(decode_gray(jpeg)) if profile=="F09" else make_reference(decode_gray(jpeg))
@@ -361,6 +437,10 @@ def compare_live_recognition(gray, reference, primary):
     elif conflict and valid(a):
         result=dict(primary,recognition=dict(a,status="DIGIT_PAIR_UNCERTAIN",candidate=None,validated=False))
         selected="ABSTAIN_CONFLICT"
+    try:
+        result=dict(result,_relaxed_threshold=relaxed_threshold_evidence(a,(b,c,d,e,g),conflict))
+    except Exception:
+        pass
     print("LIVE_RECOGNITION_MATRIX primary="+label(a)+" crop="+label(b)+" projective="+label(c)+
           " native="+label(d)+" wide="+label(e)+" segments="+label(g)+
           " crop_count="+str(b.get("crop_count",0) if b else 0)+
