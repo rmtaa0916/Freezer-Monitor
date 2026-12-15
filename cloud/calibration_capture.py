@@ -159,6 +159,113 @@ def enroll_alignment(data):
     return {"status":"ALIGNMENT_REFERENCE_READY","version":9 if profile=="F09" else 1,"reference":ref,
             "fingerprint":fingerprint,"monitoring_enabled":False}
 
+
+def compare_live_recognition(gray, reference, primary):
+    """Compare same-frame recognition; never loosen the existing physical gates."""
+    if not isinstance(reference,str) or primary.get("alignment",{}).get("status")!="ALIGNMENT_OK":
+        return primary
+    if reference.startswith(panel_profile_f10.PREFIX):
+        _, f09_ref=panel_profile_f10.reference_parts(reference)
+        f10_ref=reference
+    elif reference.startswith(panel_profile_f09.PREFIX):
+        f09_ref=reference
+        f10_ref=None
+        # Optional existing hash-checked private calibration reference, comparison only.
+        image=os.environ.get("FREEZER_ADAPTIVE_REFERENCE_JPEG_B64","")
+        digest=os.environ.get("FREEZER_ADAPTIVE_REFERENCE_SHA256","")
+        if image and digest and len(image)<=44000:
+            candidate="F10:"+digest+":"+image+":"+f09_ref[len(panel_profile_f09.PREFIX):]
+            try:
+                panel_profile_f10.reference_parts(candidate)
+                f10_ref=candidate
+            except (ValueError,TypeError):
+                pass
+    else:
+        return primary
+
+    from concurrent.futures import ThreadPoolExecutor
+    from digit_candidate import recognize_pair
+
+    def crop_consensus():
+        # Use the already checked F09 alignment, or compute it independently
+        # when the primary uses projective geometry.
+        a=primary.get("alignment",{})
+        if a.get("profile")!="F09":
+            a=panel_profile_f09.locate(gray,f09_ref)
+        if a.get("status")!="ALIGNMENT_OK":
+            return None
+        def read(dx,dy):
+            def cut(box):
+                x,y,X,Y=box
+                return panel_profile_f09.crop(gray,(x+dx,y+dy,X+dx,Y+dy),a)
+            q=recognize_pair(cut(panel_profile_f09.LEFT),cut(panel_profile_f09.RIGHT))
+            sign=panel_profile_f09.negative_sign(cut(panel_profile_f09.SIGN))
+            q["sign_candidate"]="NEGATIVE" if sign else "UNVERIFIED"
+            if not sign:
+                q.update(status="DIGIT_PAIR_UNCERTAIN",candidate=None)
+            return q
+        observed=[]
+        for dy in (-1,0,1):
+            for dx in (-1,0,1):
+                q=read(dx,dy)
+                if q.get("status")=="ADVISORY_CANDIDATE":
+                    observed.append((dx,dy,q))
+        values={q["candidate"] for _,_,q in observed}
+        adjacent=any(abs(x-X)+abs(y-Y)==1 for i,(x,y,_) in enumerate(observed) for X,Y,_ in observed[i+1:])
+        if len(values)!=1 or not adjacent:
+            return {"status":"DIGIT_PAIR_UNCERTAIN","candidate":None,"validated":False,
+                    "crop_count":len(observed),"conflict":len(values)>1}
+        q=min((q for _,_,q in observed),key=lambda q:q["left"]["fit_error"]+q["right"]["fit_error"])
+        return dict(q,crop_count=len(observed),conflict=False)
+
+    def projective():
+        if not f10_ref:
+            return None
+        import numpy as np
+        plane=np.frombuffer(gray,dtype=np.uint8).reshape(360,640)
+        out=panel_profile_f10.inspect(plane,f10_ref)
+        if out.get("alignment",{}).get("status")!="ALIGNMENT_OK":
+            return None
+        return out.get("recognition")
+
+    def safe(fn):
+        try:
+            return fn()
+        except Exception:
+            return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        crops=pool.submit(safe,crop_consensus)
+        full=pool.submit(safe,projective)
+        b,c=crops.result(),full.result()
+    a=primary.get("recognition",{})
+    def valid(q):
+        return (isinstance(q,dict) and q.get("status")=="ADVISORY_CANDIDATE"
+                and q.get("validated") is False and q.get("sign_candidate")=="NEGATIVE"
+                and type(q.get("candidate")) is int and 0<=q["candidate"]<=99)
+    def label(q):
+        return "CANDIDATE" if valid(q) else "UNAVAILABLE" if q is None else "UNCERTAIN"
+    accepted=[q for q in (a,b,c) if valid(q)]
+    conflict=len({q["candidate"] for q in accepted})>1 or bool(b and b.get("conflict"))
+    result=primary
+    selected="PRIMARY" if valid(a) else "NONE"
+    # Crop consensus may restore an advisory result only when independently
+    # supported by full-frame recognition and no confident nominal digit disagrees.
+    if not valid(a) and valid(b) and valid(c) and not conflict:
+        n=b["candidate"]
+        compatible=all(a.get(k,{}).get("status")!="DIGIT_CANDIDATE"
+                       or a[k].get("hypothesis")==expected
+                       for k,expected in (("left",n//10),("right",n%10)))
+        if compatible:
+            result=dict(primary,recognition=dict(b,validated=False))
+            selected="CROP_PROJECTIVE_AGREEMENT"
+    elif conflict and valid(a):
+        result=dict(primary,recognition=dict(a,status="DIGIT_PAIR_UNCERTAIN",candidate=None,validated=False))
+        selected="ABSTAIN_CONFLICT"
+    print("LIVE_RECOGNITION_MATRIX primary="+label(a)+" crop="+label(b)+" projective="+label(c)+
+          " crop_count="+str(b.get("crop_count",0) if b else 0)+
+          " conflict="+str(int(conflict))+" selected="+selected,flush=True)
+    return result
+
 def diagnose(jpeg,reference):
     # Never emit raw exception messages, images, URLs or credentials in server logs.
     try:
@@ -175,6 +282,11 @@ def diagnose(jpeg,reference):
                 result=panel_profile_f10.inspect(gray,reference)
             else:
                 result=(panel_profile_f09.inspect(gray,reference) if isinstance(reference,str) and reference.startswith(panel_profile_f09.PREFIX) else inspect_gray(gray,reference))
+            # Independent recognizers share the same decoded live image.
+            try:
+                result=compare_live_recognition(gray,reference,result)
+            except Exception:
+                print("LIVE_RECOGNITION_MATRIX unavailable",flush=True)
             # Metrics are best effort and do not affect recognition or response schema.
             try:
                 from image_quality import quality_log
