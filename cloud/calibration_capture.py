@@ -51,6 +51,21 @@ def select_frame(frames,reference,started,finished,previous,shadow_frames=None):
         if clocks is not None and all(b>a for a,b in zip(clocks,clocks[1:])) and (
                 not clocks or clocks[-1]-clocks[0]<=4):
             shadow_frames.extend(x[0] for x in eligible)
+    # A new native/segment fallback must recur in a distinct, advancing
+    # fresh frame of this same acquisition before it may become advisory.
+    gated=[]
+    for row in evaluated:
+        frame,diag,fresh,qualified,candidate=row
+        if qualified and diag.get("recognition",{}).get("live_consensus_fallback") is True:
+            stamp=parse_clock(diag.get("clock_candidate"))
+            agreeing=[other for other in evaluated if other[0]!=frame and other[3] and other[4]==candidate
+                      and stamp is not None and parse_clock(other[1].get("clock_candidate")) is not None
+                      and 0<abs(parse_clock(other[1]["clock_candidate"])-stamp)<=4]
+            if not agreeing:
+                diag=dict(diag,recognition=dict(diag["recognition"],status="DIGIT_PAIR_UNCERTAIN",candidate=None))
+                row=(frame,diag,fresh,False,None)
+        gated.append(row)
+    evaluated=gated
     good=[x for x in evaluated if x[3]]
     conflict=len({x[4] for x in good})>1
     pool=good or [x for x in evaluated if x[2]["status"]=="CLOCK_AGE_CANDIDATE_OK"] or evaluated
@@ -220,12 +235,86 @@ def compare_live_recognition(gray, reference, primary):
 
     def projective():
         if not f10_ref:
+            print("LIVE_PROJECTIVE_REASON reference_unavailable",flush=True)
             return None
-        out=panel_profile_f10.inspect(gray,f10_ref)
+        try:
+            out=panel_profile_f10.inspect(gray,f10_ref)
+        except Exception as exc:
+            print("LIVE_PROJECTIVE_REASON "+type(exc).__name__,flush=True)
+            return None
         alignment=out.get("alignment",{})
         if alignment.get("status")!="ALIGNMENT_OK" or alignment.get("profile")!="F10" or alignment.get("method")!="FULL_FRAME_PROJECTIVE":
+            reason=out.get("full_frame_alignment",alignment).get("reason","UNAVAILABLE")
+            if reason not in ("FEATURES_INSUFFICIENT","MATCHES_INSUFFICIENT","INLIERS_INSUFFICIENT","LANDMARK_COVERAGE_INSUFFICIENT","ANCHOR_CORRELATION_FAILED","GEOMETRY_INVALID","REPROJECTION_ERROR","PROJECTIVE_POLE","PANEL_OUT_OF_FRAME","SCALE_OUT_OF_RANGE","DIGITS_TOO_SMALL"):
+                reason="UNAVAILABLE"
+            print("LIVE_PROJECTIVE_REASON "+reason,flush=True)
             return None
         return out.get("recognition")
+
+
+    def native_and_segments():
+        # F09's checked similarity transform is a full native-pixel mapping;
+        # it does not require a second private full-frame calibration JPEG.
+        import cv2
+        import numpy as np
+        from panel_alignment import transform
+        from digit_candidate import PATTERNS
+        alignment=primary.get("alignment",{})
+        if alignment.get("profile")!="F09":
+            alignment=panel_profile_f09.locate(gray,f09_ref)
+        if alignment.get("status")!="ALIGNMENT_OK":
+            return None
+        p=primary.get("recognition",{})
+        params=tuple(alignment[k] for k in ("dx","dy","scale","angle"))
+        points=panel_profile_f10.PANEL
+        H=cv2.getPerspectiveTransform(points,np.float32(transform(points,params,panel_profile_f09.CENTER)))
+        def segment_vote(raw,w):
+            a=np.frombuffer(raw,dtype=np.uint8).reshape(11,w).astype(float)
+            lo,hi=np.percentile(a,[10,95])
+            if hi-lo<45:
+                return {"status":"DIGIT_LOW_CONTRAST"}
+            a=np.clip((a-lo)/(hi-lo),0,1)
+            # Probe the center of each physical segment, away from junctions.
+            yy,xx=np.indices(a.shape,dtype=float)
+            xL=w*.25;xR=w*.71;xM=(xL+xR)/2
+            t=11*.16;m=11*.49;bot=11*.81
+            centers=((xM,t),(xR,(t+m)/2),(xR,(m+bot)/2),
+                     (xM,bot),(xL,(m+bot)/2),(xL,(t+m)/2),(xM,m))
+            strengths=[]
+            for x,y in centers:
+                dist=(xx-x)**2+(yy-y)**2
+                mask=dist<=1.35**2
+                if not np.any(mask):
+                    return {"status":"DIGIT_INPUT_REJECTED"}
+                strengths.append(float(a[mask].mean()))
+            # No forced binary digit: abstain on intermediate segment evidence.
+            if any(.32<v<.62 for v in strengths):
+                return {"status":"DIGIT_AMBIGUOUS"}
+            pattern="".join("1" if v>=.62 else "0" for v in strengths)
+            if pattern not in PATTERNS:
+                return {"status":"DIGIT_AMBIGUOUS"}
+            return {"status":"DIGIT_CANDIDATE","hypothesis":PATTERNS.index(pattern)}
+        native={};segments={};wide={}
+        for key,box,w in (("left",panel_profile_f09.LEFT,9),("right",panel_profile_f09.RIGHT,8)):
+            q=panel_profile_f10.native_digit(gray,H,box)
+            native[key]=q
+            # Wider physical templates retain the original fit and margin gates.
+            # This is not an arbitrary reduction of the confidence threshold.
+            wide[key]=q if q.get("status")=="DIGIT_CANDIDATE" else panel_profile_f10.native_digit(gray,H,box,wide_geometry=True)
+            segments[key]=segment_vote(panel_profile_f09.crop(gray,box,alignment),w)
+        sign=panel_profile_f09.negative_sign(panel_profile_f09.crop(gray,panel_profile_f09.SIGN,alignment))
+        def pair(values):
+            ok=all(values[k].get("status")=="DIGIT_CANDIDATE" for k in ("left","right"))
+            return dict(values,status="ADVISORY_CANDIDATE" if ok and sign else "DIGIT_PAIR_UNCERTAIN",
+                        candidate=10*values["left"]["hypothesis"]+values["right"]["hypothesis"] if ok and sign else None,
+                        validated=False,sign_candidate="NEGATIVE" if sign else "UNVERIFIED")
+        def fits(q):
+            return "/".join(str(q.get(k,{}).get("fit_error","NA"))+":"+str(q.get(k,{}).get("margin","NA")) for k in ("left","right"))
+        n,w,v=pair(native),pair(wide),pair(segments)
+        print("LIVE_DIGIT_DIAGNOSTICS sign="+("NEGATIVE" if sign else "UNVERIFIED")+
+              " primary_fit="+fits(p)+" native_fit="+fits(n)+" wide_fit="+fits(w)+
+              " primary_digits="+"/".join(p.get(k,{}).get("status","UNKNOWN") for k in ("left","right")),flush=True)
+        return n,w,v
 
     def safe(fn):
         try:
@@ -235,7 +324,9 @@ def compare_live_recognition(gray, reference, primary):
     with ThreadPoolExecutor(max_workers=2) as pool:
         crops=pool.submit(safe,crop_consensus)
         full=pool.submit(safe,projective)
+        native_future=pool.submit(safe,native_and_segments)
         b,c=crops.result(),full.result()
+        d,e,g=native_future.result() or (None,None,None)
     a=primary.get("recognition",{})
     def valid(q):
         return (isinstance(q,dict) and q.get("status")=="ADVISORY_CANDIDATE"
@@ -243,7 +334,7 @@ def compare_live_recognition(gray, reference, primary):
                 and type(q.get("candidate")) is int and 0<=q["candidate"]<=99)
     def label(q):
         return "CANDIDATE" if valid(q) else "UNAVAILABLE" if q is None else "UNCERTAIN"
-    accepted=[q for q in (a,b,c) if valid(q)]
+    accepted=[q for q in (a,b,c,d,e,g) if valid(q)]
     conflict=len({q["candidate"] for q in accepted})>1 or bool(b and b.get("conflict"))
     result=primary
     selected="PRIMARY" if valid(a) else "NONE"
@@ -257,10 +348,21 @@ def compare_live_recognition(gray, reference, primary):
         if compatible:
             result=dict(primary,recognition=dict(b,validated=False))
             selected="CROP_PROJECTIVE_AGREEMENT"
+    elif not valid(a) and not conflict and valid(g) and (valid(d) or valid(e)):
+        # Native and independent segment pattern must agree. Do not override
+        # a confidently contrary digit from the original or native estimator.
+        n=g["candidate"]
+        source=d if valid(d) else e
+        compatible=all(q.get(k,{}).get("status")!="DIGIT_CANDIDATE" or q[k].get("hypothesis")==expected
+                       for q in (a,d or {},e or {}) for k,expected in (("left",n//10),("right",n%10)))
+        if compatible:
+            result=dict(primary,recognition=dict(source,validated=False,live_consensus_fallback=True))
+            selected="NATIVE_SEGMENT_AGREEMENT"
     elif conflict and valid(a):
         result=dict(primary,recognition=dict(a,status="DIGIT_PAIR_UNCERTAIN",candidate=None,validated=False))
         selected="ABSTAIN_CONFLICT"
     print("LIVE_RECOGNITION_MATRIX primary="+label(a)+" crop="+label(b)+" projective="+label(c)+
+          " native="+label(d)+" wide="+label(e)+" segments="+label(g)+
           " crop_count="+str(b.get("crop_count",0) if b else 0)+
           " conflict="+str(int(conflict))+" selected="+selected,flush=True)
     return result
