@@ -367,6 +367,111 @@ def compare_live_recognition(gray, reference, primary):
           " conflict="+str(int(conflict))+" selected="+selected,flush=True)
     return result
 
+
+def compare_subpixel_geometry(gray, reference, primary):
+    """Live diagnostic comparison; no changes to accepted readings.
+    Static anchor registration and right-digit geometry are fitted independently
+    of the ambiguous left digit. All ten hypotheses retain the same gates.
+    """
+    if not isinstance(reference,str) or not reference.startswith(panel_profile_f09.PREFIX):
+        return primary
+    a=primary.get("alignment",{})
+    if a.get("profile")!="F09" or a.get("status")!="ALIGNMENT_OK":
+        return primary
+    import numpy as np
+    import cv2
+    from concurrent.futures import ThreadPoolExecutor
+    from panel_alignment import rank,transform,plane
+    from digit_candidate import bank,recognize_pair
+    p=plane(gray)
+    params=tuple(a[k] for k in ("dx","dy","scale","angle"))
+    refs=panel_profile_f09.reference_parts(reference)
+    dx,dy,z,angle=params
+    candidates=[(dx+x,dy+y,z,angle) for x in (-.5,-.25,0,.25,.5) for y in (-.5,-.25,0,.25,.5)]
+    ranked=rank(p,refs,candidates,points=panel_profile_f09.POINTS,
+                slices=panel_profile_f09.SLICES,center=panel_profile_f09.CENTER)
+    if not ranked:return primary
+    score,refined,anchors=ranked[0]
+    if score<.83 or min(anchors)<.72 or score+0.0001<a["score"]:
+        refined=params
+    def sampled(box,geometry):
+        x,y,X,Y=box
+        pts=np.array([(i,j) for j in range(y,Y) for i in range(x,X)],dtype=np.float32)
+        q=transform(pts,geometry,panel_profile_f09.CENTER)
+        if not ((q[:,0]>=0)&(q[:,0]<639)&(q[:,1]>=0)&(q[:,1]<359)).all():
+            raise ValueError("CROP_OUT_OF_FRAME")
+        return cv2.remap(p,q[:,0].reshape(Y-y,X-x).astype(np.float32),
+                           q[:,1].reshape(Y-y,X-x).astype(np.float32),
+                           cv2.INTER_LINEAR).tobytes()
+    def normalize(raw,w):
+        v=np.frombuffer(raw,dtype=np.uint8).astype(np.float32)
+        if len(v)!=w*11:raise ValueError("DIGIT_DIMENSIONS")
+        lo,hi=np.percentile(v,[10,95])
+        if hi-lo<45:raise ValueError("DIGIT_LOW_CONTRAST")
+        return np.clip((v-lo)/(hi-lo),0,1)
+    def shared(left,right):
+        # The ordinary bank orders templates by physical geometry, digit, amplitude.
+        # Only the right crop selects permitted geometry; never use the expected
+        # freezer temperature or the left hypothesis to choose it.
+        l,r=normalize(left,9),normalize(right,8)
+        lb,ll=bank(9,11);rb,rl=bank(8,11)
+        if len(lb)!=len(rb) or not np.array_equal(ll,rl) or len(ll)%40:
+            return None
+        if not np.array_equal(ll.reshape(-1,10,4)[0,:,0],np.arange(10)):
+            return None
+        le=np.mean((lb-l)**2,axis=1).reshape(-1,10,4).min(axis=2)
+        re=np.mean((rb-r)**2,axis=1).reshape(-1,10,4).min(axis=2)
+        def classify(errors):
+            best=np.min(errors,axis=0)
+            order=np.argsort(best)
+            d=int(order[0]);fit=float(best[d]);margin=float(best[order[1]]-fit)
+            return dict(status="DIGIT_CANDIDATE" if fit<=.075 and margin>=.012 else "DIGIT_AMBIGUOUS",
+                        hypothesis=d,fit_error=round(fit,5),margin=round(margin,5))
+        rq=classify(re)
+        if rq["status"]!="DIGIT_CANDIDATE":
+            return dict(status="DIGIT_PAIR_UNCERTAIN",candidate=None,right=rq,validated=False)
+        right_error=re[:,rq["hypothesis"]]
+        keep=right_error<=float(right_error.min())+.003
+        lq=classify(le[keep])
+        ok=lq["status"]=="DIGIT_CANDIDATE"
+        return dict(status="ADVISORY_CANDIDATE" if ok else "DIGIT_PAIR_UNCERTAIN",
+                    candidate=10*lq["hypothesis"]+rq["hypothesis"] if ok else None,
+                    left=lq,right=rq,validated=False,geometry_count=int(keep.sum()))
+    def check(geometry,mode):
+        left,right,sign=(sampled(box,geometry) for box in
+                         (panel_profile_f09.LEFT,panel_profile_f09.RIGHT,panel_profile_f09.SIGN))
+        q=recognize_pair(left,right) if mode=="ordinary" else shared(left,right)
+        if q is None:return None
+        q["sign_candidate"]="NEGATIVE" if panel_profile_f09.negative_sign(sign) else "UNVERIFIED"
+        if q["sign_candidate"]!="NEGATIVE":
+            q.update(status="DIGIT_PAIR_UNCERTAIN",candidate=None)
+        return q
+    def safe(geometry,mode):
+        try:return check(geometry,mode)
+        except Exception:return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs=[pool.submit(safe,g,m) for g,m in
+              ((refined,"ordinary"),(params,"shared"),(refined,"shared"))]
+        results=[j.result() for j in jobs]
+    def valid(q):
+        return (isinstance(q,dict) and q.get("status")=="ADVISORY_CANDIDATE" and
+                q.get("sign_candidate")=="NEGATIVE" and type(q.get("candidate")) is int
+                and 0<=q["candidate"]<=99 and q.get("validated") is False)
+    def describe(q):
+        if q is None:return "UNAVAILABLE"
+        l=q.get("left",{});r=q.get("right",{})
+        return ("PASS" if valid(q) else "UNCERTAIN")+":"+str(l.get("fit_error","NA"))+":"+str(l.get("margin","NA"))+":"+str(r.get("fit_error","NA"))+":"+str(r.get("margin","NA"))
+    good=[q for q in results if valid(q)]
+    conflict=len({q["candidate"] for q in good})>1
+    nominal=primary.get("recognition",{})
+    if valid(nominal) and any(q["candidate"]!=nominal["candidate"] for q in good):conflict=True
+    print("LIVE_SUBPIXEL_MATRIX refined="+describe(results[0])+" shared_integer="+describe(results[1])+
+          " shared_refined="+describe(results[2])+" pass_count="+str(len(good))+
+          " conflict="+str(int(conflict))+" shadow_only=1",flush=True)
+    # New methods remain diagnostic until their fresh-frame agreement and
+    # calibration accuracy have been independently reviewed.
+    return dict(primary,subpixel_shadow={"passing_methods":len(good),"conflict":conflict,"validated":False})
+
 def diagnose(jpeg,reference):
     # Never emit raw exception messages, images, URLs or credentials in server logs.
     try:
@@ -386,6 +491,7 @@ def diagnose(jpeg,reference):
             # Independent recognizers share the same decoded live image.
             try:
                 result=compare_live_recognition(gray,reference,result)
+                result=compare_subpixel_geometry(gray,reference,result)
             except Exception:
                 print("LIVE_RECOGNITION_MATRIX unavailable",flush=True)
             # Metrics are best effort and do not affect recognition or response schema.
