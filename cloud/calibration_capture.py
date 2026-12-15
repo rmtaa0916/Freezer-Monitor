@@ -368,15 +368,36 @@ def compare_live_recognition(gray, reference, primary):
     return result
 
 
+def subpixel_reference_route(reference, alignment):
+    """Normalize the original reference to the independently validated F09 route."""
+    if not isinstance(reference,str):
+        return None,"UNKNOWN","REFERENCE_TYPE"
+    if reference.startswith(panel_profile_f10.PREFIX):
+        try:
+            _,reference=panel_profile_f10.reference_parts(reference)
+        except (ValueError,TypeError):
+            return None,"F10","REFERENCE_INVALID"
+        route="F10_F09_FALLBACK"
+    elif reference.startswith(panel_profile_f09.PREFIX):
+        route="F09"
+    else:
+        return None,"OTHER","REFERENCE_UNSUPPORTED"
+    if not isinstance(alignment,dict) or alignment.get("status")!="ALIGNMENT_OK":
+        return None,route,"ALIGNMENT_UNVERIFIED"
+    if alignment.get("profile")!="F09":
+        return None,route,"ALIGNMENT_NOT_F09"
+    return reference,route,"READY"
+
+
 def compare_subpixel_geometry(gray, reference, primary):
     """Live diagnostic comparison; no changes to accepted readings.
     Static anchor registration and right-digit geometry are fitted independently
     of the ambiguous left digit. All ten hypotheses retain the same gates.
     """
-    if not isinstance(reference,str) or not reference.startswith(panel_profile_f09.PREFIX):
-        return primary
     a=primary.get("alignment",{})
-    if a.get("profile")!="F09" or a.get("status")!="ALIGNMENT_OK":
+    reference,route,status=subpixel_reference_route(reference,a)
+    print("LIVE_SUBPIXEL_DISPATCH route="+route+" status="+status,flush=True)
+    if status!="READY":
         return primary
     import numpy as np
     import cv2
@@ -390,7 +411,9 @@ def compare_subpixel_geometry(gray, reference, primary):
     candidates=[(dx+x,dy+y,z,angle) for x in (-.5,-.25,0,.25,.5) for y in (-.5,-.25,0,.25,.5)]
     ranked=rank(p,refs,candidates,points=panel_profile_f09.POINTS,
                 slices=panel_profile_f09.SLICES,center=panel_profile_f09.CENTER)
-    if not ranked:return primary
+    if not ranked:
+        print("LIVE_SUBPIXEL_SKIP reason=ANCHOR_RANK_EMPTY",flush=True)
+        return primary
     score,refined,anchors=ranked[0]
     if score<.83 or min(anchors)<.72 or score+0.0001<a["score"]:
         refined=params
@@ -447,8 +470,12 @@ def compare_subpixel_geometry(gray, reference, primary):
             q.update(status="DIGIT_PAIR_UNCERTAIN",candidate=None)
         return q
     def safe(geometry,mode):
-        try:return check(geometry,mode)
-        except Exception:return None
+        try:
+            return check(geometry,mode)
+        except Exception as exc:
+            reason=type(exc).__name__ if type(exc).__name__ in ("ValueError","TypeError","KeyError","IndexError","MemoryError","error") else "OTHER"
+            print("LIVE_SUBPIXEL_METHOD_ERROR mode="+mode+" reason="+reason,flush=True)
+            return None
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs=[pool.submit(safe,g,m) for g,m in
               ((refined,"ordinary"),(params,"shared"),(refined,"shared"))]
@@ -491,9 +518,13 @@ def diagnose(jpeg,reference):
             # Independent recognizers share the same decoded live image.
             try:
                 result=compare_live_recognition(gray,reference,result)
-                result=compare_subpixel_geometry(gray,reference,result)
             except Exception:
                 print("LIVE_RECOGNITION_MATRIX unavailable",flush=True)
+            try:
+                result=compare_subpixel_geometry(gray,reference,result)
+            except Exception as exc:
+                reason=type(exc).__name__ if type(exc).__name__ in ("ValueError","TypeError","KeyError","IndexError","MemoryError","error") else "OTHER"
+                print("LIVE_SUBPIXEL_FAILURE reason="+reason,flush=True)
             # Metrics are best effort and do not affect recognition or response schema.
             try:
                 from image_quality import quality_log
