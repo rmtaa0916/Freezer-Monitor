@@ -272,3 +272,56 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(result["image_b64"]),self.frame)
         self.assertEqual(result["capture_retry"]["status"],"RETRY_SUCCEEDED")
         self.assertEqual(fn.call_count,2)
+
+
+class DiagnosticDispatchTests(unittest.TestCase):
+    def setUp(self):
+        self.alignment={"status":"ALIGNMENT_OK","profile":"F09"}
+        self.f09="F09:synthetic-contract"
+        self.f10="F10:synthetic-contract"
+
+    def test_f10_with_verified_f09_fallback_is_dispatched(self):
+        from calibration_capture import subpixel_reference_route
+        with patch("calibration_capture.panel_profile_f10.reference_parts",return_value=(b"mock",self.f09)):
+            self.assertEqual(subpixel_reference_route(self.f10,self.alignment),
+                             (self.f09,"F10_F09_FALLBACK","READY"))
+
+    def test_direct_f09_is_dispatched(self):
+        from calibration_capture import subpixel_reference_route
+        self.assertEqual(subpixel_reference_route(self.f09,self.alignment),
+                         (self.f09,"F09","READY"))
+
+    def test_unverified_alignment_and_other_profile_still_skip(self):
+        from calibration_capture import subpixel_reference_route
+        self.assertEqual(subpixel_reference_route(self.f09,{"status":"ALIGNMENT_FAILED"})[2],
+                         "ALIGNMENT_UNVERIFIED")
+        self.assertEqual(subpixel_reference_route(self.f09,{"status":"ALIGNMENT_OK","profile":"F10"})[2],
+                         "ALIGNMENT_NOT_F09")
+
+    def test_invalid_f10_reference_fails_closed(self):
+        from calibration_capture import subpixel_reference_route
+        with patch("calibration_capture.panel_profile_f10.reference_parts",side_effect=ValueError("private")):
+            self.assertEqual(subpixel_reference_route(self.f10,self.alignment),
+                             (None,"F10","REFERENCE_INVALID"))
+
+    def test_f10_fallback_reaches_anchor_rank_without_recognition(self):
+        from calibration_capture import compare_subpixel_geometry
+        primary={"alignment":dict(self.alignment,dx=0,dy=0,scale=1,angle=0,score=.95),
+                 "recognition":{"status":"DIGIT_PAIR_UNCERTAIN","candidate":None}}
+        with patch("calibration_capture.panel_profile_f10.reference_parts",return_value=(b"mock",self.f09)), \
+             patch("calibration_capture.panel_profile_f09.reference_parts",return_value=[]) as parse, \
+             patch("panel_alignment.rank",return_value=[]) as rank:
+            out=compare_subpixel_geometry(bytes(640*360),self.f10,primary)
+        parse.assert_called_once_with(self.f09)
+        rank.assert_called_once()
+        self.assertIs(out,primary)
+
+    def test_existing_comparison_failure_does_not_skip_subpixel_dispatch(self):
+        primary={"alignment":self.alignment,"reading":None}
+        with patch("calibration_capture.decode_gray",return_value=b"mock"), \
+             patch("calibration_capture.panel_profile_f09.inspect",return_value=primary), \
+             patch("calibration_capture.compare_live_recognition",side_effect=RuntimeError("private")), \
+             patch("calibration_capture.compare_subpixel_geometry",return_value=primary) as subpixel:
+            out=diagnose(b"mock",self.f09)
+        subpixel.assert_called_once_with(b"mock",self.f09,primary)
+        self.assertIs(out,primary)
