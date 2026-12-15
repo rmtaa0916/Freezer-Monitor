@@ -42,3 +42,26 @@ class RelaxedThresholdTests(unittest.TestCase):
         self.assertEqual(consensus([row(1,e),row(2,e),row(3,{},strict=90)])[0],"CONFLICT")
     def test_sidecar_removed(self):
         self.assertEqual(without_relaxed_threshold({"reading":None,"_relaxed_threshold":{"candidate":80}}),{"reading":None})
+
+
+    def test_separate_dashboard_advisory_does_not_qualify_strict_reading(self):
+        from unittest.mock import patch
+        from calibration_capture import select_frame
+        e=evidence(pair(),())
+        rows=[row(1,e),row(2,e)]
+        frames=[r[0] for r in rows]
+        diagnoses=[dict(r[1],recognition={"status":"DIGIT_PAIR_UNCERTAIN","candidate":None,"validated":False},reading=None) for r in rows]
+        with patch("calibration_capture.diagnose",side_effect=diagnoses), \
+             patch("calibration_capture.freshness_candidate",return_value={"status":"CLOCK_AGE_CANDIDATE_OK"}), \
+             patch("calibration_capture.jpeg_metadata",return_value={"width":640,"height":360}), \
+             patch("calibration_capture.alignment_summary",return_value="ALIGNMENT_OK"):
+            selected,d,f=select_frame(frames,None,0,0,None)
+        a=d["relaxed_advisory"]
+        self.assertEqual(a["temperature_c"],-80)
+        self.assertEqual(a["agreeing_frames"],2)
+        self.assertFalse(a["validated"])
+        self.assertFalse(a["alert_eligible"])
+        self.assertIsNone(d["reading"])
+        self.assertIsNone(d["recognition"]["candidate"])
+        self.assertEqual(d["frame_selection"]["qualified_frames"],0)
+        self.assertNotIn("_relaxed_threshold",d)
