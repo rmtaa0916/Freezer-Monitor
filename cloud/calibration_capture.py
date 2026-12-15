@@ -221,10 +221,9 @@ def compare_live_recognition(gray, reference, primary):
     def projective():
         if not f10_ref:
             return None
-        import numpy as np
-        plane=np.frombuffer(gray,dtype=np.uint8).reshape(360,640)
-        out=panel_profile_f10.inspect(plane,f10_ref)
-        if out.get("alignment",{}).get("status")!="ALIGNMENT_OK":
+        out=panel_profile_f10.inspect(gray,f10_ref)
+        alignment=out.get("alignment",{})
+        if alignment.get("status")!="ALIGNMENT_OK" or alignment.get("profile")!="F10" or alignment.get("method")!="FULL_FRAME_PROJECTIVE":
             return None
         return out.get("recognition")
 
