@@ -125,6 +125,7 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
         state="UNKNOWN"
     print("F40_ACTIVE_STREAM_STATE status="+state,flush=True)
     # Bound the time for admitting the next decode, not its own timeout.
+    last_reason="UPSTREAM_NOT_FOUND"
     for index,delay in enumerate((1.5,3.0),1):
         remaining=8-(clock()-started)
         if remaining<=delay+.5:
@@ -141,23 +142,27 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
         kind=error if error in ("TLS_ERROR","TIMEOUT","HTTP_PROTOCOL_ERROR","NETWORK_ERROR") else "NONE" if error is None else "UNKNOWN"
         print("F40_PLAYLIST_READINESS probe="+str(index)+" http="+label+
               " valid="+str(int(valid))+" error="+kind,flush=True)
-        if clock()-started>=8:
-            break
-        if code==200 and valid and error is None:
-            print("F40_PROVIDER_READY",flush=True)
-            return
         if code in (401,403):
             raise FrameDecodeError("UPSTREAM_ACCESS_REJECTED")
         if code==429:
             raise FrameDecodeError("UPSTREAM_RATE_LIMIT")
         if error=="TLS_ERROR":
             raise FrameDecodeError("STREAM_PROBE_FAILED")
+        if code==200 and valid and error is None:
+            if clock()-started<8:
+                print("F40_PROVIDER_READY",flush=True)
+                return
+            last_reason="UPSTREAM_TIMEOUT"
+            break
         if code==200:
             raise FrameDecodeError("STREAM_FORMAT_INVALID")
         if not playlist_retryable(direct,True):
             raise FrameDecodeError("STREAM_PROBE_FAILED")
-    print("F40_PROVIDER_NOT_READY",flush=True)
-    raise FrameDecodeError("UPSTREAM_NOT_FOUND")
+        last_reason=integrated_playlist_failure(direct,True)
+        if clock()-started>=8:
+            break
+    print("F40_PROVIDER_NOT_READY reason="+last_reason,flush=True)
+    raise FrameDecodeError(last_reason)
 
 
 def decode_with_readiness(url, *, calibration, decoder, provisioning,
