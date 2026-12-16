@@ -22,7 +22,7 @@ def reference_parts(reference):
 from live_frame_check import check_frame, capture, extract_calibration_jpeg, extract_calibration_frames, FrameDecodeError
 
 def relaxed_threshold_evidence(primary, others, conflict=False):
-    """Relax asymmetric fit/margin limits for a log-only advisory."""
+    """Conditional asymmetric fit/margin limits for an unvalidated advisory."""
     observations=[q for q in (primary,*others) if isinstance(q,dict)]
     confident={}
     for key in ("left","right"):
@@ -33,9 +33,12 @@ def relaxed_threshold_evidence(primary, others, conflict=False):
     if conflict or primary.get("sign_candidate")!="NEGATIVE":
         return out
     digits=[]
-    for key,max_fit,min_margin in (("left",.075,.007),("right",.080,.012)):
+    for key,max_fit,min_margin in (("left",.075,.0065),("right",.095,.012)):
         d=primary.get(key,{})
         fit=d.get("fit_error"); margin=d.get("margin"); digit=d.get("hypothesis")
+        # Higher right fit error is eligible only with stronger discrimination.
+        if key=="right" and type(fit) in (int,float) and fit>.080:
+            min_margin=.025
         if (d.get("status") not in ("DIGIT_CANDIDATE","DIGIT_AMBIGUOUS")
             or type(digit) is not int or not 0<=digit<=9
             or type(fit) not in (int,float) or not 0<=fit<=max_fit
