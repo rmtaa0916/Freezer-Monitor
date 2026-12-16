@@ -107,12 +107,33 @@ def _stop_valid(result, did):
             ("aiid" not in result or (type(result["aiid"]) is int and result["aiid"] == 2)))
 
 
+def decode_with_readiness(url, *, calibration, decoder, provisioning,
+                          monotonic=None, sleeper=None):
+    """One bounded same-address decode retry after a rapid, definitive 404.
+    No URL modification, new stream, independent GET or authentication retry.
+    """
+    clock = time.monotonic if monotonic is None else monotonic
+    pause = time.sleep if sleeper is None else sleeper
+    started = clock()
+    try:
+        return decoder(url, calibration=calibration)
+    except FrameDecodeError as error:
+        if (error.reason != "UPSTREAM_NOT_FOUND" or clock()-started > 2
+                or not readiness_allowed(provisioning, True)):
+            raise
+        pause(1.5)
+        if clock()-started > 4:
+            raise
+        print("F36_SAME_STREAM_RETRY reason=EARLY_404", flush=True)
+        return decoder(url, calibration=calibration)
+
+
 def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          direct_get=None, decoder=None, snapshot_sink=None,
                          readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
                          transient_retry=False, late_readiness=False,
                          decoder_first=False, provisioning_observer=None,
-                         post_failure_status=False):
+                         post_failure_status=False, same_stream_retry=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -141,6 +162,12 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 raise ValueError("STREAM_ACTION_REJECTED")
             if provisioning_observer is not None:
                 provisioning_observer(hashlib.sha256(url.encode("utf-8")).digest())
+            if same_stream_retry:
+                original_decoder = extract_jpeg if decoder is None else decoder
+                def decoder(address, *, calibration):
+                    return decode_with_readiness(
+                        address, calibration=calibration, decoder=original_decoder,
+                        provisioning=provisioning, monotonic=monotonic, sleeper=sleeper)
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
                               readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
@@ -497,7 +524,7 @@ def integrated_transport_evidence(result):
     return e
 
 def _capture_for_integrated_once(payload,did,*,capture_impl=None,sequence_decoder=None,
-                                 direct_fallback=False):
+                                 direct_fallback=False, profile=2):
     """Recurring advisory adapter: one stream, same-URL readiness, confirmed stop.
 
     Invoked inside calibration_sample's existing check_frame lock. Never
@@ -539,7 +566,7 @@ def _capture_for_integrated_once(payload,did,*,capture_impl=None,sequence_decode
     if os.environ.get("FREEZER_INTEGRATED_HLS_F11_READY_RETRY")=="1":
         kwargs["allow_ready_expiry_retry"]=True
     try:
-        impl(payload,did,2,result,**kwargs)
+        impl(payload,did,profile,result,**kwargs)
     finally:
         print("INTEGRATED_HLS_EVIDENCE "+json.dumps(integrated_transport_evidence(result),separators=(",",":")),flush=True)
     if result.get("stream_cleanup_status")!="STOP_CONFIRMED":
@@ -659,7 +686,8 @@ def _f17_reacquire(payload,did,*,capture_impl=None,sequence_decoder=None,
 
 
 def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
-                                      capture_impl=None, pause=None, monotonic=None):
+                                      capture_impl=None, pause=None, monotonic=None,
+                                      adaptive=False, profile_fallback=True):
     """F22: December 9 fixed sequence/direct FFmpeg transport, with modern gates.
 
     Match the historical three-attempt, 3/7-second, 20-second admission policy.
@@ -690,6 +718,10 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
             if attempt == 3 and os.environ.get("FREEZER_INTEGRATED_HLS_F20_STATUS", "1") == "1":
                 kwargs["post_failure_status"] = True
         try:
+            if adaptive and attempt == 1:
+                kwargs["same_stream_retry"] = True
+                kwargs["sleeper"] = pause
+                kwargs["monotonic"] = monotonic
             return impl(*args, **kwargs)
         finally:
             result = args[3]
@@ -697,25 +729,29 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
                 "transport_mode", "https_status", "https_error", "playlist_valid",
                 "ffmpeg_status", "jpeg_valid", "jpeg_bytes", "stream_cleanup_status")})
 
-    print("F22_HISTORICAL_MODE mode=DIRECT_DECODER_FIXED_SEQUENCE", flush=True)
+    print("F22_HISTORICAL_MODE mode="+("ADAPTIVE_DIRECT_DECODER" if adaptive
+          else "DIRECT_DECODER_FIXED_SEQUENCE"), flush=True)
     for attempt in (1, 2, 3):
         report.update(attempts=attempt, status="FIRST_ATTEMPT_FAILED" if attempt == 1 else "RETRY_FAILED")
         try:
             sample = _capture_for_integrated_once(
                 payload, did, capture_impl=observed_impl,
-                sequence_decoder=sequence_decoder, direct_fallback=True)
+                sequence_decoder=sequence_decoder, direct_fallback=True,
+                profile=1 if adaptive and profile_fallback and attempt==3 else 2)
         except FrameDecodeError as error:
-            if not (attempt < 3 and error.reason == "UPSTREAM_NOT_FOUND"
+            recoverable = ("UPSTREAM_NOT_FOUND","UPSTREAM_CONNECTION_FAILED",
+                           "UPSTREAM_UNAVAILABLE","UPSTREAM_TIMEOUT") if adaptive else ("UPSTREAM_NOT_FOUND",)
+            if not (attempt < 3 and error.reason in recoverable
                     and evidence.get("transport_mode") == "DIRECT_DECODER"
                     and evidence.get("https_status") is None
                     and evidence.get("https_error") is None
                     and evidence.get("playlist_valid") is False
-                    and evidence.get("ffmpeg_status") == "UPSTREAM_NOT_FOUND"
+                    and evidence.get("ffmpeg_status") == error.reason
                     and evidence.get("jpeg_valid") is False
                     and evidence.get("jpeg_bytes") == 0
                     and evidence.get("stream_cleanup_status") == "STOP_CONFIRMED"):
                 raise
-            delay = (3, 7)[attempt - 1]
+            delay = ((2, 4) if adaptive else (3, 7))[attempt - 1]
             # Historical budget limits admission, not the duration of an admitted decode.
             if monotonic() - started + delay >= 20:
                 report["status"] = "RETRY_BUDGET_EXHAUSTED"
@@ -725,7 +761,8 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
                 report["status"] = "RETRY_BUDGET_EXHAUSTED"
                 raise
             print("F22_REACQUIRE_START attempt=" + str(attempt + 1) +
-                  " delay_seconds=" + str(delay), flush=True)
+                  " delay_seconds=" + str(delay) +
+                  " profile=" + str(1 if adaptive and profile_fallback and attempt==2 else 2), flush=True)
         else:
             report["status"] = "FIRST_ATTEMPT_SUCCEEDED" if attempt == 1 else "RETRY_SUCCEEDED"
             return sample
