@@ -112,16 +112,25 @@ def extract_staggered_calibration_frames(url,runner=subprocess.run):
     """Explicit experimental decoder; not selected by the production pipeline."""
     return extract_calibration_frames(url,runner,staggered=True)
 
-def extract_calibration_frames(url,runner=subprocess.run,*,staggered=False):
+# F38: stagger refresh phases while leaving at least one whole second
+# between observations for the existing advancing-camera-clock gate.
+CLOCK_SAFE_FILTER="setpts=PTS-STARTPTS,select='eq(n,0)+eq(selected_n,1)*gte(t,1.15)+eq(selected_n,2)*gte(t,2.65)',showinfo"
+
+def extract_clock_safe_calibration_frames(url,runner=subprocess.run):
+    return extract_calibration_frames(url,runner,clock_safe=True)
+
+def extract_calibration_frames(url,runner=subprocess.run,*,staggered=False,clock_safe=False):
     """At most three JPEGs from a single provider-issued HLS stream."""
     args=[imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","info",
           "-protocol_whitelist","https,tls,tcp,crypto","-rw_timeout","10000000",
           "-threads","1","-i",url,"-an","-sn","-dn","-frames:v","3",
           "-vf", "fps=1,scale=min(iw\\,1920):-2",
           "-threads","1","-f","image2pipe","-vcodec","mjpeg","-q:v","2","pipe:1"]
-    if staggered is True:
+    if type(clock_safe) is not bool or (clock_safe and staggered is not False):
+        raise ValueError("SAMPLING_MODE_INVALID")
+    if staggered is True or clock_safe:
         from staggered_sampling_shadow import FILTER
-        args[args.index("-vf")+1]=FILTER+r",scale=min(iw\,1920):-2"
+        args[args.index("-vf")+1]=(CLOCK_SAFE_FILTER if clock_safe else FILTER)+r",scale=min(iw\,1920):-2"
         args[args.index("-threads",args.index("-vf")):args.index("-threads",args.index("-vf"))]=["-fps_mode","passthrough"]
     elif staggered is not False:
         raise ValueError("SAMPLING_MODE_INVALID")
@@ -155,14 +164,18 @@ def extract_calibration_frames(url,runner=subprocess.run,*,staggered=False):
         log_capture_metadata(getattr(r,"stderr",b""),(time.monotonic()-started)*1000)
     except Exception:
         pass  # Telemetry cannot change an otherwise successful capture.
-    if staggered:
+    if staggered or clock_safe:
         from staggered_sampling_shadow import observed_pts
         times=observed_pts(getattr(r,"stderr",b""))
         if len(times)!=len(frames) or not times or times[0]!=0 or any(b<=a for a,b in zip(times,times[1:])):
             raise FrameDecodeError("JPEG_INVALID")
-        if len(times)>=2 and not .36<=times[1]<=.65:
+        second=(1.15,1.4) if clock_safe else (.36,.65)
+        third=(2.65,2.9) if clock_safe else (1.72,2.05)
+        if len(times)>=2 and not second[0]<=times[1]<=second[1]:
             raise FrameDecodeError("JPEG_INVALID")
-        if len(times)==3 and not 1.72<=times[2]<=2.05:
+        if len(times)==3 and not third[0]<=times[2]<=third[1]:
+            raise FrameDecodeError("JPEG_INVALID")
+        if clock_safe and any(b-a<1 for a,b in zip(times,times[1:])):
             raise FrameDecodeError("JPEG_INVALID")
         print("CAPTURE_STAGGERED_PTS "+",".join(str(round(t,4)) for t in times),flush=True)
     return tuple(frames)
