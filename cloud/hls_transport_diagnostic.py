@@ -46,15 +46,23 @@ class TransportSession(CaptureSession):
         self.identity_pinned = False
         self.stop_attempted = False
         self.status_read_attempted = False
+        self.active_status_read_enabled = False
+        self.active_status_read_attempted = False
 
     def _request(self, method, path, **kwargs):
         if path == STREAM_STATUS_PATH:
             expected = {"datasource": 1, "params": [{"did": self.did, "siid": 7, "piid": 9}]}
-            if (not self.identity_pinned or not self.stop_attempted or
-                    self.status_read_attempted or method != "POST" or
-                    kwargs.get("json_body") != expected):
+            if (not self.identity_pinned or not self.started or method != "POST"
+                    or kwargs.get("json_body") != expected):
                 raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
-            self.status_read_attempted = True
+            if self.stop_attempted:
+                if self.status_read_attempted:
+                    raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
+                self.status_read_attempted = True
+            elif self.active_status_read_enabled and not self.active_status_read_attempted:
+                self.active_status_read_attempted = True
+            else:
+                raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
             kwargs["retry_on_401"] = False
             return Session._request(self, method, path, **kwargs)
         if path == ACTION:
@@ -107,8 +115,53 @@ def _stop_valid(result, did):
             ("aiid" not in result or (type(result["aiid"]) is int and result["aiid"] == 2)))
 
 
+def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, started):
+    """After a rapid decoder 404, observe the active stream and check the
+    original HTTPS playlist at most twice before admitting another decode.
+    No signed URLs, response bodies or credentials are logged.
+    """
+    state=status_reader()
+    if state not in ("AVAILABLE","IN_USE","UNAVAILABLE","REJECTED","INVALID","READ_FAILED"):
+        state="UNKNOWN"
+    print("F40_ACTIVE_STREAM_STATE status="+state,flush=True)
+    # Bound the time for admitting the next decode, not its own timeout.
+    for index,delay in enumerate((1.5,3.0),1):
+        remaining=8-(clock()-started)
+        if remaining<=delay+.5:
+            break
+        pause(delay)
+        remaining=8-(clock()-started)
+        if remaining<=.5:
+            break
+        direct=direct_get(url,monotonic=clock,timeout=min(2.,remaining))
+        code=direct.get("https_status")
+        error=direct.get("https_error")
+        valid=direct.get("playlist_valid") is True
+        label=str(code) if type(code) is int and 100<=code<=599 else "UNKNOWN"
+        kind=error if error in ("TLS_ERROR","TIMEOUT","HTTP_PROTOCOL_ERROR","NETWORK_ERROR") else "NONE" if error is None else "UNKNOWN"
+        print("F40_PLAYLIST_READINESS probe="+str(index)+" http="+label+
+              " valid="+str(int(valid))+" error="+kind,flush=True)
+        if clock()-started>=8:
+            break
+        if code==200 and valid and error is None:
+            print("F40_PROVIDER_READY",flush=True)
+            return
+        if code in (401,403):
+            raise FrameDecodeError("UPSTREAM_ACCESS_REJECTED")
+        if code==429:
+            raise FrameDecodeError("UPSTREAM_RATE_LIMIT")
+        if error=="TLS_ERROR":
+            raise FrameDecodeError("STREAM_PROBE_FAILED")
+        if code==200:
+            raise FrameDecodeError("STREAM_FORMAT_INVALID")
+        if not playlist_retryable(direct,True):
+            raise FrameDecodeError("STREAM_PROBE_FAILED")
+    print("F40_PROVIDER_NOT_READY",flush=True)
+    raise FrameDecodeError("UPSTREAM_NOT_FOUND")
+
+
 def decode_with_readiness(url, *, calibration, decoder, provisioning,
-                          monotonic=None, sleeper=None):
+                          monotonic=None, sleeper=None, provider_recovery=None):
     """One bounded same-address decode retry after a rapid, definitive 404.
     No URL modification, new stream, independent GET or authentication retry.
     """
@@ -121,9 +174,12 @@ def decode_with_readiness(url, *, calibration, decoder, provisioning,
         if (error.reason != "UPSTREAM_NOT_FOUND" or clock()-started > 2
                 or not readiness_allowed(provisioning, True)):
             raise
-        pause(1.5)
-        if clock()-started > 4:
-            raise
+        if provider_recovery is not None:
+            provider_recovery(url,clock=clock,pause=pause,started=started)
+        else:
+            pause(1.5)
+            if clock()-started > 4:
+                raise
         print("F36_SAME_STREAM_RETRY reason=EARLY_404", flush=True)
         return decoder(url, calibration=calibration)
 
@@ -133,7 +189,8 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          readiness_retry=False, sleeper=None, allow_ready_expiry_retry=False,
                          transient_retry=False, late_readiness=False,
                          decoder_first=False, provisioning_observer=None,
-                         post_failure_status=False, same_stream_retry=False):
+                         post_failure_status=False, same_stream_retry=False,
+                         provider_readiness=False):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -141,6 +198,8 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
     with TransportSession(auth_profile, did, video_attribute=profile,
                           region="sg", timeout=12) as session:
         api = CloudApi(session)
+        if provider_readiness:
+            session.active_status_read_enabled=True
         try:
             devices, dids = candidate_inventory(api)
             device = devices.get(did, {})
@@ -164,10 +223,16 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 provisioning_observer(hashlib.sha256(url.encode("utf-8")).digest())
             if same_stream_retry:
                 original_decoder = extract_jpeg if decoder is None else decoder
+                def recovery(address, **kwargs):
+                    return provider_playlist_recovery(
+                        address,status_reader=lambda:_read_stream_status(session,did),
+                        direct_get=direct_playlist_get if direct_get is None else direct_get,
+                        **kwargs)
                 def decoder(address, *, calibration):
                     return decode_with_readiness(
                         address, calibration=calibration, decoder=original_decoder,
-                        provisioning=provisioning, monotonic=monotonic, sleeper=sleeper)
+                        provisioning=provisioning, monotonic=monotonic, sleeper=sleeper,
+                        provider_recovery=recovery if provider_readiness else None)
             _compare_same_url(url, profile, result, monotonic=monotonic,
                               direct_get=direct_get, decoder=decoder, snapshot_sink=snapshot_sink,
                               readiness_retry=(readiness_retry and readiness_allowed(provisioning, allow_ready_expiry_retry)),
@@ -720,6 +785,8 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
         try:
             if adaptive and attempt == 1:
                 kwargs["same_stream_retry"] = True
+                if capture_impl is None:
+                    kwargs["provider_readiness"] = os.environ.get("FREEZER_INTEGRATED_HLS_F40_PROVIDER_READINESS","1")=="1"
                 kwargs["sleeper"] = pause
                 kwargs["monotonic"] = monotonic
             return impl(*args, **kwargs)
