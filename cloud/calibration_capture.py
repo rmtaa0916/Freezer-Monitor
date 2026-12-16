@@ -485,6 +485,35 @@ def subpixel_reference_route(reference, alignment):
     return reference,route,"READY"
 
 
+def reconcile_subpixel_advisory(evidence, nominal, results):
+    """Corroborate nominal hypotheses with both refined template families.
+    Only the separate unvalidated advisory changes, never strict recognition.
+    """
+    if not isinstance(evidence,dict) or not evidence:
+        return evidence
+    out=dict(evidence)
+    def valid(q):
+        return (isinstance(q,dict) and q.get("status")=="ADVISORY_CANDIDATE"
+                and q.get("sign_candidate")=="NEGATIVE" and q.get("validated") is False
+                and type(q.get("candidate")) is int and 0<=q["candidate"]<=99)
+    good=[q["candidate"] for q in results if valid(q)]
+    existing=out.get("candidate")
+    values=set(good+([existing] if type(existing) is int else []))
+    if (out.get("conflict") or len(values)>1 or any(
+            any(d!=n//10 for d in out.get("left",[])) or
+            any(d!=n%10 for d in out.get("right",[])) for n in values)):
+        return dict(out,candidate=None,conflict=True)
+    if (existing is None and len(results)==3 and valid(results[0])
+            and (valid(results[1]) or valid(results[2]))
+            and nominal.get("sign_candidate")=="NEGATIVE"):
+        n=results[0]["candidate"]
+        if all(nominal.get(k,{}).get("status") in ("DIGIT_CANDIDATE","DIGIT_AMBIGUOUS")
+               and nominal[k].get("hypothesis")==d
+               for k,d in (("left",n//10),("right",n%10))):
+            out["candidate"]=n
+    return out
+
+
 def compare_subpixel_geometry(gray, reference, primary):
     """Live diagnostic comparison; no changes to accepted readings.
     Static anchor registration and right-digit geometry are fitted independently
@@ -591,9 +620,13 @@ def compare_subpixel_geometry(gray, reference, primary):
     print("LIVE_SUBPIXEL_MATRIX refined="+describe(results[0])+" shared_integer="+describe(results[1])+
           " shared_refined="+describe(results[2])+" pass_count="+str(len(good))+
           " conflict="+str(int(conflict))+" shadow_only=1",flush=True)
-    # New methods remain diagnostic until their fresh-frame agreement and
-    # calibration accuracy have been independently reviewed.
-    return dict(primary,subpixel_shadow={"passing_methods":len(good),"conflict":conflict,"validated":False})
+    out=dict(primary,subpixel_shadow={"passing_methods":len(good),"conflict":conflict,"validated":False})
+    if "_relaxed_threshold" in primary and os.environ.get("FREEZER_F38_SUBPIXEL_ADVISORY","1")=="1":
+        out["_relaxed_threshold"]=reconcile_subpixel_advisory(
+            primary["_relaxed_threshold"], nominal, results)
+        if conflict:
+            out["_relaxed_threshold"]=dict(out["_relaxed_threshold"],candidate=None,conflict=True)
+    return out
 
 def diagnose(jpeg,reference):
     # Never emit raw exception messages, images, URLs or credentials in server logs.
@@ -689,10 +722,18 @@ def integrated_check(data,key):
     f09=os.environ.get("FREEZER_INTEGRATED_HLS_F09_ENABLED")=="1"
     f12=f09 and os.environ.get("FREEZER_INTEGRATED_HLS_F12_SEQUENCE_ENABLED")=="1"
     historical=f12 and os.environ.get("FREEZER_INTEGRATED_HLS_F22_HISTORICAL","1")=="1"
-    mode="f22_historical_fixed_sequence" if historical else ("f12_same_stream_sequence" if f12 else ("f09_same_stream" if f09 else sampling_mode(os.environ,time.time())))
+    adaptive=historical and os.environ.get("FREEZER_INTEGRATED_HLS_F36_ADAPTIVE","1")=="1"
+    clock_safe=adaptive and os.environ.get("FREEZER_INTEGRATED_HLS_F38_CLOCK_SAFE","1")=="1"
+    mode=("f36_adaptive_clock_safe" if clock_safe else "f36_adaptive") if adaptive else "f22_historical_fixed_sequence" if historical else ("f12_same_stream_sequence" if f12 else ("f09_same_stream" if f09 else sampling_mode(os.environ,time.time())))
     def retry_capture(payload,did,decoder):
         if historical:
             from hls_transport_diagnostic import capture_historical_for_integrated
+            if adaptive:
+                from live_frame_check import extract_clock_safe_calibration_frames
+                return capture_historical_for_integrated(
+                    payload,did,sequence_decoder=extract_clock_safe_calibration_frames if clock_safe else extract_calibration_frames,
+                    report=report,adaptive=True,
+                    profile_fallback=os.environ.get("FREEZER_INTEGRATED_HLS_F37_PROFILE_FALLBACK","1")=="1")
             return capture_historical_for_integrated(payload,did,sequence_decoder=extract_calibration_frames,report=report)
         if f09:
             from hls_transport_diagnostic import capture_for_integrated
