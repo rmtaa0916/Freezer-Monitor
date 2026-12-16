@@ -52,14 +52,15 @@ class TransportSession(CaptureSession):
     def _request(self, method, path, **kwargs):
         if path == STREAM_STATUS_PATH:
             expected = {"datasource": 1, "params": [{"did": self.did, "siid": 7, "piid": 9}]}
-            if (not self.identity_pinned or not self.started or method != "POST"
+            if (not self.identity_pinned or method != "POST"
                     or kwargs.get("json_body") != expected):
                 raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
             if self.stop_attempted:
                 if self.status_read_attempted:
                     raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
                 self.status_read_attempted = True
-            elif self.active_status_read_enabled and not self.active_status_read_attempted:
+            elif (self.started and self.active_status_read_enabled
+                    and not self.active_status_read_attempted):
                 self.active_status_read_attempted = True
             else:
                 raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
