@@ -65,3 +65,28 @@ class RelaxedThresholdTests(unittest.TestCase):
         self.assertIsNone(d["recognition"]["candidate"])
         self.assertEqual(d["frame_selection"]["qualified_frames"],0)
         self.assertNotIn("_relaxed_threshold",d)
+
+    def test_conditional_fit_extension_requires_stronger_margin(self):
+        for fit,margin,expected in (
+            (.080,.012,80),(.08001,.02499,None),
+            (.08012,.05977,80),(.08049,.01939,None),
+            (.08672,.03650,80),(.09467,.03026,80),
+            (.095,.025,80),(.09501,.1,None),
+            (.090,.001,None)):
+            p=pair(right_fit=fit)
+            p["right"]["margin"]=margin
+            with self.subTest(fit=fit,margin=margin):
+                self.assertEqual(evidence(p,())["candidate"],expected)
+
+    def test_left_margin_floor_and_extended_fit_conflict(self):
+        p=pair(left_margin=.0065,right_fit=.09467)
+        p["right"]["margin"]=.03026
+        self.assertEqual(evidence(p,())["candidate"],80)
+        p["left"]["margin"]=.00649
+        self.assertIsNone(evidence(p,())["candidate"])
+        p["left"]["margin"]=.0065
+        other=dict(right=digit(9,.05,.03,"DIGIT_CANDIDATE"))
+        self.assertTrue(evidence(p,(other,))["conflict"])
+        self.assertIsNone(evidence(p,(other,))["candidate"])
+        p["sign_candidate"]="UNVERIFIED"
+        self.assertIsNone(evidence(p,())["candidate"])
