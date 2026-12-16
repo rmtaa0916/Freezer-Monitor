@@ -196,7 +196,7 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                          transient_retry=False, late_readiness=False,
                          decoder_first=False, provisioning_observer=None,
                          post_failure_status=False, same_stream_retry=False,
-                         provider_readiness=False):
+                         provider_readiness=False, screening=None):
     """Pin identity, start once, compare both readers, then stop once if started."""
     auth = AuthData.load(payload)
     auth_profile = SimpleNamespace(require_auth=lambda: auth)
@@ -227,7 +227,17 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                 raise ValueError("STREAM_ACTION_REJECTED")
             if provisioning_observer is not None:
                 provisioning_observer(hashlib.sha256(url.encode("utf-8")).digest())
-            if same_stream_retry:
+            if screening is not None:
+                from hls_screening import observe
+                arm, trial = screening
+                original_decoder = extract_jpeg if decoder is None else decoder
+                def decoder(address, *, calibration):
+                    observe(address,arm,provisioning,
+                        python_get=direct_playlist_get if direct_get is None else direct_get,
+                        clock=time.monotonic if monotonic is None else monotonic,
+                        pause=time.sleep if sleeper is None else sleeper,report=trial)
+                    return original_decoder(address,calibration=calibration)
+            elif same_stream_retry:
                 original_decoder = extract_jpeg if decoder is None else decoder
                 def recovery(address, **kwargs):
                     return provider_playlist_recovery(
@@ -774,6 +784,18 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
     evidence = {}
     previous_digest = None
     attempt = 1
+    # Claim inside the existing exclusive check_frame capture path. Disabled
+    # unless a finite experiment window is explicitly configured.
+    trial = None
+    if adaptive and capture_impl is None:
+        from hls_screening import claim
+        trial = claim()
+    screen = {}
+    if trial is not None:
+        slot, arm = trial
+        screen = dict(slot=slot, arm=arm.name, http_positive=False,
+                      probes=0, ready_ms=None, last_http=None)
+        print("F41_TRIAL_START slot="+str(slot)+" arm="+arm.name,flush=True)
 
     def observe_address(digest):
         nonlocal previous_digest
@@ -789,7 +811,11 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
             if attempt == 3 and os.environ.get("FREEZER_INTEGRATED_HLS_F20_STATUS", "1") == "1":
                 kwargs["post_failure_status"] = True
         try:
-            if adaptive and attempt == 1:
+            if trial is not None and attempt == 1:
+                kwargs["screening"]=(arm,screen)
+                kwargs["sleeper"]=pause
+                kwargs["monotonic"]=monotonic
+            elif adaptive and attempt == 1:
                 kwargs["same_stream_retry"] = True
                 if capture_impl is None:
                     kwargs["provider_readiness"] = os.environ.get("FREEZER_INTEGRATED_HLS_F40_PROVIDER_READINESS","1")=="1"
@@ -801,6 +827,11 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
             evidence.update({k: result.get(k) for k in (
                 "transport_mode", "https_status", "https_error", "playlist_valid",
                 "ffmpeg_status", "jpeg_valid", "jpeg_bytes", "stream_cleanup_status")})
+            if trial is not None and attempt == 1:
+                screen.update(ffmpeg_status=evidence.get("ffmpeg_status"),
+                    cleanup=evidence.get("stream_cleanup_status"),
+                    jpeg_valid=evidence.get("jpeg_valid") is True)
+                print("F41_TRIAL_RESULT "+json.dumps(screen,separators=(",",":")),flush=True)
 
     print("F22_HISTORICAL_MODE mode="+("ADAPTIVE_DIRECT_DECODER" if adaptive
           else "DIRECT_DECODER_FIXED_SEQUENCE"), flush=True)
@@ -810,7 +841,8 @@ def capture_historical_for_integrated(payload, did, *, sequence_decoder, report,
             sample = _capture_for_integrated_once(
                 payload, did, capture_impl=observed_impl,
                 sequence_decoder=sequence_decoder, direct_fallback=True,
-                profile=1 if adaptive and profile_fallback and attempt==3 else 2)
+                profile=arm.profile if trial is not None and attempt==1 else
+                        (1 if adaptive and profile_fallback and attempt==3 else 2))
         except FrameDecodeError as error:
             recoverable = ("UPSTREAM_NOT_FOUND","UPSTREAM_CONNECTION_FAILED",
                            "UPSTREAM_UNAVAILABLE","UPSTREAM_TIMEOUT") if adaptive else ("UPSTREAM_NOT_FOUND",)
