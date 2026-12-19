@@ -100,6 +100,14 @@ def calibration_sample(data,key,frame_capture=capture,include_image=True,multi_f
                     observe(sample,diagnostics,reference)
         except Exception:
             print("CAPTURE_SHADOW_GEOMETRY_UNAVAILABLE",flush=True)
+    if (multi_frame and freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK"
+            and diagnostics.get("recognition",{}).get("status")!="ADVISORY_CANDIDATE"
+            and os.environ.get("FREEZER_REFLECTION_SHADOW_ROIS")):
+        try:
+            from reflection_shadow import observe as observe_reflection
+            observe_reflection(sample)
+        except Exception:
+            print("CAPTURE_REFLECTION_SHADOW_UNAVAILABLE",flush=True)
     metadata=jpeg_metadata(sample)
     if metadata["status"]=="JPEG_DIMENSIONS_OBSERVED":
         print("CAPTURE_JPEG_DIMENSIONS width="+str(metadata["width"])+" height="+str(metadata["height"])+" bytes="+str(metadata["jpeg_bytes"]),flush=True)
