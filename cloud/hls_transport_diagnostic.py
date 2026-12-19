@@ -116,7 +116,18 @@ def _stop_valid(result, did):
             ("aiid" not in result or (type(result["aiid"]) is int and result["aiid"] == 2)))
 
 
-def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, started):
+def provider_wait_trial_arm(now):
+    # One bounded staging experiment, Dec 19, 12:00–13:00 UTC. Inactive otherwise.
+    start = 1797681600
+    slot = int((now - start) // 300)
+    if not 0 <= slot < 12:
+        return None
+    # Each consecutive pair includes one of each arm, with order flipped each pair.
+    return "WAIT15" if slot % 4 in (1, 2) else "CONTROL"
+
+
+def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, started,
+                               trial_arm=None):
     """After a rapid decoder 404, observe the active stream and check the
     original HTTPS playlist at most twice before admitting another decode.
     No signed URLs, response bodies or credentials are logged.
@@ -127,12 +138,17 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
     print("F40_ACTIVE_STREAM_STATE status="+state,flush=True)
     # Bound the time for admitting the next decode, not its own timeout.
     last_reason="UPSTREAM_NOT_FOUND"
-    for index,delay in enumerate((1.5,3.0),1):
-        remaining=8-(clock()-started)
+    extended = trial_arm == "WAIT15"
+    budget = 15.0 if extended else 8.0
+    steps = (2., 5., 10., 14.) if extended else (1.5, 3.0)
+    for index,step in enumerate(steps,1):
+        delay = max(0., step-(clock()-started)) if extended else step
+        remaining=budget-(clock()-started)
         if remaining<=delay+.5:
             break
-        pause(delay)
-        remaining=8-(clock()-started)
+        if delay:
+            pause(delay)
+        remaining=budget-(clock()-started)
         if remaining<=.5:
             break
         direct=direct_get(url,monotonic=clock,timeout=min(2.,remaining))
@@ -141,6 +157,10 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
         valid=direct.get("playlist_valid") is True
         label=str(code) if type(code) is int and 100<=code<=599 else "UNKNOWN"
         kind=error if error in ("TLS_ERROR","TIMEOUT","HTTP_PROTOCOL_ERROR","NETWORK_ERROR") else "NONE" if error is None else "UNKNOWN"
+        if trial_arm is not None:
+            print("WAIT15_PROBE arm="+trial_arm+" elapsed_ms="+
+                  str(round((clock()-started)*1000))+" http="+label+
+                  " valid="+str(int(valid)),flush=True)
         print("F40_PLAYLIST_READINESS probe="+str(index)+" http="+label+
               " valid="+str(int(valid))+" error="+kind,flush=True)
         if code in (401,403):
@@ -150,7 +170,7 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
         if error=="TLS_ERROR":
             raise FrameDecodeError("STREAM_PROBE_FAILED")
         if code==200 and valid and error is None:
-            if clock()-started<8:
+            if clock()-started<budget:
                 print("F40_PROVIDER_READY",flush=True)
                 return
             last_reason="UPSTREAM_TIMEOUT"
@@ -160,7 +180,7 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
         if not playlist_retryable(direct,True):
             raise FrameDecodeError("STREAM_PROBE_FAILED")
         last_reason=integrated_playlist_failure(direct,True)
-        if clock()-started>=8:
+        if clock()-started>=budget:
             break
     print("F40_PROVIDER_NOT_READY reason="+last_reason,flush=True)
     raise FrameDecodeError(last_reason)
@@ -239,11 +259,14 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                     return original_decoder(address,calibration=calibration)
             elif same_stream_retry:
                 original_decoder = extract_jpeg if decoder is None else decoder
+                trial_arm = provider_wait_trial_arm(time.time()) if provider_readiness else None
+                if trial_arm is not None:
+                    print("WAIT15_ARM "+trial_arm,flush=True)
                 def recovery(address, **kwargs):
                     return provider_playlist_recovery(
                         address,status_reader=lambda:_read_stream_status(session,did),
                         direct_get=direct_playlist_get if direct_get is None else direct_get,
-                        **kwargs)
+                        trial_arm=trial_arm, **kwargs)
                 def decoder(address, *, calibration):
                     return decode_with_readiness(
                         address, calibration=calibration, decoder=original_decoder,
