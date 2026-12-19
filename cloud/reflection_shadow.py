@@ -1,0 +1,98 @@
+"""Opt-in diagnostic for an enrolled reflection, never an accepted reading."""
+import json
+import os
+import subprocess
+
+import numpy as np
+
+from capture_metadata import jpeg_metadata
+from digit_candidate import PATTERNS
+
+# Samples lie on each of the seven segments of a normalized digit.
+POINTS = ((.5,.13),(.8,.30),(.8,.71),(.5,.86),(.20,.71),(.20,.30),(.5,.5))
+GUARDS = ((.5,.30),(.5,.70))
+MASKS = {p: i for i, p in enumerate(PATTERNS)}
+
+
+def _level(a, x, y, rx=.08, ry=.07):
+    h, w = a.shape
+    cx, cy = round(x*w), round(y*h)
+    dx, dy = max(1, round(rx*w)), max(1, round(ry*h))
+    return float(np.median(a[cy-dy:cy+dy+1, cx-dx:cx+dx+1]))
+
+
+def _crop(rgb, box, minimum):
+    if (not isinstance(box, list) or len(box) != 4
+            or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in box)):
+        raise ValueError('ROI_INVALID')
+    x,y,X,Y = box
+    h,w,_ = rgb.shape
+    x,X,y,Y = round(x*w),round(X*w),round(y*h),round(Y*h)
+    if X-x < minimum or Y-y < minimum or X-x > .2*w or Y-y > .35*h:
+        raise ValueError('ROI_SIZE')
+    r,g,b = rgb[y:Y,x:X,:].astype(np.int16).transpose(2,0,1)
+    return (r - np.maximum(g,b))[:,::-1]
+
+
+def inspect(rgb, boxes):
+    """Boxes in camera order: reflected units, reflected tens, then reflected sign."""
+    reject = {'status':'REFLECTION_UNCERTAIN','candidate':None,'validated':False}
+    if (not isinstance(rgb,np.ndarray) or rgb.ndim!=3 or rgb.shape[2]!=3
+            or rgb.dtype!=np.uint8 or not isinstance(boxes,list) or len(boxes)!=3):
+        return reject
+    # Require nonoverlapping, explicitly enrolled geometry, never a whole-frame hunt.
+    try:
+        units,tens,sign = [_crop(rgb,b,m) for b,m in zip(boxes,(20,20,12))]
+        if not boxes[0][2] <= boxes[1][0] <= boxes[1][2] <= boxes[2][0]:
+            return reject
+    except (ValueError,TypeError):
+        return reject
+    if (_level(sign,.5,.5,.17,.11) < 36
+            or max(_level(sign,.5,y,.17,.08) for y in (.15,.85)) > 29):
+        return reject
+    digits=[]
+    for a in (tens,units):
+        levels = [_level(a,*xy) for xy in POINTS]
+        # Each bit must be clear under adjacent thresholds. Reject a red blob even
+        # if all seven segments otherwise resemble 8.
+        lo = max(14.,np.percentile(a,10)+12.)
+        hi = max(lo+7.,float(np.percentile(a,95))*.47)
+        if max(levels)<max(31,hi) or any(lo<v<hi for v in levels):
+            return reject
+        mask = ''.join('1' if v>=hi else '0' for v in levels)
+        # Allow diffuse halo but require the holes to be dimmer than lit segments.
+        guard = max(_level(a,*xy,.05,.05) for xy in GUARDS)
+        if guard > min(v for v in levels if v>=hi)-4:
+            return reject
+        d=MASKS.get(mask)
+        if d is None:
+            return reject
+        digits.append(d)
+    value = 10*digits[0]+digits[1]
+    if not value:
+        return reject
+    return {'status':'REFLECTION_CANDIDATE','candidate':-value,'validated':False}
+
+
+def observe(jpeg, config=None):
+    config = os.environ if config is None else config
+    raw = config.get('FREEZER_REFLECTION_SHADOW_ROIS')
+    if not raw or len(raw)>320:
+        return
+    status='REFLECTION_UNCERTAIN'
+    try:
+        import imageio_ffmpeg
+        m=jpeg_metadata(jpeg)
+        if (m.get('status'), m.get('width'), m.get('height')) != ('JPEG_DIMENSIONS_OBSERVED',640,360):
+            return
+        decoded=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-nostdin','-loglevel','error',
+            '-threads','1','-i','pipe:0','-frames:v','1','-threads','1',
+            '-pix_fmt','rgb24','-f','rawvideo','pipe:1'],
+            input=jpeg,capture_output=True,timeout=2,check=False)
+        if decoded.returncode==0 and len(decoded.stdout)==640*360*3:
+            rgb=np.frombuffer(decoded.stdout,dtype=np.uint8).reshape(360,640,3)
+            status=inspect(rgb,json.loads(raw))['status']
+    except Exception:
+        pass
+    # No numeric temperature, pixels, or ROI settings in service logs.
+    print('CAPTURE_REFLECTION_SHADOW status='+status,flush=True)
