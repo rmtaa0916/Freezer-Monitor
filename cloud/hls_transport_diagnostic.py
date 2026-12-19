@@ -260,6 +260,11 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
             elif same_stream_retry:
                 original_decoder = extract_jpeg if decoder is None else decoder
                 trial_arm = provider_wait_trial_arm(time.time()) if provider_readiness else None
+                if trial_arm == "WAIT15" and provisioning.get("expiration_state") != "UNVERIFIED":
+                    ttl = provisioning.get("expiration_remaining_s")
+                    if not (provisioning.get("expiration_state") == "READY"
+                            and type(ttl) is int and ttl > 15 + GUARD_SECONDS):
+                        trial_arm = None
                 if trial_arm is not None:
                     print("WAIT15_ARM "+trial_arm,flush=True)
                 def recovery(address, **kwargs):
