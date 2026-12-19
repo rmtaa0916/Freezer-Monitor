@@ -12,6 +12,33 @@ from digit_candidate import PATTERNS
 POINTS = ((.5,.13),(.8,.30),(.8,.71),(.5,.86),(.20,.71),(.20,.30),(.5,.5))
 GUARDS = ((.5,.30),(.5,.70))
 MASKS = {p: i for i, p in enumerate(PATTERNS)}
+# Guard, enclosed segments, and interior band for each digit half.
+HOLES = ((GUARDS[0], (0, 1, 5, 6), (.27, .42)),
+         (GUARDS[1], (2, 3, 4, 6), (.62, .77)))
+
+
+def _local_hole_contrast(a, band):
+    """Compare an interior valley to both neighboring lit strokes."""
+    h, w = a.shape
+    row = a[round(h*band[0]):round(h*band[1])]
+    middle = np.percentile(row[:, round(w*.34):round(w*.66)], 25)
+    left = np.percentile(row[:, round(w*.14):round(w*.31)], 75)
+    right = np.percentile(row[:, round(w*.69):round(w*.86)], 75)
+    return min(left, right) - middle
+
+
+def _holes_visible(a, mask, weakest_lit):
+    for (x,y), segments, band in HOLES:
+        if _level(a,x,y,.05,.05) <= weakest_lit-4:
+            continue
+        # The fallback is only for an enclosed segment shape. Uniform bloom
+        # fails because there must be contrast against both sides of the hole.
+        if not all(mask[index]=='1' for index in segments):
+            return False
+        if _local_hole_contrast(a, band) < 6:
+            return False
+    return True
+
 
 
 def _level(a, x, y, rx=.08, ry=.07):
@@ -61,8 +88,7 @@ def inspect(rgb, boxes):
             return reject
         mask = ''.join('1' if v>=hi else '0' for v in levels)
         # Allow diffuse halo but require the holes to be dimmer than lit segments.
-        guard = max(_level(a,*xy,.05,.05) for xy in GUARDS)
-        if guard > min(v for v in levels if v>=hi)-4:
+        if not _holes_visible(a,mask,min(v for v in levels if v>=hi)):
             return reject
         d=MASKS.get(mask)
         if d is None:

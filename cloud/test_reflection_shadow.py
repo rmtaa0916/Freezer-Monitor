@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import numpy as np
 from digit_candidate import PATTERNS
-from reflection_shadow import POINTS, inspect, observe
+from reflection_shadow import POINTS, _holes_visible, inspect, observe
 
 PIXELS = ((30,120,80,178),(90,120,140,178),(150,130,184,166))
 ROIS = [[x/640,y/360,X/640,Y/360] for x,y,X,Y in PIXELS]
@@ -41,6 +41,19 @@ class ReflectionTests(unittest.TestCase):
         a=_frame(8,0)
         a[:]=a[:,:,:1]
         self.assertIsNone(inspect(a,ROIS)['candidate'])
+
+    def test_enclosed_holes_with_halo_preserve_local_contrast(self):
+        a=np.full((55,46), 45, dtype=np.int16)
+        a[:,6:14]=60
+        a[:,32:40]=59
+        self.assertTrue(_holes_visible(a, PATTERNS[8], 35))
+        # Filled or blurred-together interiors, missing wall, or a mask
+        # without the enclosed shape must not pass the local fallback.
+        self.assertFalse(_holes_visible(np.full_like(a, 60), PATTERNS[8], 35))
+        b=a.copy()
+        b[:,32:40]=46
+        self.assertFalse(_holes_visible(b, PATTERNS[8], 35))
+        self.assertFalse(_holes_visible(a, PATTERNS[5], 35))
 
     def test_unenrolled_geometry_rejected(self):
         a=_frame(8,0)
