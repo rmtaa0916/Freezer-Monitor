@@ -219,6 +219,10 @@ def check_frame(data,key,probe=capture,now=None):
     if not CAPTURE_LOCK.acquire(blocking=False):
         return {"status":"CAPTURE_BUSY","revision":rev,"monitoring_enabled":False,"fresh_frame_verified":False}
     try:
+        if probe is capture:
+            from isolated_rtsp_trial import claim, capture_rtsp
+            if claim(now):
+                probe=capture_rtsp
         result=probe(payload,did)
         return {"status":"JPEG_DECODED","revision":rev,"jpeg_bytes":result["jpeg_bytes"],
                 "fingerprint":result["fingerprint"],"monitoring_enabled":False,"fresh_frame_verified":False}
