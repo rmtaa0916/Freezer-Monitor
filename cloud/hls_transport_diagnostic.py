@@ -186,6 +186,36 @@ def provider_playlist_recovery(url, *, status_reader, direct_get, clock, pause, 
     raise FrameDecodeError(last_reason)
 
 
+def manifest_order_trial_arm(now):
+    # 22:00–23:00 Manila, Dec 19. Inactive outside this window.
+    start=1797688800
+    slot=int((now-start)//300)
+    if not 0<=slot<12:
+        return None
+    return "MANIFEST_FIRST" if slot%4 in (1,2) else "DECODER_FIRST"
+
+
+def observe_initial_manifest(url, *, direct_get, clock):
+    """One bounded check on an already admitted provider URL; never log it."""
+    t0=clock()
+    r=direct_get(url,monotonic=clock,timeout=2.)
+    status=r.get("https_status")
+    err=r.get("https_error")
+    valid=r.get("playlist_valid") is True and err is None
+    label=str(status) if type(status) is int and 100<=status<=599 else "UNKNOWN"
+    kind=err if err in ("TLS_ERROR","TIMEOUT","HTTP_PROTOCOL_ERROR","NETWORK_ERROR") else "NONE" if err is None else "UNKNOWN"
+    print("MANIFEST_AB_PROBE http="+label+" valid="+str(int(valid))+
+          " error="+kind+" elapsed_ms="+str(round((clock()-t0)*1000)),flush=True)
+    if status in (401,403,429):
+        raise FrameDecodeError("UPSTREAM_RATE_LIMIT" if status==429 else "UPSTREAM_ACCESS_REJECTED")
+    if err in ("TLS_ERROR","HTTP_PROTOCOL_ERROR"):
+        raise FrameDecodeError("STREAM_PROBE_FAILED")
+    if status==200 and not valid:
+        raise FrameDecodeError("STREAM_FORMAT_INVALID")
+    if type(status) is int and 300<=status<400:
+        raise FrameDecodeError("STREAM_PROBE_FAILED")
+
+
 def decode_with_readiness(url, *, calibration, decoder, provisioning,
                           monotonic=None, sleeper=None, provider_recovery=None):
     """One bounded same-address decode retry after a rapid, definitive 404.
@@ -273,6 +303,18 @@ def _capture_and_compare(payload, did, profile, result, *, monotonic=None,
                         direct_get=direct_playlist_get if direct_get is None else direct_get,
                         trial_arm=trial_arm, **kwargs)
                 def decoder(address, *, calibration):
+                    arm=manifest_order_trial_arm(time.time()) if provider_readiness else None
+                    if arm is not None:
+                        print("MANIFEST_AB_ARM "+arm,flush=True)
+                    if arm=="MANIFEST_FIRST":
+                        ttl=provisioning.get("expiration_remaining_s")
+                        state=provisioning.get("expiration_state")
+                        if state=="UNVERIFIED" or (state=="READY" and type(ttl) is int and ttl>15+GUARD_SECONDS):
+                            observe_initial_manifest(address,
+                                direct_get=direct_playlist_get if direct_get is None else direct_get,
+                                clock=time.monotonic if monotonic is None else monotonic)
+                        else:
+                            print("MANIFEST_AB_PROBE_SKIPPED_EXPIRY",flush=True)
                     return decode_with_readiness(
                         address, calibration=calibration, decoder=original_decoder,
                         provisioning=provisioning, monotonic=monotonic, sleeper=sleeper,
