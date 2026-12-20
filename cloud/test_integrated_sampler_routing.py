@@ -21,7 +21,10 @@ class IntegratedSamplerRoutingTests(unittest.TestCase):
             self.assertTrue(CAPTURE_LOCK.locked())
             self.assertIs(decoder,expected)
             calls.append(decoder)
-            if retry and len(calls)==1:raise FrameDecodeError('UPSTREAM_NOT_FOUND')
+            if retry and len(calls)==1:
+                error=FrameDecodeError('UPSTREAM_NOT_FOUND')
+                error.cleanup_confirmed=True
+                raise error
             return self.frame
         with patch.dict(os.environ,config,clear=True),patch('calibration_capture.capture',side_effect=capture),patch('calibration_capture.time.sleep'),patch('calibration_capture.diagnose',return_value={'status':'CALIBRATION_ONLY','clock_candidate':None}):
             r=integrated_check(dict(self.data,include_snapshot=True),self.key)

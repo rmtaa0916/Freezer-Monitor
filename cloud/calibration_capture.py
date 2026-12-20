@@ -176,6 +176,9 @@ def capture_with_404_retry(payload,did,decoder,report,capture_fn=None,pause=None
             # Do not replay ambiguous cloud actions, auth errors or rate limits.
             if error.reason!="UPSTREAM_NOT_FOUND" or attempt==3:
                 raise
+            if error.cleanup_confirmed is not True:
+                print("INTEGRATED_CAPTURE_RETRY_BLOCKED cleanup=UNCONFIRMED",flush=True)
+                raise
             delay=(3,7)[attempt-1]
             if monotonic()-started+delay>=20:
                 report["status"]="RETRY_BUDGET_EXHAUSTED"

@@ -1,3 +1,9 @@
+def confirmed_404():
+    from live_frame_check import FrameDecodeError
+    error=FrameDecodeError("UPSTREAM_NOT_FOUND")
+    error.cleanup_confirmed=True
+    return error
+
 import base64
 import json
 import time
@@ -106,15 +112,26 @@ class IntegratedRetryTests(unittest.TestCase):
 
     def test_transient_404_fresh_capture_once(self):
         from live_frame_check import FrameDecodeError
-        fn=Mock(side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),self.frame])
+        fn=Mock(side_effect=[confirmed_404(),self.frame])
         self.assertEqual(self.invoke(fn),self.frame)
         self.assertEqual(fn.call_count,2)
         self.pause.assert_called_once_with(3)
         self.assertEqual(self.report,{"attempts":2,"status":"RETRY_SUCCEEDED"})
 
+    def test_unconfirmed_404_never_opens_another_session(self):
+        from live_frame_check import FrameDecodeError
+        for state in (None,False):
+            with self.subTest(cleanup=state):
+                error=FrameDecodeError("UPSTREAM_NOT_FOUND")
+                error.cleanup_confirmed=state
+                fn=Mock(side_effect=error)
+                with self.assertRaises(FrameDecodeError): self.invoke(fn)
+                self.assertEqual(fn.call_count,1)
+                self.pause.assert_not_called()
+
     def test_repeated_404_stops(self):
         from live_frame_check import FrameDecodeError
-        fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
+        fn=Mock(side_effect=confirmed_404())
         with self.assertRaises(FrameDecodeError): self.invoke(fn)
         self.assertEqual(fn.call_count,3)
         self.assertEqual(self.report,{"attempts":3,"status":"RETRY_FAILED"})
@@ -122,7 +139,7 @@ class IntegratedRetryTests(unittest.TestCase):
 
     def test_third_attempt_recovers(self):
         from live_frame_check import FrameDecodeError
-        fn=Mock(side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),FrameDecodeError("UPSTREAM_NOT_FOUND"),self.frame])
+        fn=Mock(side_effect=[confirmed_404(),confirmed_404(),self.frame])
         self.assertEqual(self.invoke(fn),self.frame)
         self.assertEqual(fn.call_count,3)
         self.assertEqual(self.report,{"attempts":3,"status":"RETRY_SUCCEEDED"})
@@ -149,7 +166,7 @@ class IntegratedRetryTests(unittest.TestCase):
     def test_budget_prevents_second_capture(self):
         from live_frame_check import FrameDecodeError
         self.clock.side_effect=[0,19]
-        fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
+        fn=Mock(side_effect=confirmed_404())
         with self.assertRaises(FrameDecodeError): self.invoke(fn)
         self.assertEqual(fn.call_count,1)
         self.pause.assert_not_called()
@@ -158,14 +175,14 @@ class IntegratedRetryTests(unittest.TestCase):
     def test_budget_rechecked_after_wait(self):
         from live_frame_check import FrameDecodeError
         self.clock.side_effect=[0,2,21]
-        fn=Mock(side_effect=FrameDecodeError("UPSTREAM_NOT_FOUND"))
+        fn=Mock(side_effect=confirmed_404())
         with self.assertRaises(FrameDecodeError): self.invoke(fn)
         self.assertEqual(fn.call_count,1)
         self.pause.assert_called_once_with(3)
 
     def test_second_error_not_masked(self):
         from live_frame_check import FrameDecodeError
-        fn=Mock(side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),FrameDecodeError("UPSTREAM_RATE_LIMIT")])
+        fn=Mock(side_effect=[confirmed_404(),FrameDecodeError("UPSTREAM_RATE_LIMIT")])
         with self.assertRaises(FrameDecodeError) as err: self.invoke(fn)
         self.assertEqual(err.exception.reason,"UPSTREAM_RATE_LIMIT")
         self.assertEqual(fn.call_count,2)
@@ -181,7 +198,7 @@ class IntegratedRetryTests(unittest.TestCase):
         def probe(*args,**kwargs):
             self.assertTrue(CAPTURE_LOCK.locked())
             attempts.append(1)
-            if len(attempts)==1: raise FrameDecodeError("UPSTREAM_NOT_FOUND")
+            if len(attempts)==1: raise confirmed_404()
             return self.frame
         with patch("calibration_capture.capture",side_effect=probe),patch("calibration_capture.time.sleep"),patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
             r=integrated_check(data,key)
@@ -258,7 +275,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
         fn.assert_not_called()
     def test_retry_snapshot_is_second_frame(self):
         from live_frame_check import FrameDecodeError
-        with patch("calibration_capture.capture",side_effect=[FrameDecodeError("UPSTREAM_NOT_FOUND"),self.frame]) as fn,patch("calibration_capture.time.sleep"),patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
+        with patch("calibration_capture.capture",side_effect=[confirmed_404(),self.frame]) as fn,patch("calibration_capture.time.sleep"),patch("calibration_capture.diagnose",return_value={"status":"CALIBRATION_ONLY","clock_candidate":None}):
             result=integrated_check(dict(self.data,include_snapshot=True),self.key)
         self.assertEqual(base64.b64decode(result["image_b64"]),self.frame)
         self.assertEqual(result["capture_retry"]["status"],"RETRY_SUCCEEDED")

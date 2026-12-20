@@ -109,6 +109,21 @@ class FrameCheckTests(unittest.TestCase):
             self.assertEqual(capture(self.payload,"123",decoder=lambda u:u),URL)
         self.assertEqual([(c.args[1],c.args[2],c.args[3]) for c in api2.call_action.call_args_list],[(7,2,[]),(7,1,[2]),(7,2,[])])
 
+    def test_decoder_error_carries_cleanup_confirmation(self):
+        from live_frame_check import FrameDecodeError
+        inv=({"123":{"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}},{"123"})
+        for a,b in (({"code":0,"out":[]},True),({"code":1},False),(OSError("mock stop failure"),False)):
+            with self.subTest(confirmed=b):
+                api=Mock()
+                api.call_action.side_effect=[{"code":0,"out":[URL],"did":"123"},a]
+                e=FrameDecodeError("UPSTREAM_NOT_FOUND")
+                with patch("live_frame_check.CaptureSession"),patch("live_frame_check.CloudApi",return_value=api),patch("live_frame_check.candidate_inventory",return_value=inv),patch.dict(os.environ,{"FREEZER_HLS_STOP_BEFORE_START":"0"}):
+                    with self.assertRaises(FrameDecodeError) as raised:
+                        capture(self.payload,"123",decoder=Mock(side_effect=e))
+                self.assertIs(raised.exception,e)
+                self.assertIs(e.cleanup_confirmed,b)
+                self.assertEqual(api.call_action.call_count,2)
+
     def test_trusted_hls_rejects_empty_userinfo_and_del(self):
         for bad in ("https://@livestreaming.io.mi.com/test.m3u8","https://livestreaming.io.mi.com/test.m3u8\x7f","https://livestreaming.io.mi.com/test.m3u8 "):
             with self.assertRaises(ValueError): trusted_hls({"code":0,"out":[bad]})

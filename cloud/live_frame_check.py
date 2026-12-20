@@ -90,6 +90,7 @@ class FrameDecodeError(ValueError):
         super().__init__("FRAME_DECODE_FAILED")
         self.reason=reason
         self.stage=stage
+        self.cleanup_confirmed=None
 
 def decoder_404_stage(stderr):
     """Classify which HLS resource returned 404 without retaining signed URLs."""
@@ -230,12 +231,16 @@ def capture(payload,did,decoder=extract_frame):
             session.pre_stop_confirmed=True
             print("CAPTURE_PRE_STOP=STOP_CONFIRMED",flush=True)
         start_called=False
+        decode_error=None
         try:
             start_called=True
             result=api.call_action(did,7,1,[2])
             if not isinstance(result,dict) or str(result.get("did",did))!=did:
                 raise ValueError("TARGET_IDENTITY_MISMATCH")
             return decoder(trusted_hls(result))
+        except FrameDecodeError as error:
+            decode_error=error
+            raise
         finally:
             if start_called:
                 try:
@@ -243,6 +248,8 @@ def capture(payload,did,decoder=extract_frame):
                     status="STOP_CONFIRMED" if _stop_result_valid(cleaned,did) else "STOP_REJECTED"
                 except Exception:
                     status="STOP_FAILED"
+                if decode_error is not None:
+                    decode_error.cleanup_confirmed=status=="STOP_CONFIRMED"
                 print("CAPTURE_STREAM_CLEANUP="+status,flush=True)
 
 def check_frame(data,key,probe=capture,now=None):
