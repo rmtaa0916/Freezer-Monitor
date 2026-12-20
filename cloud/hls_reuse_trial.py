@@ -19,14 +19,14 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797746524"
+MANUAL_STAGING_PILOT_END = "1797748132"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 2
 MANUAL_WINDOW_MAX_SECONDS = 1500
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
 TRIAL_START = 1797740508
 TRIAL_END = 1797740910
-HOLD_SECONDS = 245
+HOLD_SECONDS = 25
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
 # Scheduled starts have been observed at minute :03/:08. Reserve :03+:45
@@ -197,7 +197,7 @@ class Trial:
         first_attempt_success=False
         starts=0
         uncertain=False
-        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" else 1
+        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" and not record.get("paired_state_probe") else 1
         try:
             while not self.cancel.is_set() and attempt<limit:
                 attempt+=1
