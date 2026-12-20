@@ -14,6 +14,7 @@ from calibration_capture import (calibration_sample, enroll_alignment, integrate
 from session_renewal import renew_if_due
 from request_receipts import RequestReceipts
 from ha_shadow import HomeAssistantFrameCache
+from playlist_probe import run as check_same_playlist
 
 RECEIPTS = RequestReceipts()
 HA_SHADOW_RECEIPTS = RequestReceipts()
@@ -29,6 +30,7 @@ INTEGRATED_CHECK = '/v1/camera/integrated-check'
 INTEGRATED_RECEIPT = '/v1/camera/integrated-receipt'
 SESSION_RENEWAL = '/v1/session/renew-if-due'
 HA_SHADOW_FRAME = '/v1/camera/ha-shadow-frame'
+HLS_PLAYLIST_PROBE = '/v1/camera/staging-playlist-probe'
 
 def login_enabled():
     return os.environ.get('FREEZER_CLOUD_LOGIN_ENABLED') == '1'
@@ -83,10 +85,10 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL, HA_SHADOW_FRAME):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL, HA_SHADOW_FRAME, HLS_PLAYLIST_PROBE):
             self.respond(404,{"status":"NOT_FOUND"})
             return
-        if self.path == HA_SHADOW_FRAME and (
+        if self.path in (HA_SHADOW_FRAME, HLS_PLAYLIST_PROBE) and (
                 os.environ.get('FREEZER_CALIBRATION_ENABLED') != '1' or
                 os.environ.get('FREEZER_HA_SHADOW_ENABLED') != '1'):
             self.respond(404,{"status":"NOT_FOUND"})
@@ -103,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         token,key=config
         auth_headers=self.headers.get_all("Authorization") or []
-        auth_token=os.environ.get('FREEZER_HA_SHADOW_API_TOKEN','') if self.path==HA_SHADOW_FRAME else token
+        auth_token=os.environ.get('FREEZER_HA_SHADOW_API_TOKEN','') if self.path in (HA_SHADOW_FRAME, HLS_PLAYLIST_PROBE) else token
         if len(auth_headers)!=1 or not authorized(auth_headers[0],auth_token):
             self.respond(401,{"status":"UNAUTHORIZED"})
             return
@@ -117,7 +119,8 @@ class Handler(BaseHTTPRequestHandler):
             size=int(cl_headers[0])
             limit=(1600000 if self.path==HA_SHADOW_FRAME else
                    360000 if self.path == ALIGNMENT_REFERENCE else
-                   (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK) else MAX_BODY))
+                   (13000 if self.path == HLS_PLAYLIST_PROBE else
+                   (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK) else MAX_BODY)))
             if not 1<=size<=limit:
                 raise ValueError()
             body=self.rfile.read(size)
@@ -131,6 +134,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError()
                 if self.path == SESSION_RENEWAL:
                     result=renew_if_due(data,key,allow_refresh=os.environ.get('FREEZER_SESSION_RENEWAL_ENABLED')=='1')
+                elif self.path == HLS_PLAYLIST_PROBE:
+                    result=check_same_playlist(data)
                 elif self.path == HA_SHADOW_FRAME:
                     rid_headers=self.headers.get_all('X-Freezer-Request-Id') or []
                     if len(rid_headers)!=1:raise ValueError('REQUEST_ID_REQUIRED')
