@@ -20,8 +20,8 @@ from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
-TRIAL_START = 1797733500
-TRIAL_END = 1797734845
+TRIAL_START = 1797735528
+TRIAL_END = 1797735737
 HOLD_SECONDS = 120
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
@@ -45,8 +45,8 @@ def safe_slot(now):
     return slot if ADMIT_FIRST <= now-slot*300 <= ADMIT_LAST else None
 
 def arm(slot):
-    # Interleaved ABBA; same start window, identical first-request entry point.
-    return "REUSE" if (slot - TRIAL_START//300) % 4 in (1, 2) else "BASELINE"
+    # This single authorized slot tests one owner and three external reads.
+    return "REUSE"
 
 def event(kind, slot, mode, **metrics):
     # All callers supply fixed/numeric telemetry only. Never include URL,
@@ -97,7 +97,8 @@ class Trial:
                 decoder=record.get("decoder")
                 frame=decoder.latest(max_age=STALE_SECONDS,require_live=True) if decoder is not None else None
                 if frame is not None and 4<=len(frame.jpeg)<=1000000:
-                    event("SAMPLE",record["slot"],record["mode"],status="FRESH",age_seconds=round(frame.age(),3))
+                    event("SAMPLE",record["slot"],record["mode"],status="FRESH",age_seconds=round(frame.age(),3),
+                          frame_sequence=frame.sequence, frame_pts_seconds=round(frame.pts,3))
                     return response(rev,"JPEG_DECODED",frame.jpeg)
                 event("SAMPLE",record["slot"],record["mode"],status=(
                     "BASELINE_CLOSED_REQUIRES_NEW_START" if record["mode"]=="BASELINE" else
@@ -150,7 +151,7 @@ class Trial:
         starts=0
         uncertain=False
         try:
-            while not self.cancel.is_set() and attempt<2:
+            while not self.cancel.is_set() and attempt<1:
                 attempt+=1
                 result=self._attempt(record,payload,did,attempt)
                 if result["start_requests"]:

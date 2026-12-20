@@ -21,12 +21,12 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(h.safe_slot(260),0)
         self.assertIsNone(h.safe_slot(261))
         with patch.object(h,"TRIAL_START",0):
-            self.assertEqual([h.arm(i) for i in range(4)],["BASELINE","REUSE","REUSE","BASELINE"])
+            self.assertEqual([h.arm(i) for i in range(4)],["REUSE"]*4)
     def test_existing_scope_samples_without_new_worker(self):
         t=h.Trial()
         jpeg=b"\xff\xd8hello\xff\xd9"
         d=MagicMock()
-        d.latest.return_value=SimpleNamespace(jpeg=jpeg,age=lambda:1.0)
+        d.latest.return_value=SimpleNamespace(jpeg=jpeg,age=lambda:1.0,sequence=7,pts=3.5)
         t.current=dict(scope=b"same",slot=1,mode="REUSE",end=800,decoder=d)
         with patch.object(h,"auth_request",return_value=({}, "123", 7,b"same")),patch.object(h.time,"time",return_value=600),patch.object(h,"event"):
             result=t.request({},b"key")
