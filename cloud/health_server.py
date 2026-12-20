@@ -23,6 +23,7 @@ LOGIN_BEGIN = '/v1/cloud-login/begin'
 LOGIN_FINISH = '/v1/cloud-login/finish'
 CAMERA_CHECK = '/v1/camera/check'
 FRAME_CHECK = '/v1/camera/frame-check'
+FRAME_SAMPLE_ONLY = '/v1/camera/frame-sample-only'
 CALIBRATION = '/v1/camera/calibration'
 ALIGNMENT_REFERENCE = '/v1/camera/alignment-reference'
 INTEGRATED_CHECK = '/v1/camera/integrated-check'
@@ -85,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL,SOURCE_QUALITY,SOURCE_QUALITY_RECEIPT,HLS_TRANSPORT_DIAGNOSTIC,HLS_TRANSPORT_RECEIPT):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, FRAME_SAMPLE_ONLY, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL,SOURCE_QUALITY,SOURCE_QUALITY_RECEIPT,HLS_TRANSPORT_DIAGNOSTIC,HLS_TRANSPORT_RECEIPT):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path in (LOGIN_BEGIN, LOGIN_FINISH) and not login_enabled():
@@ -105,6 +106,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(404,{'status':'NOT_FOUND'})
                 return
         if self.path in (CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT) and os.environ.get('FREEZER_CALIBRATION_ENABLED') != '1':
+            self.respond(404,{"status":"NOT_FOUND"})
+            return
+        if self.path == FRAME_SAMPLE_ONLY and (
+            os.environ.get("FREEZER_FRAME_SAMPLE_PILOT") != "1" or not reuse_trial_enabled()
+        ):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         config=staging_config()
@@ -178,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
                     result=enroll_alignment(data)
                 elif self.path == CALIBRATION:
                     result=calibration_sample(data,key)
+                elif self.path == FRAME_SAMPLE_ONLY:
+                    result=TRIAL.sample_only(data,key)
                 elif self.path == FRAME_CHECK:
                     result=TRIAL.request(data,key) if reuse_trial_enabled() else check_frame(data,key)
                 elif self.path == CAMERA_CHECK:
@@ -191,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError()
         except (ValueError,OSError):
-            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED",SOURCE_QUALITY:'SOURCE_QUALITY_REJECTED',SOURCE_QUALITY_RECEIPT:'REQUEST_LOOKUP_REJECTED',HLS_TRANSPORT_DIAGNOSTIC:'HLS_TRANSPORT_REJECTED',HLS_TRANSPORT_RECEIPT:'REQUEST_LOOKUP_REJECTED'}.get(self.path,"CLOUD_LOGIN_REJECTED")})
+            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",FRAME_SAMPLE_ONLY:"FRAME_SAMPLE_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED",SOURCE_QUALITY:'SOURCE_QUALITY_REJECTED',SOURCE_QUALITY_RECEIPT:'REQUEST_LOOKUP_REJECTED',HLS_TRANSPORT_DIAGNOSTIC:'HLS_TRANSPORT_REJECTED',HLS_TRANSPORT_RECEIPT:'REQUEST_LOOKUP_REJECTED'}.get(self.path,"CLOUD_LOGIN_REJECTED")})
             return
         self.respond(200,result)
     def log_message(self, fmt, *args):

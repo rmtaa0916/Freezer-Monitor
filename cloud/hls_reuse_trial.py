@@ -142,6 +142,23 @@ class Trial:
         # reports CAPTURE_BUSY while starting. Later samples may return fresh.
         return response(rev)
 
+    def sample_only(self,data,key):
+        """Read the owner's volatile slot; cannot admit work or contact Xiaomi."""
+        _,_,rev,scope=auth_request(data,key)
+        with self.mutex:
+            record=self.current
+            if (self.blocked or self.cancel.is_set() or record is None or
+                time.time()>=record["end"] or record["scope"]!=scope):
+                return response(rev,"NO_ACTIVE_SESSION")
+            decoder=record.get("decoder")
+            if decoder is None:
+                return response(rev,"NOT_READY")
+            frame=decoder.latest(max_age=STALE_SECONDS,require_live=True)
+            if frame is None or not 4<=len(frame.jpeg)<=1000000:
+                return response(rev,"STALE_OR_NOT_READY")
+            return dict(response(rev,"FRESH_FRAME"),frame_age_seconds=round(frame.age(),3),
+                        frame_sequence=frame.sequence,frame_pts_seconds=round(frame.pts,3))
+
     def _own(self,record,payload,did):
         started=time.monotonic()
         slot,mode=record["slot"],record["mode"]
