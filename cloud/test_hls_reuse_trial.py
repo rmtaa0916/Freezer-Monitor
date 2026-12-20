@@ -16,10 +16,12 @@ class TrialTests(unittest.TestCase):
             self.assertFalse(h.enabled(dict(cfg,RENDER_SERVICE_ID="other"),150))
             self.assertFalse(h.enabled(dict(cfg,FREEZER_HLS_TRANSPORT_DIAGNOSTIC_ENABLED="0"),150))
     def test_safe_window_and_order(self):
-        self.assertIsNone(h.safe_slot(239))
-        self.assertEqual(h.safe_slot(240),0)
-        self.assertEqual(h.safe_slot(260),0)
-        self.assertIsNone(h.safe_slot(261))
+        with patch.object(h,"TRIAL_START",0):
+            self.assertIsNone(h.safe_slot(239))
+            self.assertEqual(h.safe_slot(240),0)
+            self.assertEqual(h.safe_slot(260),0)
+            self.assertIsNone(h.safe_slot(261))
+            self.assertIsNone(h.safe_slot(540))
         with patch.object(h,"TRIAL_START",0):
             self.assertEqual([h.arm(i) for i in range(4)],["REUSE"]*4)
     def test_existing_scope_samples_without_new_worker(self):
