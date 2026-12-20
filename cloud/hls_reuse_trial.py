@@ -20,8 +20,8 @@ from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
-TRIAL_START = 1797740028
-TRIAL_END = 1797740430
+TRIAL_START = 1797740508
+TRIAL_END = 1797740910
 HOLD_SECONDS = 315
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
