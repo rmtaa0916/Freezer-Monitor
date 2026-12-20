@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
                         if os.environ.get('FREEZER_HA_SHADOW_ENABLED')!='1':
                             self.respond(503,{"status":"HA_SOURCE_NOT_CONFIGURED"})
                             return
-                        run_integrated=lambda:integrated_check_from_home_assistant(data,key,HA_SHADOW_CACHE)
+                        run_integrated=lambda:integrated_check_from_home_assistant(data,key,HA_SHADOW_CACHE,wait_seconds=20)
                     else:
                         run_integrated=lambda:integrated_check(data,key)
                     rid_headers=self.headers.get_all('X-Freezer-Request-Id') or []

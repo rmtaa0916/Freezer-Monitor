@@ -26,7 +26,10 @@ CONFIG = pathlib.Path.home() / ".config" / "freezer-monitor" / "ha-shadow.json"
 LOG = pathlib.Path.home() / ".config" / "freezer-monitor" / "ha-shadow.jsonl"
 MAX_JPEG = 1_000_000
 MAX_HLS_BODY = 8_000_000
-INTERVAL = 300
+# The Apps Script monitor also runs every five minutes. Poll often enough that
+# Render's two-minute in-memory frame window contains a fresh sample when that
+# trigger runs, even when Xiaomi occasionally returns an HLS 404.
+INTERVAL = 60
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

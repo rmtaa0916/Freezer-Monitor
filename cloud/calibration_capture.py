@@ -226,7 +226,7 @@ def integrated_check(data,key):
     return result
 
 
-def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None):
+def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_seconds=0):
     """Read the newest authenticated HA JPEG for the main advisory monitor."""
     required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
     if not isinstance(data,dict) or set(data) not in (required,required|{"include_snapshot"}):
@@ -249,7 +249,17 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None):
           "session":{"status":"HOME_ASSISTANT_SESSION","renewal_performed":False},
           "capture_source":"HOME_ASSISTANT",
           "capture_retry":{"attempts":0,"status":"NOT_ATTEMPTED"}}
+    if type(wait_seconds) is not int or not 0 <= wait_seconds <= 30:
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
     frame=frame_cache.latest(now=now)
+    if frame is None and wait_seconds:
+        deadline=time.monotonic()+wait_seconds
+        while frame is None:
+            remaining=deadline-time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.25,remaining))
+            frame=frame_cache.latest(now=now)
     if frame is None:
         return dict(base,status="CAPTURE_FAILED",failure_reason="HA_FRAME_UNAVAILABLE",
                     freshness={"status":"HA_FRAME_UNAVAILABLE","verified":False})
