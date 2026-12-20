@@ -161,6 +161,49 @@ class _Handler(BaseHTTPRequestHandler):
                 pass
 
 
+def _cache_header_parts(value, delimiter):
+    start=0
+    quoted=False
+    escaped=False
+    parts=[]
+    for i,c in enumerate(value):
+        if quoted:
+            if escaped:
+                escaped=False
+            elif c=="\\":
+                escaped=True
+            elif c=='"':
+                quoted=False
+        elif c=='"':
+            quoted=True
+        elif c==delimiter:
+            parts.append(value[start:i].strip())
+            start=i+1
+    return None if quoted or escaped else parts+[value[start:].strip()]
+
+
+def cache_observation(age, cache_status):
+    """Return only numeric Age and a coarse RFC 9211 disposition."""
+    bounded_age=int(age) if isinstance(age,str) and re.fullmatch(r"[0-9]{1,10}",age) else None
+    if bounded_age is not None and bounded_age>2147483648:
+        bounded_age=None
+    if not isinstance(cache_status,str) or not (1<=len(cache_status)<=1024) or not all(32<=ord(c)<=126 for c in cache_status):
+        return bounded_age,"UNKNOWN"
+    observed=set()
+    for member in _cache_header_parts(cache_status,",") or ():
+        parts=_cache_header_parts(member,";")
+        if not parts or not parts[0]:
+            continue
+        hit=any(p in ("hit","hit=?1") for p in parts[1:])
+        fwd=any(re.fullmatch(r"fwd=(?:bypass|method|uri-miss|vary-miss|miss|request|stale|partial)",p) for p in parts[1:])
+        if not (hit and fwd):
+            if hit:
+                observed.add("HIT")
+            if fwd:
+                observed.add("FORWARDED")
+    return bounded_age,("MIXED" if len(observed)>1 else next(iter(observed),"UNKNOWN"))
+
+
 class SecureHLSOrigin:
     def __init__(self, source_url: str, *, allowed_hosts: Iterable[str] = (),
                  allow_host: Optional[Callable[[str], bool]] = None,
@@ -196,6 +239,7 @@ class SecureHLSOrigin:
         self._manifest_sequences: dict[str, tuple[int, int]] = {}
         self._endlist_seen = False
         self._initial_manifest_status = None
+        self._initial_manifest_cache = (None,"UNKNOWN")
         self._initial_manifest_finished = False
         self._active: set[http.client.HTTPSConnection] = set()
         self._server = None
@@ -396,11 +440,12 @@ class SecureHLSOrigin:
                 self._endlist_seen = True
         return rewritten
 
-    def _record_status(self, entry, status):
+    def _record_status(self, entry, status, cache=(None,"UNKNOWN")):
         with self._lock:
             self._statuses[entry.kind][str(status)] += 1
             if entry.root and not self._initial_manifest_finished:
                 self._initial_manifest_status = status
+                self._initial_manifest_cache = cache
                 self._initial_manifest_finished = True
 
     def _record_failure(self, entry, code):
@@ -436,7 +481,8 @@ class SecureHLSOrigin:
             conn.request("GET", target, headers=headers)
             response = conn.getresponse()
             status = response.status
-            self._record_status(entry, status)
+            cache = cache_observation(response.getheader("Age"),response.getheader("Cache-Status")) if entry.root else (None,"UNKNOWN")
+            self._record_status(entry, status, cache)
             if 300 <= status < 400:
                 raise _Rejected("redirect_rejections")
             if status not in (200, 206):
@@ -507,6 +553,8 @@ class SecureHLSOrigin:
             )}
             data.update({
                 "initial_manifest_http_status": self._initial_manifest_status,
+                "initial_manifest_cache_age_s": self._initial_manifest_cache[0],
+                "initial_manifest_cache_disposition": self._initial_manifest_cache[1],
                 "endlist_seen": self._endlist_seen,
                 "upstream_http_status_counts": {k: dict(v) for k, v in self._statuses.items()},
                 "rejection_reasons": {key: value for key, value in self._stats.items()

@@ -333,6 +333,8 @@ class Trial:
                           playlist_server=result["playlist_server"],pre_state=result["pre_state"],
                           active_state=result["active_state"],first_manifest_http_status=direct_status,
                           first_result_ms=first_result_ms,active_state_ms=result["active_state_ms"],
+                          manifest_cache_age_s=last.get("initial_manifest_cache_age_s"),
+                          manifest_cache_disposition=last.get("initial_manifest_cache_disposition","UNKNOWN"),
                           first_frame_seen=first is not None)
                 if first is None:
                     summary=decoder.summary()
