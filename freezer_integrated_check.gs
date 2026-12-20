@@ -151,7 +151,14 @@ function freezerVisibilityStep_(state,sample,now) {
     if(s.lossSince===null)s.lossSince=now;
     s.streak=0;
     s.phase=now-s.lossSince>=900000?'PERSISTENT_UNAVAILABLE':'TEMPORARILY_UNAVAILABLE';
-    return {state:s,qualified:false,usable:false,lossSeconds:Math.floor((now-s.lossSince)/1000)};
+    var rejection=null;
+    if(sample&&sample.qualified===true){
+      if(typeof sample.fingerprint==='string'&&/^[a-f0-9]{16}$/.test(sample.fingerprint)&&
+         sample.fingerprint===s.lastFingerprint)rejection='REPEATED_FRAME';
+      else if(Number.isFinite(sample.clockMs)&&s.lastClockMs!==null&&sample.clockMs<=s.lastClockMs)
+        rejection='CLOCK_NOT_ADVANCING';
+    }
+    return {state:s,qualified:false,usable:false,rejection:rejection,lossSeconds:Math.floor((now-s.lossSince)/1000)};
   }
   s.lastClockMs=sample.clockMs;s.lastFingerprint=sample.fingerprint;
   // A single fresh, unique, qualified observation restores advisory visibility.
@@ -173,7 +180,7 @@ function freezerRecordVisibility_(p,d,reason,now) {
   var result=freezerVisibilityStep_(old?JSON.parse(old):null,{qualified:qualified,clockMs:clock,
     fingerprint:d&&d.fingerprint},now);
   p.setProperty('FREEZER_VISIBILITY_STATE_V1',JSON.stringify(result.state));
-  var why=reason||(qualified?'QUALIFIED_SAMPLE':t.status!=='ALIGNMENT_OK'?'PANEL_NOT_CONFIRMED':
+  var why=reason||result.rejection||(qualified?'QUALIFIED_SAMPLE':t.status!=='ALIGNMENT_OK'?'PANEL_NOT_CONFIRMED':
     f.status!=='CLOCK_AGE_CANDIDATE_OK'?'CLOCK_NOT_CONFIRMED':'DIGITS_NOT_CONFIRMED');
   console.log('VISIBILITY '+result.state.phase+' streak='+result.state.streak+
     ' unavailable_seconds='+result.lossSeconds+' reason='+why+' alert=DISABLED');
@@ -239,7 +246,7 @@ function freezerAppendTrial_(tab,d,result,p,trialRunId,reason) {
     safe(t.status),Number.isFinite(t.score)?t.score:'',safe(f.status),safe(q.status),result.state.phase,
     result.usable&&Number.isInteger(q.candidate)&&q.candidate>=0&&q.candidate<=99?q.candidate:'',
     Number.isInteger(d.revision)?d.revision:'','','',rawCandidate,
-    alert?alert.events.join(' | '):'',safeReason(freezerTrialDiagnosticReason_(d,reason))]);
+    alert?alert.events.join(' | '):'',safeReason(freezerTrialDiagnosticReason_(d,reason,result.rejection))]);
   if(alert){
     // Persist excursion state before any mail dispatch, so a crash never causes
     // an automatic duplicate. A recorded dispatch intent is not delivery proof.
@@ -1098,7 +1105,7 @@ function freezerTestRecipientList() {
 }
 
 
-function freezerTrialDiagnosticReason_(d,reason){
+function freezerTrialDiagnosticReason_(d,reason,rejection){
   var retry=d&&d.capture_retry,decoder=d&&d.decoder_reason;
   var allowed=['UPSTREAM_RATE_LIMIT','UPSTREAM_ACCESS_REJECTED','UPSTREAM_NOT_FOUND','UPSTREAM_UNAVAILABLE','UPSTREAM_TIMEOUT','UPSTREAM_CONNECTION_FAILED','PROTOCOL_BLOCKED','STREAM_FORMAT_INVALID','STREAM_PROBE_FAILED','FFMPEG_NONZERO_EXIT','DECODER_TIMEOUT','DECODER_START_FAILED','EMPTY_FRAME','JPEG_INVALID'];
   var known=allowed.indexOf(decoder)>=0;
@@ -1110,6 +1117,7 @@ function freezerTrialDiagnosticReason_(d,reason){
     if(diag.status==='DIAGNOSTICS_UNAVAILABLE')return 'DISPLAY_DIAGNOSTICS_UNAVAILABLE';
     if(['CLOCK_STALE','CLOCK_NOT_ADVANCING','CLOCK_IN_FUTURE','CLOCK_UNREADABLE_OR_INVALID'].indexOf(fresh.status)>=0)return fresh.status;
     if(digits.status==='DIGIT_PAIR_UNCERTAIN')return 'DIGIT_PAIR_UNCERTAIN';
+    if(rejection==='REPEATED_FRAME'||rejection==='CLOCK_NOT_ADVANCING')return rejection;
   }
   if(d&&d.transport_recovered===true&&d.status==='INTEGRATED_CHECK_COMPLETE')return retry&&retry.status==='RETRY_SUCCEEDED'?'NETWORK_RECOVERED_RETRY_SUCCEEDED':'NETWORK_RESPONSE_RECOVERED';
   if(retry&&[2,3].indexOf(retry.attempts)>=0&&retry.status==='RETRY_SUCCEEDED'&&d.status==='INTEGRATED_CHECK_COMPLETE')return 'RETRY_SUCCEEDED_AFTER_NOT_FOUND';
