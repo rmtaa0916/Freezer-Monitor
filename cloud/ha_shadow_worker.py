@@ -151,6 +151,21 @@ def fresh_hls_url(config_path=HA_HLS_CONFIG, *, project=HA_PROJECT, python=HA_PY
     return url
 
 
+def stop_hls_stream(*, project=HA_PROJECT, python=HA_PYTHON,
+                    helper=HA_STREAM_HELPER, timeout=20):
+    """Close the Xiaomi HLS action session after a capture attempt."""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(project / "config")
+    try:
+        result = subprocess.run([str(python), str(helper), "--stop"], cwd=str(project), env=env,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        raise ValueError("HA_HLS_STOP_FAILED") from None
+    if result.returncode != 0:
+        raise ValueError("HA_HLS_STOP_FAILED")
+
+
 def fetch_hls_transport_stream(url, *, opener=HLS_OPENER, max_depth=5):
     """Resolve nested Xiaomi playlists and return one bounded MPEG-TS segment."""
     from urllib.parse import urljoin
@@ -211,20 +226,24 @@ def capture_hls_jpeg(url, *, ffmpeg=None, timeout=45, now=None):
 
 
 def fetch_jpeg(*, now=None, url_refresh=fresh_hls_url, capture=capture_hls_jpeg,
-               pause=time.sleep, ready_delay=5):
+               pause=time.sleep, ready_delay=5, stop=None):
     """Capture after Xiaomi has had time to publish the newly started HLS session."""
     for session_attempt in range(2):
         url = url_refresh()
-        pause(ready_delay)
-        for stream_attempt in range(2):
-            try:
-                return capture(url, now=now)
-            except ValueError as exc:
-                if str(exc) != "HA_HLS_UPSTREAM_404":
-                    raise
-                if stream_attempt:
-                    break
-                pause(5)
+        try:
+            pause(ready_delay)
+            for stream_attempt in range(2):
+                try:
+                    return capture(url, now=now)
+                except ValueError as exc:
+                    if str(exc) != "HA_HLS_UPSTREAM_404":
+                        raise
+                    if stream_attempt:
+                        break
+                    pause(5)
+        finally:
+            if stop is not None:
+                stop()
         if session_attempt:
             raise ValueError("HA_HLS_UPSTREAM_404")
     raise ValueError("HA_HLS_CAPTURE_FAILED")
@@ -247,7 +266,7 @@ def last_success_fingerprint(path=LOG):
 
 
 def submit(config, opener=OPENER, now=None):
-    captured, jpeg = fetch_jpeg(now=now)
+    captured, jpeg = fetch_jpeg(now=now, stop=stop_hls_stream)
     fingerprint = hashlib.sha256(jpeg).hexdigest()[:16]
     if fingerprint == last_success_fingerprint():
         raise ValueError("HA_FRAME_UNCHANGED")
@@ -284,7 +303,7 @@ def watch(config):
                 "HA_SHADOW_HTTP_REJECTED", "CONFIG_INVALID", "HA_TOKEN_INVALID", "HA_SHADOW_TOKEN_INVALID",
                 "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
                 "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT", "HA_HLS_CAPTURE_FAILED",
-                "HA_HLS_UPSTREAM_404", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
+                "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
                 "HA_FRAME_UNCHANGED",
                 "CONFIG_DIRECTORY_PERMISSIONS_INVALID",
                 "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_FRAME_STALE", "HA_SHADOW_FRAME_READ_FAILED"} else type(exc).__name__
@@ -316,7 +335,8 @@ def main():
             "CONFIG_DIRECTORY_PERMISSIONS_INVALID", "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_TOKEN_INVALID",
             "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
             "HA_HLS_CONFIG_PERMISSIONS_INVALID", "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT",
-            "HA_HLS_CAPTURE_FAILED", "HA_HLS_UPSTREAM_404", "FFMPEG_UNAVAILABLE", "HA_FRAME_UNCHANGED"} else type(exc).__name__
+            "HA_HLS_CAPTURE_FAILED", "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED",
+            "FFMPEG_UNAVAILABLE", "HA_FRAME_UNCHANGED"} else type(exc).__name__
         print("HA_SHADOW_WORKER_FAILED reason=" + safe)
         return 1
     return 0
