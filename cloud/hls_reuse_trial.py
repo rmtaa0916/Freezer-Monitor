@@ -35,10 +35,22 @@ def stage_identity(config):
             config.get("FREEZER_CALIBRATION_ENABLED") == "1" and
             config.get("FREEZER_HLS_TRANSPORT_DIAGNOSTIC_ENABLED") == "1")
 
+def on_demand_until(config, now):
+    """Explicit short-lived, staging-only manual admission; no scheduled polling."""
+    raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC","")
+    if not stage_identity(config) or not re.fullmatch(r"[0-9]{10}",raw):
+        return None
+    until=int(raw)
+    return until if now+HOLD_SECONDS+82 <= until <= now+900 else None
+
 def enabled(config=None, now=None):
     config = os.environ if config is None else config
     now = time.time() if now is None else now
-    return stage_identity(config) and TRIAL_START <= now < TRIAL_END
+    return stage_identity(config) and (TRIAL_START <= now < TRIAL_END or on_demand_active(config,now))
+
+def on_demand_active(config,now):
+    raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC","")
+    return bool(re.fullmatch(r"[0-9]{10}",raw) and now < int(raw) <= now+900)
 
 def safe_slot(now):
     slot = int(now // 300)
@@ -83,6 +95,7 @@ class Trial:
         self.cancel=threading.Event()
         self.worker=None
         self.scheduled_seen_at=0.0
+        self.manual_consumed=False
 
     def request(self,data,key):
         payload,did,rev,scope=auth_request(data,key)
@@ -104,7 +117,11 @@ class Trial:
                     "BASELINE_CLOSED_REQUIRES_NEW_START" if record["mode"]=="BASELINE" else
                     "STALE_OR_NOT_READY"))
                 return response(rev)
-            slot=safe_slot(now)
+            deadline=on_demand_until(os.environ,now)
+            manual=deadline is not None
+            if self.manual_consumed or (manual and self.worker is not None and self.worker.is_alive()):
+                return response(rev)
+            slot=int(now//300) if manual else safe_slot(now)
             if slot is not None and now-self.scheduled_seen_at<20:
                 event("MISSED_SLOT",slot,arm(slot),status="RECENT_SCHEDULE_REQUEST")
                 return response(rev)
@@ -114,13 +131,15 @@ class Trial:
             if not CAPTURE_LOCK.acquire(blocking=False):
                 event("MISSED_SLOT",slot,arm(slot),status="CAPTURE_BUSY")
                 return response(rev)
-            end=min(TRIAL_END,slot*300+END_PHASE)
+            end=deadline if manual else min(TRIAL_END,slot*300+END_PHASE)
             if end-now < HOLD_SECONDS+50:
                 CAPTURE_LOCK.release()
                 event("MISSED_SLOT",slot,arm(slot),status="INSUFFICIENT_SAFE_TIME")
                 return response(rev)
             record=dict(slot=slot,mode=arm(slot),scope=scope,end=end,decoder=None,baseline_meta=None,baseline_clean=False)
             self.current=record
+            if manual:
+                self.manual_consumed=True
             try:
                 self.worker=threading.Thread(target=self._own,args=(record,payload,did),daemon=False,
                     name="hls-session-trial")
@@ -150,6 +169,8 @@ class Trial:
             if (self.blocked or self.cancel.is_set() or record is None or
                 time.time()>=record["end"] or record["scope"]!=scope):
                 return response(rev,"NO_ACTIVE_SESSION")
+            if record.get("startup_failed"):
+                return response(rev,"STARTUP_FAILED")
             decoder=record.get("decoder")
             if decoder is None:
                 return response(rev,"NOT_READY")
@@ -176,6 +197,11 @@ class Trial:
                         first_attempt_success=result["first_frame_success"]
                     starts+=result["start_requests"]
                 first_success |= result["first_frame_success"]
+                if not result["first_frame_success"]:
+                    with self.mutex:
+                        record["startup_failed"]=True
+                    event("STARTUP_FAILED",slot,mode,attempt=attempt,
+                          status=result.get("reason","START_OR_DECODER_FAILED"))
                 cleanup=result["cleanup"]
                 if mode=="BASELINE" and cleanup=="STOP_CONFIRMED" and result["first_frame_success"]:
                     with self.mutex:
@@ -193,6 +219,8 @@ class Trial:
                 if self.cancel.wait(RETRY_BACKOFF):
                     break
         except Exception:
+            with self.mutex:
+                record["startup_failed"]=True
             event("OWNER_ERROR",slot,mode,status="INTERNAL_FAILURE")
             uncertain=True
         finally:
@@ -279,6 +307,8 @@ class Trial:
                         result["first_frame_seconds"]=round(decoder_start-issued+summary["first_frame_seconds"],3)
                 else:
                     result.update(first_frame_success=True,first_frame_seconds=round(first.received_at-issued,3))
+                    event("FIRST_FRAME",record["slot"],record["mode"],attempt=attempt,
+                          first_frame_seconds=result["first_frame_seconds"])
                     if record["mode"]=="BASELINE":
                         result["reason"]="ONE_FRAME_DECODED"
                         if 4<=len(first.jpeg)<=1000000:
