@@ -19,7 +19,10 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797742138"
+MANUAL_STAGING_PILOT_END = "1797742985"
+MANUAL_BACKOFF_SECONDS = 240
+MANUAL_MAX_ATTEMPTS = 3
+MANUAL_WINDOW_MAX_SECONDS = 1500
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
 TRIAL_START = 1797740508
 TRIAL_END = 1797740910
@@ -42,7 +45,7 @@ def on_demand_until(config, now):
     if not stage_identity(config) or not re.fullmatch(r"[0-9]{10}",raw):
         return None
     until=int(raw)
-    return until if now+HOLD_SECONDS+82 <= until <= now+900 else None
+    return until if now+HOLD_SECONDS+82 <= until <= now+MANUAL_WINDOW_MAX_SECONDS else None
 
 def enabled(config=None, now=None):
     config = os.environ if config is None else config
@@ -51,7 +54,7 @@ def enabled(config=None, now=None):
 
 def on_demand_active(config,now):
     raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC",MANUAL_STAGING_PILOT_END)
-    return bool(re.fullmatch(r"[0-9]{10}",raw) and now < int(raw) <= now+900)
+    return bool(re.fullmatch(r"[0-9]{10}",raw) and now < int(raw) <= now+MANUAL_WINDOW_MAX_SECONDS)
 
 def safe_slot(now):
     slot = int(now // 300)
@@ -137,7 +140,7 @@ class Trial:
                 CAPTURE_LOCK.release()
                 event("MISSED_SLOT",slot,arm(slot),status="INSUFFICIENT_SAFE_TIME")
                 return response(rev)
-            record=dict(slot=slot,mode=arm(slot),scope=scope,end=end,decoder=None,baseline_meta=None,baseline_clean=False)
+            record=dict(slot=slot,mode=arm(slot),scope=scope,end=end,decoder=None,baseline_meta=None,baseline_clean=False,manual=manual)
             self.current=record
             if manual:
                 self.manual_consumed=True
@@ -189,8 +192,9 @@ class Trial:
         first_attempt_success=False
         starts=0
         uncertain=False
+        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" else 1
         try:
-            while not self.cancel.is_set() and attempt<1:
+            while not self.cancel.is_set() and attempt<limit:
                 attempt+=1
                 result=self._attempt(record,payload,did,attempt)
                 if result["start_requests"]:
@@ -210,14 +214,16 @@ class Trial:
                 if cleanup not in ("STOP_CONFIRMED","NOT_NEEDED"):
                     uncertain=True
                 event("ATTEMPT",slot,mode,attempt=attempt,**result)
-                # Only reuse mode may recover early stalls/start failures,
-                # once, after a confirmed stop and enough safe time remains.
-                if (mode!="REUSE" or result.get("continuity_pass") or uncertain or
-                    cleanup!="STOP_CONFIRMED" or attempt>=2 or
-                    record["end"]-time.time()<HOLD_SECONDS+RETRY_BACKOFF+40):
+                # Retry only startup 404, only after a verified stop.
+                # A first frame ends all retries even if the subsequent hold fails.
+                if (attempt>=limit or first_success or uncertain or
+                    cleanup!="STOP_CONFIRMED" or
+                    result.get("reason")!="HTTP_404_BEFORE_FIRST_FRAME" or
+                    result.get("initial_playlist_status")!=404 or
+                    record["end"]-time.time()<HOLD_SECONDS+MANUAL_BACKOFF_SECONDS+82):
                     break
-                event("BACKOFF",slot,mode,seconds=RETRY_BACKOFF)
-                if self.cancel.wait(RETRY_BACKOFF):
+                event("BACKOFF",slot,mode,seconds=MANUAL_BACKOFF_SECONDS,next_attempt=attempt+1)
+                if self.cancel.wait(MANUAL_BACKOFF_SECONDS):
                     break
         except Exception:
             with self.mutex:
@@ -232,7 +238,7 @@ class Trial:
             event("COMPLETE",slot,mode,attempts=attempt,start_requests=starts,
                   first_attempt_success=first_attempt_success,eventual_success=first_success,
                   cleanup_uncertain=uncertain,elapsed_seconds=round(time.monotonic()-started,3),
-                  next_retry="NEXT_SAFE_SLOT" if mode=="REUSE" and not uncertain else "NONE")
+                  next_retry="NONE")
 
     def _attempt(self,record,payload,did,attempt):
         result=dict(start_requests=0,first_frame_success=False,first_frame_seconds=None,
