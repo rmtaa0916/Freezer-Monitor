@@ -19,6 +19,7 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
+MANUAL_STAGING_PILOT_END = "1797741592"
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
 TRIAL_START = 1797740508
 TRIAL_END = 1797740910
@@ -37,7 +38,7 @@ def stage_identity(config):
 
 def on_demand_until(config, now):
     """Explicit short-lived, staging-only manual admission; no scheduled polling."""
-    raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC","")
+    raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC",MANUAL_STAGING_PILOT_END)
     if not stage_identity(config) or not re.fullmatch(r"[0-9]{10}",raw):
         return None
     until=int(raw)
@@ -49,7 +50,7 @@ def enabled(config=None, now=None):
     return stage_identity(config) and (TRIAL_START <= now < TRIAL_END or on_demand_active(config,now))
 
 def on_demand_active(config,now):
-    raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC","")
+    raw=config.get("FREEZER_ON_DEMAND_TRIAL_UNTIL_UTC",MANUAL_STAGING_PILOT_END)
     return bool(re.fullmatch(r"[0-9]{10}",raw) and now < int(raw) <= now+900)
 
 def safe_slot(now):

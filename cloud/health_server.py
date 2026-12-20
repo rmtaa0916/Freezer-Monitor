@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version, PackageNotFoundError
 from staging_transport import PATH, MAX_BODY, authorized, check_session
@@ -14,7 +15,7 @@ from session_renewal import renew_if_due
 from request_receipts import RequestReceipts
 from source_quality_canary import source_canary_enabled,source_quality_sample
 from hls_transport_diagnostic import diagnose_hls_transport
-from hls_reuse_trial import TRIAL, enabled as reuse_trial_enabled, stage_identity, TRIAL_START, TRIAL_END
+from hls_reuse_trial import TRIAL, enabled as reuse_trial_enabled, stage_identity, TRIAL_START, TRIAL_END, on_demand_until, on_demand_active
 
 RECEIPTS = RequestReceipts()
 SOURCE_RECEIPTS = RequestReceipts(purpose='source_quality')
@@ -59,7 +60,8 @@ def health():
             "synthetic_transport_configured": staging_config() is not None,
             "cloud_login_enabled": login_enabled() and staging_config() is not None}
     if stage_identity(os.environ):
-        result["hls_session_trial"]={"active":reuse_trial_enabled(),"start_utc":TRIAL_START,"end_utc":TRIAL_END}
+        result["hls_session_trial"]={"active":reuse_trial_enabled(),"start_utc":TRIAL_START,"end_utc":TRIAL_END,
+          "manual_admission_open":on_demand_until(os.environ,time.time()) is not None and not TRIAL.manual_consumed}
     return result
 
 class Handler(BaseHTTPRequestHandler):
@@ -109,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path == FRAME_SAMPLE_ONLY and (
-            os.environ.get("FREEZER_FRAME_SAMPLE_PILOT") != "1" or not reuse_trial_enabled()
+            (os.environ.get("FREEZER_FRAME_SAMPLE_PILOT") != "1" and not (stage_identity(os.environ) and on_demand_active(os.environ,time.time()))) or not reuse_trial_enabled()
         ):
             self.respond(404,{"status":"NOT_FOUND"})
             return
