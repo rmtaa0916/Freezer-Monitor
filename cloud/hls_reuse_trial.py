@@ -17,16 +17,18 @@ from cloud_oauth_bootstrap import SESSION_SCOPE
 from session_vault import unseal
 from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
+from display_diagnostics import clock_candidate, decode_gray
+from monitor_readiness import parse_clock
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797749418"
+MANUAL_STAGING_PILOT_END = "1797752188"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 2
 MANUAL_WINDOW_MAX_SECONDS = 1500
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
 TRIAL_START = 1797740508
 TRIAL_END = 1797740910
-HOLD_SECONDS = 25
+HOLD_SECONDS = 330
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
 # Scheduled starts have been observed at minute :03/:08. Reserve :03+:45
@@ -63,6 +65,21 @@ def safe_slot(now):
 def arm(slot):
     # This single authorized slot tests one owner and three external reads.
     return "REUSE"
+
+def reconnect_allowed(record,result,attempt,mono,wall):
+    started=record.get("started_mono")
+    return bool(record.get("paired_state_probe") and attempt==1 and
+                result["first_frame_success"] and result["reason"]=="DECODER_EOF" and
+                result["cleanup"]=="STOP_CONFIRMED" and started is not None and
+                mono-started>=MANUAL_BACKOFF_SECONDS and record["end"]-wall>=90)
+
+def read_trial_camera_clock(frame, wall=time.time):
+    try:
+        value=parse_clock(clock_candidate(decode_gray(frame.jpeg)))
+        now=wall()
+        return value if -2<=now-value<=12 else None
+    except Exception:
+        return None
 
 def wait_for_publication(url, *, get, clock, cancel, deadline, observe):
     """Read one unchanged provider URL; never starts or refreshes a session."""
@@ -221,7 +238,7 @@ class Trial:
         first_attempt_success=False
         starts=0
         uncertain=False
-        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" and not record.get("paired_state_probe") else 1
+        limit=2 if record.get("paired_state_probe") else (MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" else 1)
         try:
             while not self.cancel.is_set() and attempt<limit:
                 attempt+=1
@@ -243,6 +260,14 @@ class Trial:
                 if cleanup not in ("STOP_CONFIRMED","NOT_NEEDED"):
                     uncertain=True
                 event("ATTEMPT",slot,mode,attempt=attempt,**result)
+                if record.get("paired_state_probe"):
+                    if reconnect_allowed(record,result,attempt,time.monotonic(),time.time()) and not self.cancel.is_set():
+                        event("RECONNECT_ADMITTED",slot,mode,starts=starts,
+                              since_initial_start_s=round(time.monotonic()-record["started_mono"],3))
+                        continue
+                    if attempt==1:
+                        event("RECONNECT_NOT_RUN",slot,mode,status=result["reason"])
+                    break
                 # Retry only startup 404, only after a verified stop.
                 # A first frame ends all retries even if the subsequent hold fails.
                 if (attempt>=limit or first_success or uncertain or
@@ -303,6 +328,11 @@ class Trial:
                         result["reason"]="PRESTART_STATE_NOT_AVAILABLE"
                         return result
                 issued=time.monotonic()
+                if paired and attempt==1:
+                    record["started_mono"]=issued
+                if paired and attempt==2:
+                    event("RECONNECT_START",record["slot"],record["mode"],attempt=attempt,
+                          since_initial_start_s=round(issued-record["started_mono"],3))
                 result["start_requests"]=1
                 stream=api.call_action(did,7,1,[2])
                 result["start_call_seconds"]=round(time.monotonic()-issued,3)
@@ -386,6 +416,39 @@ class Trial:
                     result.update(first_frame_success=True,first_frame_seconds=round(first.received_at-issued,3))
                     event("FIRST_FRAME",record["slot"],record["mode"],attempt=attempt,
                           first_frame_seconds=result["first_frame_seconds"])
+                    if paired and attempt==2:
+                        cutoff=min(time.monotonic()+12,stop_at)
+                        last_seq=0
+                        prior=record.get("prior_camera_clock")
+                        stamps=[]
+                        last_sample_at=0
+                        first_confirmed=None
+                        while not self.cancel.is_set() and time.monotonic()<cutoff:
+                            frame=decoder.latest(max_age=STALE_SECONDS,require_live=True)
+                            if (frame is not None and frame.sequence>last_seq and frame.sequence>first.sequence
+                                    and frame.pts>first.pts and time.monotonic()-last_sample_at>=1):
+                                last_seq=frame.sequence
+                                last_sample_at=time.monotonic()
+                                stamp=read_trial_camera_clock(frame)
+                                if (stamp is not None and (prior is None or stamp>prior)
+                                        and (not stamps or stamp>stamps[-1])):
+                                    if not stamps:first_confirmed=frame.received_at
+                                    stamps.append(stamp)
+                                    if len(stamps)>=2:break
+                            self.cancel.wait(.2)
+                        status=("CAMERA_CLOCK_ADVANCING" if len(stamps)>=2 and prior is not None
+                                else "CAMERA_CLOCK_INCONCLUSIVE")
+                        event("RECONNECT_EVIDENCE",record["slot"],record["mode"],attempt=attempt,
+                              status=status,clock_samples=len(stamps),prior_clock_readable=prior is not None,
+                              since_initial_first_s=round(first.received_at-record["initial_first_mono"],3),
+                              since_initial_start_s=round(first.received_at-record["started_mono"],3),
+                              confirmed_since_initial_first_s=(round(time.monotonic()-record["initial_first_mono"],3)
+                                                               if status=="CAMERA_CLOCK_ADVANCING" else None))
+                        result["reason"]=status
+                        return result
+                    if paired:
+                        record["initial_first_mono"]=first.received_at
+                        record["prior_camera_clock"]=read_trial_camera_clock(first)
                     if record["mode"]=="BASELINE":
                         result["reason"]="ONE_FRAME_DECODED"
                         if 4<=len(first.jpeg)<=1000000:
@@ -407,6 +470,11 @@ class Trial:
                                   frame_sequence=fresh.sequence if fresh else None,
                                   frame_pts_seconds=round(fresh.pts,3) if fresh else None,
                                   since_first_seconds=round(now-first.received_at,3))
+                            if paired and fresh is not None and now-first.received_at>=260:
+                                clock_value=read_trial_camera_clock(fresh)
+                                if clock_value is not None and (record.get("prior_camera_clock") is None or
+                                        clock_value>record["prior_camera_clock"]):
+                                    record["prior_camera_clock"]=clock_value
                             if (paired and not recorded_advancing_state and fresh is not None and
                                 fresh.sequence>first.sequence and fresh.pts>first.pts):
                                 recorded_advancing_state=True
