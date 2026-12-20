@@ -245,6 +245,34 @@ def capture(payload,did,decoder=extract_frame):
                     status="STOP_FAILED"
                 print("CAPTURE_STREAM_CLEANUP="+status,flush=True)
 
+def capture_with_playlist_readiness(payload, did):
+    # Experimental manual endpoint only. The integrated HA and direct advisory paths
+    # are deliberately unchanged. capture() owns identity pinning, START and STOP.
+    from hls_startup_experiment import ReadinessError, get_playlist_prefix, wait_for_playlist
+
+    mode = os.environ.get("FREEZER_DIRECT_HLS_READINESS_EXPERIMENT")
+    revalidate = mode == "revalidate"
+    arm = "REVALIDATE" if revalidate else "STANDARD"
+
+    def observe(*, attempt, http_status, elapsed_ms, age):
+        age_value = "UNKNOWN" if age is None else str(age)
+        print(f"HLS_READINESS arm={arm} attempt={attempt} http={http_status} offset_ms={elapsed_ms} age={age_value}", flush=True)
+
+    def decode_when_ready(url):
+        try:
+            wait_for_playlist(url, probe=lambda exact, timeout: get_playlist_prefix(
+                exact, timeout, revalidate=revalidate), observe=observe)
+        except ReadinessError as err:
+            raise FrameDecodeError(err.reason, "TOP_LEVEL_PLAYLIST") from None
+        start = time.monotonic()
+        try:
+            return extract_frame(url)
+        finally:
+            print(f"HLS_DECODER elapsed_ms={round((time.monotonic()-start)*1000)}", flush=True)
+
+    return capture(payload, did, decoder=decode_when_ready)
+
+
 def check_frame(data,key,probe=capture,now=None):
     try:
         if not isinstance(data,dict) or set(data)!={"revision","envelope","expected_device_id"}:
@@ -262,7 +290,10 @@ def check_frame(data,key,probe=capture,now=None):
     if not CAPTURE_LOCK.acquire(blocking=False):
         return {"status":"CAPTURE_BUSY","revision":rev,"monitoring_enabled":False,"fresh_frame_verified":False}
     try:
-        result=probe(payload,did)
+        runner = capture_with_playlist_readiness if (
+            probe is capture and os.environ.get("FREEZER_DIRECT_HLS_READINESS_EXPERIMENT") in ("standard", "revalidate")
+        ) else probe
+        result=runner(payload,did)
         return {"status":"JPEG_DECODED","revision":rev,"jpeg_bytes":result["jpeg_bytes"],
                 "fingerprint":result["fingerprint"],"monitoring_enabled":False,"fresh_frame_verified":False}
     except FrameDecodeError as e:
