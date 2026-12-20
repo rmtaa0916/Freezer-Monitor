@@ -19,7 +19,7 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797743995"
+MANUAL_STAGING_PILOT_END = "1797744271"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 3
 MANUAL_WINDOW_MAX_SECONDS = 1500
