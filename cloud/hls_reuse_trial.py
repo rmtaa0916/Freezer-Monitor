@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import imageio_ffmpeg
 from live_frame_check import (AuthData, CloudApi, CAPTURE_LOCK, TARGET_MODEL,
     TARGET_NAME, candidate_inventory)
-from hls_transport_diagnostic import TransportSession, _stop_valid, _read_stream_status
+from hls_transport_diagnostic import TransportSession, _stop_valid, _read_stream_status, direct_playlist_get
 from hls_provisioning_contract import inspect_provisioning, GUARD_SECONDS
 from cloud_oauth_bootstrap import SESSION_SCOPE
 from session_vault import unseal
@@ -19,7 +19,7 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797748132"
+MANUAL_STAGING_PILOT_END = "1797749418"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 2
 MANUAL_WINDOW_MAX_SECONDS = 1500
@@ -63,6 +63,30 @@ def safe_slot(now):
 def arm(slot):
     # This single authorized slot tests one owner and three external reads.
     return "REUSE"
+
+def wait_for_publication(url, *, get, clock, cancel, deadline, observe):
+    """Read one unchanged provider URL; never starts or refreshes a session."""
+    opened=clock()
+    end=min(opened+30,deadline)
+    for index, offset in enumerate((0,5,15,27),1):
+        delay=max(0,opened+offset-clock())
+        if clock()+delay+.25 >= end or cancel.is_set():
+            return "PUBLICATION_WINDOW_ENDED"
+        if delay and cancel.wait(delay):
+            return "CANCELLED"
+        left=end-clock()
+        if left<=.25 or cancel.is_set():
+            return "PUBLICATION_WINDOW_ENDED"
+        data=get(url,monotonic=clock,timeout=min(2.,left))
+        status=data.get("https_status")
+        valid=data.get("playlist_valid") is True
+        error=data.get("https_error")
+        observe(index,round(clock()-opened,3),status,valid,error)
+        if status==200 and valid and error is None:
+            return "PLAYLIST_READY"
+        if status!=404 or error is not None:
+            return "PUBLICATION_OTHER_RESPONSE"
+    return "PLAYLIST_STILL_404"
 
 def playlist_server_label(host):
     if isinstance(host,str) and re.fullmatch(r"(?:[a-z0-9-]{1,30}\.)?livestreaming\.io\.mi\.com",host):
@@ -305,6 +329,18 @@ class Trial:
                     stop_at=min(stop_at,time.monotonic()+max(0,ttl-GUARD_SECONDS-(time.time()-received)))
                 if stop_at-time.monotonic()<5:
                     result["reason"]="EXPIRY_GUARD";return result
+                if paired:
+                    def observe(index, elapsed, status, valid, error):
+                        event("PUBLICATION_PROBE",record["slot"],record["mode"],attempt=attempt,
+                              probe=index,elapsed_seconds=elapsed,http_status=status,
+                              playlist_valid=valid,probe_error=error)
+                    publication=wait_for_publication(url,get=direct_playlist_get,clock=time.monotonic,
+                          cancel=self.cancel,deadline=stop_at,observe=observe)
+                    event("PUBLICATION_RESULT",record["slot"],record["mode"],attempt=attempt,
+                          status=publication,playlist_server=result.get("playlist_server"))
+                    if publication!="PLAYLIST_READY":
+                        result["reason"]=publication
+                        return result
                 decoder=PersistentHLSDecoder(ffmpeg=imageio_ffmpeg.get_ffmpeg_exe(),
                     stale_after=STALE_SECONDS,network_timeout=10,max_frame_bytes=1000000,
                     allow_local_test=True)
