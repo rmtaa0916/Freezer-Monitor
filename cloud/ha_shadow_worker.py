@@ -337,7 +337,8 @@ def submit(config, opener=OPENER, now=None):
             raise ValueError("HA_SHADOW_HTTP_REJECTED")
         result = json.loads(response.read(16_001))
     if (result.get("status") != "HA_SHADOW_FRAME_STORED" or result.get("request_id") != request_id
-            or result.get("shadow_only") is not True or result.get("monitoring_enabled") is not False):
+            or result.get("shadow_only") is not True or result.get("monitoring_enabled") is not True
+            or result.get("advisory_monitoring_enabled") is not True):
         raise ValueError("HA_SHADOW_RESPONSE_INVALID")
     print("HA_SHADOW_FRAME_STORED utc=" + str(captured) + " fingerprint=" + fingerprint, flush=True)
     append_record({**record, "status": "FRAME_STORED"})

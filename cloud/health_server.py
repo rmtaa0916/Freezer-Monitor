@@ -46,16 +46,18 @@ def health():
     except PackageNotFoundError:
         cli_version = None
     ready = bool(cli_version == "0.1.3" and shutil.which("mi"))
+    ha_shadow_enabled = (os.environ.get('FREEZER_CALIBRATION_ENABLED') == '1' and
+                         os.environ.get('FREEZER_HA_SHADOW_ENABLED') == '1')
+    ha_source_enabled = (ha_shadow_enabled and os.environ.get('FREEZER_HA_SOURCE_ENABLED') == '1')
+    recent_ha_frame = ha_source_enabled and HA_SHADOW_CACHE.latest() is not None
     return {"status": "STAGING_READY" if ready else "DEPENDENCY_MISSING",
             "cli_version": cli_version,
-            "camera_authorized": False,
-            "monitoring_enabled": False,
-            "ha_shadow_enabled": os.environ.get('FREEZER_CALIBRATION_ENABLED') == '1' and
-                                 os.environ.get('FREEZER_HA_SHADOW_ENABLED') == '1',
-            "ha_source_enabled": os.environ.get('FREEZER_CALIBRATION_ENABLED') == '1' and
-                                 os.environ.get('FREEZER_HA_SHADOW_ENABLED') == '1' and
-                                 os.environ.get('FREEZER_HA_SOURCE_ENABLED') == '1',
+            "camera_authorized": recent_ha_frame,
+            "monitoring_enabled": recent_ha_frame,
+            "ha_shadow_enabled": ha_shadow_enabled,
+            "ha_source_enabled": ha_source_enabled,
             "fresh_frame_verified": False,
+            "alerts_enabled": False,
             "synthetic_transport_configured": staging_config() is not None,
             "cloud_login_enabled": login_enabled() and staging_config() is not None}
 

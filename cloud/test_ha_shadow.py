@@ -27,7 +27,8 @@ class HomeAssistantShadowTests(unittest.TestCase):
             "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": False}, now=1000)
         self.assertEqual(result["reflection_shadow"], {
             "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": False})
-        self.assertFalse(result["monitoring_enabled"])
+        self.assertTrue(result["monitoring_enabled"])
+        self.assertTrue(result["advisory_monitoring_enabled"])
         self.assertTrue(result["shadow_only"])
 
     def test_stale_frame_is_rejected_and_not_cached(self):

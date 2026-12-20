@@ -34,7 +34,8 @@ class Opener:
         request_id = request.get_header("X-freezer-request-id")
         body = json.loads(request.data)
         return Response(json.dumps({"status": "HA_SHADOW_FRAME_STORED", "request_id": request_id,
-            "shadow_only": True, "monitoring_enabled": False}).encode(), "application/json")
+            "shadow_only": True, "monitoring_enabled": True,
+            "advisory_monitoring_enabled": True}).encode(), "application/json")
 
 
 class HlsOpener:

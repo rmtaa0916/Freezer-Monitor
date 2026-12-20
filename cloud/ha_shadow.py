@@ -74,6 +74,8 @@ def store_with_reflection(cache, data, observer=None, *, now=None):
     except Exception:
         pass
     result["reflection_shadow"] = reflection
+    result["monitoring_enabled"] = True
+    result["advisory_monitoring_enabled"] = True
     return result
 
 
