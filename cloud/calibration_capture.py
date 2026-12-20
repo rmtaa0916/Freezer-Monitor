@@ -243,6 +243,7 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None):
     reference_parts(data["alignment_reference"])
     now=int(time.time()) if now is None else int(now)
     base={"revision":revision,"monitoring_enabled":False,"fresh_frame_verified":False,
+          "purpose":"advisory_only",
           # Home Assistant owns the Xiaomi session for this source. The legacy
           # Apps Script Xiaomi token is not used or refreshed on this path.
           "session":{"status":"HOME_ASSISTANT_SESSION","renewal_performed":False},

@@ -285,6 +285,7 @@ class HomeAssistantIntegratedCheckTests(unittest.TestCase):
              patch("calibration_capture.capture") as hls_capture:
             result=integrated_check_from_home_assistant(self.data,b"key",self.cache,now=1010)
         self.assertEqual(result["status"],"INTEGRATED_CHECK_COMPLETE")
+        self.assertEqual(result["purpose"],"advisory_only")
         self.assertEqual(result["capture_source"],"HOME_ASSISTANT")
         self.assertFalse(result["monitoring_enabled"])
         self.assertFalse(result["fresh_frame_verified"])
