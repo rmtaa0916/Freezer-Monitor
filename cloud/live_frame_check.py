@@ -27,10 +27,18 @@ class CaptureSession(ReadOnlySession):
         self.did=did
         self.video_attribute=video_attribute
         self.started=False
+        self.identity_pinned=False
+        self.cleanup_stop_attempted=False
     def _request(self,method,path,**kwargs):
         if path!=ACTION:
             return super()._request(method,path,**kwargs)
         body=kwargs.get('json_body')
+        if body=={"params":{"did":self.did,"siid":7,"aiid":2,"in":[]}}:
+            if method!="POST" or not self.identity_pinned or not self.started or self.cleanup_stop_attempted:
+                raise ValueError("ACTION_NOT_ALLOWED")
+            self.cleanup_stop_attempted=True
+            kwargs["retry_on_401"]=False
+            return Session._request(self,method,path,**kwargs)
         params=body.get('params') if isinstance(body,dict) else None
         values=params.get('in') if isinstance(params,dict) else None
         if (type(values) is not list or len(values)!=1 or type(values[0]) is not int or
@@ -67,6 +75,7 @@ class FrameDecodeError(ValueError):
     def __init__(self,reason):
         super().__init__("FRAME_DECODE_FAILED")
         self.reason=reason
+        self.cleanup_confirmed=None
 
 def decoder_reason(stderr):
     s=(stderr or b"").lower()
@@ -197,10 +206,27 @@ def capture(payload,did,decoder=extract_frame,*,video_attribute=2):
             raise ValueError("TARGET_IDENTITY_MISMATCH")
         if device.get("online") is not True:
             raise ValueError("TARGET_OFFLINE")
-        result=api.call_action(did,7,1,[video_attribute])
-        if str(result.get("did",did))!=did:
-            raise ValueError("TARGET_IDENTITY_MISMATCH")
-        return decoder(trusted_hls(result))
+        from hls_transport_diagnostic import _stop_valid
+        session.identity_pinned=True
+        decode_error=None
+        try:
+            result=api.call_action(did,7,1,[video_attribute])
+            if not isinstance(result,dict) or str(result.get("did",did))!=did:
+                raise ValueError("TARGET_IDENTITY_MISMATCH")
+            return decoder(trusted_hls(result))
+        except FrameDecodeError as error:
+            decode_error=error
+            raise
+        finally:
+            if session.started:
+                try:
+                    stopped=api.call_action(did,7,2,[])
+                    status="STOP_CONFIRMED" if _stop_valid(stopped,did) else "STOP_REJECTED"
+                except Exception:
+                    status="STOP_FAILED"
+                if decode_error is not None:
+                    decode_error.cleanup_confirmed=status=="STOP_CONFIRMED"
+                print("CAPTURE_STREAM_CLEANUP="+status,flush=True)
 
 def check_frame(data,key,probe=capture,now=None):
     try:

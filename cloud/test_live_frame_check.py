@@ -79,6 +79,21 @@ class FrameCheckTests(unittest.TestCase):
         with self.assertRaises(FrameDecodeError) as err:
             extract_jpeg(URL,Mock(return_value=SimpleNamespace(returncode=0,stdout=b"")))
         self.assertEqual(err.exception.reason,"EMPTY_FRAME")
+    def test_decoder_error_carries_cleanup_confirmation(self):
+        from live_frame_check import FrameDecodeError
+        inv=({"123":{"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}},{"123"})
+        for a,b in (({"code":0,"out":[]},True),({"code":1},False),(OSError("mock stop failure"),False)):
+            with self.subTest(confirmed=b):
+                api=Mock()
+                api.call_action.side_effect=[{"code":0,"out":[URL],"did":"123"},a]
+                e=FrameDecodeError("UPSTREAM_NOT_FOUND")
+                with patch("live_frame_check.CaptureSession"),patch("live_frame_check.CloudApi",return_value=api),patch("live_frame_check.candidate_inventory",return_value=inv),patch.dict(os.environ,{"FREEZER_HLS_STOP_BEFORE_START":"0"}):
+                    with self.assertRaises(FrameDecodeError) as raised:
+                        capture(self.payload,"123",decoder=Mock(side_effect=e))
+                self.assertIs(raised.exception,e)
+                self.assertIs(e.cleanup_confirmed,b)
+                self.assertEqual(api.call_action.call_count,2)
+
     def test_safe_reason_reaches_caller(self):
         result=check_frame(self.data,self.key,Mock(side_effect=FrameDecodeError("UPSTREAM_ACCESS_REJECTED")),now=1001)
         self.assertEqual(result["status"],"FRAME_DECODE_FAILED")
