@@ -279,7 +279,7 @@ class HomeAssistantIntegratedCheckTests(unittest.TestCase):
               "recognition":{"status":"ADVISORY_CANDIDATE","candidate":42,"validated":False},
               "clock_candidate":"2026-12-20T12:00:00+08:00"}
         with patch("calibration_capture.reference_parts"), \
-             patch("calibration_capture.session_readiness",return_value={"status":"SESSION_NOT_DUE"}), \
+             patch("calibration_capture.session_readiness",side_effect=AssertionError("HA source must not require legacy Xiaomi renewal")) as legacy_session, \
              patch("calibration_capture.diagnose",return_value=diag), \
              patch("calibration_capture.freshness_candidate",return_value={"status":"CLOCK_AGE_CANDIDATE_OK","verified":False}) as fresh, \
              patch("calibration_capture.capture") as hls_capture:
@@ -291,11 +291,12 @@ class HomeAssistantIntegratedCheckTests(unittest.TestCase):
         self.assertEqual(result["fingerprint"],self.frame["fingerprint"])
         fresh.assert_called_once_with(diag["clock_candidate"],1000,1010,None)
         hls_capture.assert_not_called()
+        legacy_session.assert_not_called()
 
     def test_missing_ha_frame_fails_without_hls_fallback(self):
         self.cache.latest.return_value=None
         with patch("calibration_capture.reference_parts"), \
-             patch("calibration_capture.session_readiness",return_value={"status":"SESSION_NOT_DUE"}), \
+             patch("calibration_capture.session_readiness",side_effect=AssertionError("HA source must not require legacy Xiaomi renewal")), \
              patch("calibration_capture.capture") as hls_capture:
             result=integrated_check_from_home_assistant(self.data,b"key",self.cache,now=1010)
         self.assertEqual(result["status"],"CAPTURE_FAILED")

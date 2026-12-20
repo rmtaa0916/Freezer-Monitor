@@ -227,7 +227,7 @@ def integrated_check(data,key):
 
 
 def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None):
-    """Read the newest authenticated HA JPEG for the advisory trial only."""
+    """Read the newest authenticated HA JPEG for the main advisory monitor."""
     required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
     if not isinstance(data,dict) or set(data) not in (required,required|{"include_snapshot"}):
         raise ValueError("INTEGRATED_REQUEST_INVALID")
@@ -242,12 +242,12 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None):
         raise ValueError("INTEGRATED_REQUEST_INVALID")
     reference_parts(data["alignment_reference"])
     now=int(time.time()) if now is None else int(now)
-    session=session_readiness(data,key,now=now)
     base={"revision":revision,"monitoring_enabled":False,"fresh_frame_verified":False,
-          "session":session,"capture_source":"HOME_ASSISTANT",
+          # Home Assistant owns the Xiaomi session for this source. The legacy
+          # Apps Script Xiaomi token is not used or refreshed on this path.
+          "session":{"status":"HOME_ASSISTANT_SESSION","renewal_performed":False},
+          "capture_source":"HOME_ASSISTANT",
           "capture_retry":{"attempts":0,"status":"NOT_ATTEMPTED"}}
-    if session["status"] in ("SESSION_EXPIRED","SESSION_STATUS_UNAVAILABLE"):
-        return dict(base,status=session["status"],freshness={"status":session["status"],"verified":False})
     frame=frame_cache.latest(now=now)
     if frame is None:
         return dict(base,status="CAPTURE_FAILED",failure_reason="HA_FRAME_UNAVAILABLE",
