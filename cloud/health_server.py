@@ -14,6 +14,7 @@ from session_renewal import renew_if_due
 from request_receipts import RequestReceipts
 from source_quality_canary import source_canary_enabled,source_quality_sample
 from hls_transport_diagnostic import diagnose_hls_transport
+from hls_reuse_trial import TRIAL, enabled as reuse_trial_enabled, stage_identity, TRIAL_START, TRIAL_END
 
 RECEIPTS = RequestReceipts()
 SOURCE_RECEIPTS = RequestReceipts(purpose='source_quality')
@@ -49,13 +50,16 @@ def health():
     except PackageNotFoundError:
         cli_version = None
     ready = bool(cli_version == "0.1.3" and shutil.which("mi"))
-    return {"status": "STAGING_READY" if ready else "DEPENDENCY_MISSING",
+    result = {"status": "STAGING_READY" if ready else "DEPENDENCY_MISSING",
             "cli_version": cli_version,
             "camera_authorized": False,
             "monitoring_enabled": False,
             "fresh_frame_verified": False,
             "synthetic_transport_configured": staging_config() is not None,
             "cloud_login_enabled": login_enabled() and staging_config() is not None}
+    if stage_identity(os.environ):
+        result["hls_session_trial"]={"active":reuse_trial_enabled(),"start_utc":TRIAL_START,"end_utc":TRIAL_END}
+    return result
 
 class Handler(BaseHTTPRequestHandler):
     def setup(self):
@@ -162,6 +166,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.respond(code,result)
                     return
                 elif self.path == INTEGRATED_CHECK:
+                    if reuse_trial_enabled():
+                        TRIAL.yield_to_schedule()
                     rid=self.headers.get('X-Freezer-Request-Id')
                     if rid is not None:
                         code,result=RECEIPTS.execute(rid,data,lambda:integrated_check(data,key))
@@ -173,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == CALIBRATION:
                     result=calibration_sample(data,key)
                 elif self.path == FRAME_CHECK:
-                    result=check_frame(data,key)
+                    result=TRIAL.request(data,key) if reuse_trial_enabled() else check_frame(data,key)
                 elif self.path == CAMERA_CHECK:
                     result=check_camera(data,key)
                 elif self.path == LOGIN_BEGIN:
@@ -192,4 +198,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 if __name__ == "__main__":
+    if stage_identity(os.environ):
+        import signal
+        def _trial_terminate(*_):
+            TRIAL.shutdown()
+            raise SystemExit(0)
+        signal.signal(signal.SIGTERM,_trial_terminate)
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler).serve_forever()
