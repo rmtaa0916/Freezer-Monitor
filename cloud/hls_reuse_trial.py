@@ -19,7 +19,7 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797744271"
+MANUAL_STAGING_PILOT_END = "1797745087"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 3
 MANUAL_WINDOW_MAX_SECONDS = 1500
@@ -197,7 +197,7 @@ class Trial:
         first_attempt_success=False
         starts=0
         uncertain=False
-        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and not record.get("paired_state_probe") and mode=="REUSE" else 1
+        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" else 1
         try:
             while not self.cancel.is_set() and attempt<limit:
                 attempt+=1
@@ -271,6 +271,7 @@ class Trial:
                 if paired:
                     session.prestart_status_read_enabled=True
                     session.active_status_read_enabled=True
+                    session.paired_followup_enabled=True
                     t_state=time.monotonic()
                     result["pre_state"]=_read_stream_status(session,did)
                     result["pre_state_ms"]=round((time.monotonic()-t_state)*1000)
@@ -358,6 +359,7 @@ class Trial:
                         return result
                     target=first.received_at+HOLD_SECONDS
                     next_probe=first.received_at+10
+                    recorded_advancing_state=False
                     while not self.cancel.is_set() and time.monotonic()<min(target,stop_at):
                         frame=decoder.latest()
                         if frame is None: break
@@ -369,6 +371,14 @@ class Trial:
                                   frame_sequence=fresh.sequence if fresh else None,
                                   frame_pts_seconds=round(fresh.pts,3) if fresh else None,
                                   since_first_seconds=round(now-first.received_at,3))
+                            if (paired and not recorded_advancing_state and fresh is not None and
+                                fresh.sequence>first.sequence and fresh.pts>first.pts):
+                                recorded_advancing_state=True
+                                state=_read_stream_status(session,did)
+                                event("PAIRED_ADVANCING",record["slot"],record["mode"],attempt=attempt,
+                                      active_state=state,frame_sequence=fresh.sequence,
+                                      frame_pts_seconds=round(fresh.pts,3),
+                                      since_first_seconds=round(now-first.received_at,3))
                             next_probe+=10
                         self.cancel.wait(.2)
                     summary=decoder.summary()
@@ -414,6 +424,9 @@ class Trial:
                         result["cleanup"]="STOP_CONFIRMED" if _stop_valid(stopped,did) else "STOP_REJECTED"
                     except Exception:
                         result["cleanup"]="STOP_FAILED"
+                if record.get("paired_state_probe") and result["cleanup"]=="STOP_CONFIRMED":
+                    event("PAIRED_POST_STOP",record["slot"],record["mode"],attempt=attempt,
+                          post_state=_read_stream_status(session,did))
                 if result["reason"] in ("DECODER_CLOSE_FAILED","ORIGIN_CLOSE_FAILED"):
                     result["cleanup"]="LOCAL_CLOSE_UNCONFIRMED"
         return result

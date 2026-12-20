@@ -50,6 +50,8 @@ class TransportSession(CaptureSession):
         self.prestart_status_read_attempted = False
         self.active_status_read_enabled = False
         self.active_status_read_attempted = False
+        self.paired_followup_enabled = False
+        self.paired_followup_attempted = False
 
     def _request(self, method, path, **kwargs):
         if path == STREAM_STATUS_PATH:
@@ -67,6 +69,9 @@ class TransportSession(CaptureSession):
             elif (self.started and self.active_status_read_enabled
                     and not self.active_status_read_attempted):
                 self.active_status_read_attempted = True
+            elif (self.started and self.active_status_read_attempted and
+                  self.paired_followup_enabled and not self.paired_followup_attempted):
+                self.paired_followup_attempted = True
             else:
                 raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
             kwargs["retry_on_401"] = False
