@@ -276,13 +276,21 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_se
     result=dict(base,status="INTEGRATED_CHECK_COMPLETE",fingerprint=frame["fingerprint"],
                 diagnostics=diagnostics,freshness=freshness,captured_at=frame["captured_at"],
                 capture_retry={"attempts":1,"status":"FIRST_ATTEMPT_SUCCEEDED"})
+    reflection={"status":"REFLECTION_NOT_RUN","candidate":None,"validated":False}
     if (freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK"
             and diagnostics.get("recognition",{}).get("status")!="ADVISORY_CANDIDATE"):
         try:
             from reflection_shadow import observe as observe_reflection
-            observe_reflection(frame["jpeg"])
+            observed=observe_reflection(frame["jpeg"])
+            if (isinstance(observed,dict) and observed.get("validated") is False
+                    and observed.get("status") in ("REFLECTION_CANDIDATE","REFLECTION_UNCERTAIN")):
+                reflection=observed
+            else:
+                reflection={"status":"REFLECTION_UNAVAILABLE","candidate":None,"validated":False}
         except Exception:
             print("CAPTURE_REFLECTION_SHADOW_UNAVAILABLE",flush=True)
+            reflection={"status":"REFLECTION_UNAVAILABLE","candidate":None,"validated":False}
+    result["reflection_shadow"]=reflection
     if include_snapshot:
         result["image_b64"]=base64.b64encode(frame["jpeg"]).decode("ascii")
         result["jpeg_bytes"]=len(frame["jpeg"])

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from ha_shadow_worker import (capture_hls_jpeg, fetch_hls_transport_stream, fetch_jpeg, fresh_hls_url,
-    load_config, save_config, submit)
+    load_config, save_config, save_latest_snapshot, submit)
 
 
 class Response:
@@ -144,9 +144,10 @@ class HomeAssistantShadowWorkerTests(unittest.TestCase):
         import contextlib
         import io
         from unittest.mock import patch
-        with patch("ha_shadow_worker.append_record"), patch("ha_shadow_worker.fetch_jpeg", return_value=(1234, self.jpeg)), patch("ha_shadow_worker.last_success_fingerprint", return_value=None):
+        with patch("ha_shadow_worker.append_record"), patch("ha_shadow_worker.save_latest_snapshot") as save, patch("ha_shadow_worker.fetch_jpeg", return_value=(1234, self.jpeg)), patch("ha_shadow_worker.last_success_fingerprint", return_value=None):
             with contextlib.redirect_stdout(io.StringIO()) as stdout:
                 submit(self.config, opener=opener, now=1234)
+        save.assert_called_once_with(self.jpeg)
         output.append(stdout.getvalue())
         self.assertIn("HA_SHADOW_FRAME_STORED", output[0])
         self.assertTrue(opener.request.full_url.endswith("/v1/camera/ha-shadow-frame"))
@@ -155,6 +156,15 @@ class HomeAssistantShadowWorkerTests(unittest.TestCase):
         self.assertEqual(data["fingerprint"], hashlib.sha256(self.jpeg).hexdigest()[:16])
         self.assertEqual(base64.b64decode(data["image_b64"]), self.jpeg)
         self.assertNotIn("ha_token", opener.request.data.decode())
+
+    def test_latest_snapshot_replaces_only_the_requested_file_atomically(self):
+        path = self.path.parent / "latest.jpg"
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path.write_bytes(b"old")
+        self.assertEqual(save_latest_snapshot(self.jpeg, path), path)
+        self.assertEqual(path.read_bytes(), self.jpeg)
+        self.assertEqual(sorted(p.name for p in path.parent.iterdir()), ["latest.jpg"])
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_submit_rejects_unchanged_camera_image(self):
         from unittest.mock import patch

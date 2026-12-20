@@ -28,16 +28,21 @@ def _local_hole_contrast(a, band):
 
 
 def _holes_visible(a, mask, weakest_lit):
+    contrasts = []
     for (x,y), segments, band in HOLES:
         if _level(a,x,y,.05,.05) <= weakest_lit-4:
             continue
         # The fallback is only for an enclosed segment shape. Uniform bloom
-        # fails because there must be contrast against both sides of the hole.
+        # fails unless at least one enclosed hole has clear contrast. A second
+        # hole may be flat at camera resolution, but must not be brighter than
+        # its neighboring strokes.
         if not all(mask[index]=='1' for index in segments):
             return False
-        if _local_hole_contrast(a, band) < 3:
+        contrast = _local_hole_contrast(a, band)
+        if contrast < 0:
             return False
-    return True
+        contrasts.append(contrast)
+    return not contrasts or max(contrasts) >= 3
 
 
 
@@ -151,20 +156,22 @@ def inspect_full_frame(rgb):
 
 def observe(jpeg, config=None):
     config = os.environ if config is None else config
-    status='REFLECTION_UNCERTAIN'
+    result={'status':'REFLECTION_UNCERTAIN','candidate':None,'validated':False}
     try:
         import imageio_ffmpeg
         m=jpeg_metadata(jpeg)
         if (m.get('status'), m.get('width'), m.get('height')) != ('JPEG_DIMENSIONS_OBSERVED',640,360):
-            return
+            return result
         decoded=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),'-nostdin','-loglevel','error',
             '-threads','1','-i','pipe:0','-frames:v','1','-threads','1',
             '-pix_fmt','rgb24','-f','rawvideo','pipe:1'],
             input=jpeg,capture_output=True,timeout=2,check=False)
         if decoded.returncode==0 and len(decoded.stdout)==640*360*3:
             rgb=np.frombuffer(decoded.stdout,dtype=np.uint8).reshape(360,640,3)
-            status=inspect_full_frame(rgb)['status']
+            result=inspect_full_frame(rgb)
     except Exception:
         pass
-    # No numeric temperature, pixels, or ROI settings in service logs.
-    print('CAPTURE_REFLECTION_SHADOW status='+status,flush=True)
+    candidate=result.get('candidate')
+    value=' candidate='+str(candidate) if isinstance(candidate,int) else ''
+    print('CAPTURE_REFLECTION_SHADOW status='+result['status']+value+' validated=false',flush=True)
+    return result

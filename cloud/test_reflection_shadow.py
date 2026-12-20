@@ -77,6 +77,9 @@ class ReflectionTests(unittest.TestCase):
         b=a.copy()
         b[:,32:40]=46
         self.assertFalse(_holes_visible(b, PATTERNS[8], 35))
+        c=a.copy()
+        c[34:43,32:40]=45
+        self.assertTrue(_holes_visible(c, PATTERNS[8], 35))
         self.assertFalse(_holes_visible(a, PATTERNS[5], 35))
 
     def test_unenrolled_geometry_rejected(self):

@@ -26,6 +26,7 @@ CONFIG = pathlib.Path.home() / ".config" / "freezer-monitor" / "ha-shadow.json"
 LOG = pathlib.Path.home() / ".config" / "freezer-monitor" / "ha-shadow.jsonl"
 MAX_JPEG = 1_000_000
 MAX_HLS_BODY = 8_000_000
+DOWNLOAD_SNAPSHOT = pathlib.Path("/mnt/sdcard/Download/coldwatch-latest.jpg")
 # The Apps Script monitor also runs every five minutes. Poll often enough that
 # Render's two-minute in-memory frame window contains a fresh sample when that
 # trigger runs, even when Xiaomi occasionally returns an HLS 404.
@@ -265,11 +266,61 @@ def last_success_fingerprint(path=LOG):
     return None
 
 
+def save_latest_snapshot(jpeg, path=DOWNLOAD_SNAPSHOT):
+    """Keep one successfully decoded camera frame available on the tablet."""
+    if (not isinstance(jpeg, bytes) or not 4 <= len(jpeg) <= MAX_JPEG
+            or not jpeg.startswith(b"\xff\xd8") or not jpeg.endswith(b"\xff\xd9")):
+        raise ValueError("HA_SNAPSHOT_JPEG_INVALID")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".coldwatch-latest-", dir=str(path.parent))
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(jpeg)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+    return path
+
+
+def inspect_reflection(jpeg):
+    """Run the full-frame reflection reader locally without validating a temperature."""
+    try:
+        import cv2
+        import numpy as np
+        from reflection_shadow import inspect_full_frame
+        bgr = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise ValueError("JPEG_DECODE_FAILED")
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        result = inspect_full_frame(rgb)
+        if not isinstance(result, dict) or result.get("validated") is not False:
+            raise ValueError("REFLECTION_RESULT_INVALID")
+        return result
+    except Exception:
+        return {"status": "REFLECTION_UNAVAILABLE", "candidate": None, "validated": False}
+
+
 def submit(config, opener=OPENER, now=None):
     captured, jpeg = fetch_jpeg(now=now, stop=stop_hls_stream)
     fingerprint = hashlib.sha256(jpeg).hexdigest()[:16]
     if fingerprint == last_success_fingerprint():
         raise ValueError("HA_FRAME_UNCHANGED")
+    save_latest_snapshot(jpeg)
+    print("HA_DOWNLOAD_SNAPSHOT_SAVED fingerprint=" + fingerprint, flush=True)
+    reflection = inspect_reflection(jpeg)
+    record = {"captured_at": captured, "fingerprint": fingerprint,
+              "reflection_status": reflection["status"],
+              "reflection_candidate": reflection.get("candidate"),
+              "validated": False, "alert_eligible": False}
+    append_record({**record, "status": "FRAME_CAPTURED_LOCAL"})
+    candidate = reflection.get("candidate")
+    print("HA_REFLECTION_SHADOW status=" + reflection["status"] +
+          " candidate=" + (str(candidate) if isinstance(candidate, int) else "NONE") +
+          " validated=false fingerprint=" + fingerprint, flush=True)
     request_id = str(int(time.time() * 1000 if now is None else now * 1000)) + "-" + str(uuid.uuid4())
     payload = json.dumps({
         "captured_at": captured,
@@ -289,8 +340,7 @@ def submit(config, opener=OPENER, now=None):
             or result.get("shadow_only") is not True or result.get("monitoring_enabled") is not False):
         raise ValueError("HA_SHADOW_RESPONSE_INVALID")
     print("HA_SHADOW_FRAME_STORED utc=" + str(captured) + " fingerprint=" + fingerprint, flush=True)
-    append_record({"captured_at": captured, "status": "FRAME_STORED", "fingerprint": fingerprint,
-        "validated": False, "alert_eligible": False})
+    append_record({**record, "status": "FRAME_STORED"})
 
 
 def watch(config):
