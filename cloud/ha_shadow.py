@@ -58,3 +58,22 @@ class HomeAssistantFrameCache:
             return dict(frame)
 
 
+def store_with_reflection(cache, data, observer=None, *, now=None):
+    """Store a fresh frame and return its unvalidated full-frame shadow result."""
+    result = cache.store(data, now=now)
+    frame = cache.latest(now=result["captured_at"] if now is None else now)
+    reflection = {"status": "REFLECTION_UNAVAILABLE", "candidate": None, "validated": False}
+    try:
+        if observer is None:
+            from reflection_shadow import observe as observer
+        if frame is not None and frame["fingerprint"] == result["fingerprint"]:
+            candidate = observer(frame["jpeg"])
+            if (isinstance(candidate, dict) and candidate.get("validated") is False
+                    and candidate.get("status") in ("REFLECTION_CANDIDATE", "REFLECTION_UNCERTAIN")):
+                reflection = candidate
+    except Exception:
+        pass
+    result["reflection_shadow"] = reflection
+    return result
+
+

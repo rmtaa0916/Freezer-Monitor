@@ -2,7 +2,7 @@ import base64
 import hashlib
 import unittest
 
-from ha_shadow import HomeAssistantFrameCache, parse_shadow_frame
+from ha_shadow import HomeAssistantFrameCache, parse_shadow_frame, store_with_reflection
 
 
 class HomeAssistantShadowTests(unittest.TestCase):
@@ -20,6 +20,15 @@ class HomeAssistantShadowTests(unittest.TestCase):
         frame = cache.latest(now=1000)
         self.assertEqual(frame["jpeg"], self.jpeg)
         self.assertEqual(frame["fingerprint"], self.data["fingerprint"])
+
+    def test_store_response_includes_unvalidated_reflection_candidate(self):
+        cache = HomeAssistantFrameCache()
+        result = store_with_reflection(cache, self.data, observer=lambda jpeg: {
+            "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": False}, now=1000)
+        self.assertEqual(result["reflection_shadow"], {
+            "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": False})
+        self.assertFalse(result["monitoring_enabled"])
+        self.assertTrue(result["shadow_only"])
 
     def test_stale_frame_is_rejected_and_not_cached(self):
         cache = HomeAssistantFrameCache()

@@ -13,7 +13,7 @@ from calibration_capture import (calibration_sample, enroll_alignment, integrate
     integrated_check_from_home_assistant)
 from session_renewal import renew_if_due
 from request_receipts import RequestReceipts
-from ha_shadow import HomeAssistantFrameCache
+from ha_shadow import HomeAssistantFrameCache, store_with_reflection
 
 RECEIPTS = RequestReceipts()
 HA_SHADOW_RECEIPTS = RequestReceipts()
@@ -134,7 +134,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif self.path == HA_SHADOW_FRAME:
                     rid_headers=self.headers.get_all('X-Freezer-Request-Id') or []
                     if len(rid_headers)!=1:raise ValueError('REQUEST_ID_REQUIRED')
-                    code,result=HA_SHADOW_RECEIPTS.execute(rid_headers[0],data,lambda:HA_SHADOW_CACHE.store(data))
+                    code,result=HA_SHADOW_RECEIPTS.execute(
+                        rid_headers[0],data,lambda:store_with_reflection(HA_SHADOW_CACHE,data))
                     self.respond(code,result)
                     return
                 elif self.path == INTEGRATED_RECEIPT:
