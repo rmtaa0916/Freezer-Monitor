@@ -282,6 +282,7 @@ class HomeAssistantIntegratedCheckTests(unittest.TestCase):
              patch("calibration_capture.session_readiness",side_effect=AssertionError("HA source must not require legacy Xiaomi renewal")) as legacy_session, \
              patch("calibration_capture.diagnose",return_value=diag), \
              patch("calibration_capture.freshness_candidate",return_value={"status":"CLOCK_AGE_CANDIDATE_OK","verified":False}) as fresh, \
+             patch("reflection_shadow.observe") as reflect, \
              patch("calibration_capture.capture") as hls_capture:
             result=integrated_check_from_home_assistant(self.data,b"key",self.cache,now=1010)
         self.assertEqual(result["status"],"INTEGRATED_CHECK_COMPLETE")
@@ -291,8 +292,21 @@ class HomeAssistantIntegratedCheckTests(unittest.TestCase):
         self.assertFalse(result["fresh_frame_verified"])
         self.assertEqual(result["fingerprint"],self.frame["fingerprint"])
         fresh.assert_called_once_with(diag["clock_candidate"],1000,1010,None)
+        reflect.assert_not_called()
         hls_capture.assert_not_called()
         legacy_session.assert_not_called()
+
+    def test_reflection_shadow_runs_on_fresh_uncertain_ha_frame(self):
+        diag={"alignment":{"status":"ALIGNMENT_UNAVAILABLE"},
+              "recognition":{"status":"DIGIT_PAIR_UNCERTAIN","candidate":None},
+              "clock_candidate":"2026-12-20T12:00:00+08:00"}
+        with patch("calibration_capture.reference_parts"), \
+             patch("calibration_capture.diagnose",return_value=diag), \
+             patch("calibration_capture.freshness_candidate",return_value={"status":"CLOCK_AGE_CANDIDATE_OK","verified":False}), \
+             patch("reflection_shadow.observe") as reflect:
+            result=integrated_check_from_home_assistant(self.data,b"key",self.cache,now=1010)
+        self.assertEqual(result["capture_source"],"HOME_ASSISTANT")
+        reflect.assert_called_once_with(self.frame["jpeg"])
 
     def test_missing_ha_frame_fails_without_hls_fallback(self):
         self.cache.latest.return_value=None

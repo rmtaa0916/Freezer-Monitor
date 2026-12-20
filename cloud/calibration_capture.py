@@ -276,6 +276,13 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_se
     result=dict(base,status="INTEGRATED_CHECK_COMPLETE",fingerprint=frame["fingerprint"],
                 diagnostics=diagnostics,freshness=freshness,captured_at=frame["captured_at"],
                 capture_retry={"attempts":1,"status":"FIRST_ATTEMPT_SUCCEEDED"})
+    if (freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK"
+            and diagnostics.get("recognition",{}).get("status")!="ADVISORY_CANDIDATE"):
+        try:
+            from reflection_shadow import observe as observe_reflection
+            observe_reflection(frame["jpeg"])
+        except Exception:
+            print("CAPTURE_REFLECTION_SHADOW_UNAVAILABLE",flush=True)
     if include_snapshot:
         result["image_b64"]=base64.b64encode(frame["jpeg"]).decode("ascii")
         result["jpeg_bytes"]=len(frame["jpeg"])
