@@ -63,14 +63,14 @@ class TransportSession(CaptureSession):
                 if self.status_read_attempted:
                     raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
                 self.status_read_attempted = True
-            elif (not self.started and self.prestart_status_read_enabled
-                    and not self.prestart_status_read_attempted):
+            elif (not self.started and getattr(self,"prestart_status_read_enabled",False)
+                    and not getattr(self,"prestart_status_read_attempted",False)):
                 self.prestart_status_read_attempted = True
             elif (self.started and self.active_status_read_enabled
                     and not self.active_status_read_attempted):
                 self.active_status_read_attempted = True
             elif (self.started and self.active_status_read_attempted and
-                  self.paired_followup_enabled and not self.paired_followup_attempted):
+                  getattr(self,"paired_followup_enabled",False) and not getattr(self,"paired_followup_attempted",False)):
                 self.paired_followup_attempted = True
             else:
                 raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
