@@ -351,13 +351,20 @@ function freezerTestCaptureBackoff() {
 }
 
 
+function freezerParseCellTime_(v,strictIso){
+  if(v instanceof Date)return v.getTime();
+  if(typeof v!=='string')return NaN;
+  if(strictIso&&!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(v))return NaN;
+  return Date.parse(v);
+}
+
 // Only previously committed, usable, fresh, fingerprinted observations count.
 // A bounded tail covers the 15-minute window many times over at a 5-minute cadence.
 function freezerLatestTrialGood_(rows,started,now){
   var latest=null;
   rows.forEach(function(r){
-    var when=typeof r[0]==='string'?Date.parse(r[0]):r[0] instanceof Date?r[0].getTime():NaN;
-    var clock=typeof r[1]==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(r[1])?Date.parse(r[1]):NaN;
+    var when=freezerParseCellTime_(r[0],false);
+    var clock=freezerParseCellTime_(r[1],true);
     var magnitude=r[10];
     if(!Number.isFinite(when)||when<started||when>now||!Number.isFinite(clock)||
        clock>when+10000||when-clock>120000||
@@ -981,7 +988,7 @@ function freezerTrialReview_(rows,threshold){
   var out={rows:0,captured:0,usable:0,qualified:0,missing:0,reviewed:0,correct:0,thresholdReviewed:0,thresholdCorrect:0,maxGapSeconds:0,latestUtc:null,lastUsableUtc:null,revisions:[]};
   var prev=null;
   for(var i=0;i<rows.length;i++){
-    var r=rows[i],when=typeof r[0]==='string'?Date.parse(r[0]):NaN;
+    var r=rows[i],when=freezerParseCellTime_(r[0],false);
     if(!Number.isFinite(when))continue;
     out.rows++;
     if(prev!==null&&when>prev)out.maxGapSeconds=Math.max(out.maxGapSeconds,Math.round((when-prev)/1000));
@@ -1112,7 +1119,7 @@ function freezerTrialDiagnosticReason_(d,reason){
   return known?decoder:reason||'NO_ERROR';
 }
 function freezerTickAuditStep_(old,trialStarted,started,finished,outcome){
-  if(![trialStarted,started,finished].every(Number.isFinite)||started<trialStarted||finished<started||typeof outcome!=='string'||! /^[A-Z_]{1,64}$/.test(outcome))throw Error('TICK_AUDIT_SAMPLE_INVALID');
+  if(![trialStarted,started,finished].every(Number.isFinite)||started<trialStarted||finished<started||typeof outcome!=='string'||!/^[A-Z][A-Z0-9_]{0,63}$/.test(outcome))throw Error('TICK_AUDIT_SAMPLE_INVALID');
   var rows=old&&old.v===1&&old.trialStarted===trialStarted&&Array.isArray(old.rows)?old.rows.slice():[];
   rows.push({started:started,finished:finished,outcome:outcome});
   rows.sort(function(a,b){return a.started-b.started;});

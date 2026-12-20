@@ -47,7 +47,7 @@ def candidate_inventory(api):
     devices=api.fetch_device_details(sorted(dids)) if dids else {}
     shared=api.fetch_shared_devices()
     if len(shared)>150 or len(set(devices)|set(shared))>150:
-        return {"status":"TARGET_HOME_EMPTY_OR_LIMIT","matches":0,"online":False}
+        raise ValueError("DEVICE_SCOPE_LIMIT")
     for did,device in shared.items():
         devices.setdefault(did,device)
     return devices,dids|set(shared)

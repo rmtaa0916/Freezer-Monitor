@@ -9,7 +9,7 @@ from cloud_oauth_bootstrap import SESSION_SCOPE
 class RenewalTests(unittest.TestCase):
     def setUp(self):
         self.key=b"k"*32
-        self.payload={"region":"sg","device_id":"ha.synthetic","redirect":"http://homeassistant.local:8123/api/webhook/123","access_token":"synthetic-access","refresh_token":"synthetic-refresh","obtained_at":1000,"expires_in":1000}
+        self.payload={"region":"sg","device_id":"ha.synthetic","redirect":"http://homeassistant.local:8123/api/webhook/123","access_token":"synthetic-access","refresh_token":"synthetic-refresh-"+self._testMethodName,"obtained_at":1000,"expires_in":1000}
         self.data={"revision":1,"request_id":"12345678-1234-1234-1234-123456789abc","envelope":seal(json.dumps(self.payload).encode(),self.key,SESSION_SCOPE,1)}
     def test_not_due(self):
         refresh=Mock()
@@ -52,4 +52,16 @@ class RenewalTests(unittest.TestCase):
         second=renew_if_due(self.data,self.key,refresh,now=1700)
         self.assertEqual(first["status"],"RENEWAL_OUTCOME_UNCERTAIN")
         self.assertEqual(second["status"],"RENEWAL_OUTCOME_UNCERTAIN")
+        refresh.assert_called_once()
+    def test_whitespace_and_resealed_replay_rejected(self):
+        payload=dict(self.payload,refresh_token="synthetic-refresh-variant")
+        data=dict(self.data,envelope=seal(json.dumps(payload).encode(),self.key,SESSION_SCOPE,1))
+        refresh=Mock(side_effect=RuntimeError("synthetic failure"))
+        first=renew_if_due(data,self.key,refresh,now=1700)
+        whitespace=renew_if_due(dict(data,envelope=data["envelope"]+" "),self.key,refresh,now=1700)
+        resealed=dict(data,envelope=seal(json.dumps(payload).encode(),self.key,SESSION_SCOPE,1))
+        third=renew_if_due(resealed,self.key,refresh,now=1700)
+        self.assertEqual(first["status"],"RENEWAL_OUTCOME_UNCERTAIN")
+        self.assertEqual(whitespace["status"],"REAUTHORIZATION_REVIEW_REQUIRED")
+        self.assertEqual(third["status"],"RENEWAL_OUTCOME_UNCERTAIN")
         refresh.assert_called_once()

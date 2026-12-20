@@ -48,8 +48,8 @@ def renew_if_due(data,key,refresh=upstream_refresh,now=None,allow_refresh=True):
     if not LOCK.acquire(blocking=False):
         return {**base,"status":"RENEWAL_BUSY"}
     try:
-        # In-process replay guard; caller journal is required across restarts.
-        fingerprint=hashlib.sha256(data['envelope'].encode()).hexdigest()
+        # In-process replay guard keyed by refresh token; caller journal is required across restarts.
+        fingerprint=hashlib.sha256(p["refresh_token"].encode()).hexdigest()
         if fingerprint in ATTEMPTED:
             return {**base,'status':'RENEWAL_OUTCOME_UNCERTAIN'}
         ATTEMPTED[fingerprint]=True

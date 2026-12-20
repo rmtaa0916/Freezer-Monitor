@@ -67,3 +67,8 @@ class CameraCheckTests(unittest.TestCase):
         self.assertEqual(discover_candidates(api)["status"],"TARGET_HOME_EMPTY_OR_LIMIT")
         api.fetch_device_details.assert_not_called()
         api.fetch_shared_devices.assert_not_called()
+    def test_shared_scope_bound(self):
+        api=Mock()
+        api.fetch_homes.return_value={"homes":[]}
+        api.fetch_shared_devices.return_value={str(i):{} for i in range(151)}
+        self.assertEqual(discover_candidates(api)["status"],"TARGET_HOME_EMPTY_OR_LIMIT")

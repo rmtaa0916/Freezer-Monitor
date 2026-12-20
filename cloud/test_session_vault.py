@@ -55,3 +55,11 @@ class SessionVaultTests(unittest.TestCase):
         self.assertEqual(unseal(updated,self.key,self.scope,2),self.payload+b"-updated")
         with self.assertRaises(VaultError):
             unseal(original,self.key,self.scope,2)
+
+    def test_non_canonical_rejected(self):
+        original = seal(self.payload,self.key,self.scope,1)
+        data = json.loads(original)
+        reordered = json.dumps({"cipher":data["cipher"],"nonce":data["nonce"],"rev":data["rev"],"v":data["v"]},separators=(",",":"))
+        for variant in (original+" ", reordered, original.replace("{", '{"v":1,', 1)):
+            with self.assertRaises(VaultError):
+                unseal(variant,self.key,self.scope,1)

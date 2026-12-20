@@ -20,7 +20,7 @@ function readDashboardData_() {
   if(!sheet)throw Error('DASHBOARD_TRIAL_TAB_MISSING');
   var values;
   try{
-    var maxRow=Math.min(1001,sheet.getLastRow(),sheet.getMaxRows());
+    var lastRow=sheet.getLastRow(),maxRow=Math.min(1001,lastRow,sheet.getMaxRows());
     values=maxRow>0?sheet.getRange(1,1,maxRow,17).getValues():[];
   }catch(e){console.log('DASHBOARD_LOG_READ_FAILED');throw Error('DASHBOARD_LOG_READ_FAILED');}
   var expected=['Received UTC','Camera timestamp candidate','Frame age seconds','Fingerprint','Capture status','Alignment status','Alignment score','Clock status','Digit status','Visibility state','Advisory magnitude (NOT VALIDATED)','Session revision','Manual reference magnitude','Reviewer notes','Raw digit candidate (NOT VALIDATED)','Trial alert simulation','Diagnostic reason'];
@@ -29,7 +29,7 @@ function readDashboardData_() {
   // Bounded read, no writes. The active trial is capped at 1,000 data rows.
   var rows=values.slice(1).map(normalizeDashboardRow_).filter(function(r){return r!==null;}).sort(function(a,b){return a.time-b.time;});
   var snapshot=null;try{snapshot=readDashboardSnapshot_(p,rows);}catch(e){/* image unavailable; telemetry still works */}
-  return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:values.length>=1001};
+  return {version:1,snapshot:snapshot,generatedAt:Date.now(),threshold:Number(raw),intervalMinutes:5,rows:rows,source:'private-sheet',truncated:lastRow>1001};
 }
 function isDashboardOwner_(){
   var owner=(PropertiesService.getScriptProperties().getProperty('DASHBOARD_OWNER_EMAIL')||'').trim().toLowerCase();
