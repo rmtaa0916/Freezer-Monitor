@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import os
+import re
 import subprocess
 import time
 from monitor_readiness import freshness_candidate, session_readiness
@@ -222,4 +223,44 @@ def integrated_check(data,key):
     if result["status"]=="CALIBRATION_SAMPLE_READY":
         result["status"]="INTEGRATED_CHECK_COMPLETE"
         result["purpose"]="advisory_only"
+    return result
+
+
+def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None):
+    """Read the newest authenticated HA JPEG for the advisory trial only."""
+    required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
+    if not isinstance(data,dict) or set(data) not in (required,required|{"include_snapshot"}):
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    data=dict(data)
+    include_snapshot=data.pop("include_snapshot",False)
+    if type(include_snapshot) is not bool:
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    revision=data["revision"]
+    if type(revision) is not int or revision<1 or revision>=2147483647:
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    if not isinstance(data["expected_device_id"],str) or not re.fullmatch(r"[0-9]{1,24}",data["expected_device_id"]):
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
+    reference_parts(data["alignment_reference"])
+    now=int(time.time()) if now is None else int(now)
+    session=session_readiness(data,key,now=now)
+    base={"revision":revision,"monitoring_enabled":False,"fresh_frame_verified":False,
+          "session":session,"capture_source":"HOME_ASSISTANT",
+          "capture_retry":{"attempts":0,"status":"NOT_ATTEMPTED"}}
+    if session["status"] in ("SESSION_EXPIRED","SESSION_STATUS_UNAVAILABLE"):
+        return dict(base,status=session["status"],freshness={"status":session["status"],"verified":False})
+    frame=frame_cache.latest(now=now)
+    if frame is None:
+        return dict(base,status="CAPTURE_FAILED",failure_reason="HA_FRAME_UNAVAILABLE",
+                    freshness={"status":"HA_FRAME_UNAVAILABLE","verified":False})
+    diagnostics=diagnose(frame["jpeg"],data["alignment_reference"])
+    freshness=freshness_candidate(diagnostics.get("clock_candidate"),frame["captured_at"],now,
+                                  data["previous_clock"])
+    result=dict(base,status="INTEGRATED_CHECK_COMPLETE",fingerprint=frame["fingerprint"],
+                diagnostics=diagnostics,freshness=freshness,captured_at=frame["captured_at"],
+                capture_retry={"attempts":1,"status":"FIRST_ATTEMPT_SUCCEEDED"})
+    if include_snapshot:
+        result["image_b64"]=base64.b64encode(frame["jpeg"]).decode("ascii")
+        result["jpeg_bytes"]=len(frame["jpeg"])
+    print("HA_SOURCE_INTEGRATED status="+freshness.get("status","UNAVAILABLE")+
+          " fingerprint="+frame["fingerprint"]+" shadow_only=1",flush=True)
     return result

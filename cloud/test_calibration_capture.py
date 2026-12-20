@@ -9,7 +9,8 @@ import numpy as np
 from panel_alignment import make_reference, WIDTH, HEIGHT
 from session_vault import seal
 from cloud_oauth_bootstrap import SESSION_SCOPE
-from calibration_capture import calibration_sample, enroll_alignment, diagnose, integrated_check
+from calibration_capture import (calibration_sample, enroll_alignment, diagnose, integrated_check,
+                                 integrated_check_from_home_assistant)
 
 class CalibrationCaptureTests(unittest.TestCase):
     def setUp(self):
@@ -263,3 +264,40 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(result["image_b64"]),self.frame)
         self.assertEqual(result["capture_retry"]["status"],"RETRY_SUCCEEDED")
         self.assertEqual(fn.call_count,2)
+
+
+class HomeAssistantIntegratedCheckTests(unittest.TestCase):
+    def setUp(self):
+        self.data={"revision":1,"expected_device_id":"123","envelope":"synthetic",
+                   "alignment_reference":"F09:fixture","previous_clock":None}
+        self.frame={"captured_at":1000,"jpeg":b"\xff\xd8ha-frame\xff\xd9","fingerprint":"a"*16}
+        self.cache=Mock()
+        self.cache.latest.return_value=self.frame
+
+    def test_integrated_check_uses_cached_ha_frame_without_hls(self):
+        diag={"alignment":{"status":"ALIGNMENT_OK"},
+              "recognition":{"status":"ADVISORY_CANDIDATE","candidate":42,"validated":False},
+              "clock_candidate":"2026-12-20T12:00:00+08:00"}
+        with patch("calibration_capture.reference_parts"), \
+             patch("calibration_capture.session_readiness",return_value={"status":"SESSION_NOT_DUE"}), \
+             patch("calibration_capture.diagnose",return_value=diag), \
+             patch("calibration_capture.freshness_candidate",return_value={"status":"CLOCK_AGE_CANDIDATE_OK","verified":False}) as fresh, \
+             patch("calibration_capture.capture") as hls_capture:
+            result=integrated_check_from_home_assistant(self.data,b"key",self.cache,now=1010)
+        self.assertEqual(result["status"],"INTEGRATED_CHECK_COMPLETE")
+        self.assertEqual(result["capture_source"],"HOME_ASSISTANT")
+        self.assertFalse(result["monitoring_enabled"])
+        self.assertFalse(result["fresh_frame_verified"])
+        self.assertEqual(result["fingerprint"],self.frame["fingerprint"])
+        fresh.assert_called_once_with(diag["clock_candidate"],1000,1010,None)
+        hls_capture.assert_not_called()
+
+    def test_missing_ha_frame_fails_without_hls_fallback(self):
+        self.cache.latest.return_value=None
+        with patch("calibration_capture.reference_parts"), \
+             patch("calibration_capture.session_readiness",return_value={"status":"SESSION_NOT_DUE"}), \
+             patch("calibration_capture.capture") as hls_capture:
+            result=integrated_check_from_home_assistant(self.data,b"key",self.cache,now=1010)
+        self.assertEqual(result["status"],"CAPTURE_FAILED")
+        self.assertEqual(result["failure_reason"],"HA_FRAME_UNAVAILABLE")
+        hls_capture.assert_not_called()

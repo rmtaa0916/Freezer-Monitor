@@ -9,11 +9,15 @@ from staging_transport import PATH, MAX_BODY, authorized, check_session
 from cloud_oauth_bootstrap import begin_login, finish_login
 from live_camera_check import check_camera
 from live_frame_check import check_frame
-from calibration_capture import calibration_sample, enroll_alignment, integrated_check
+from calibration_capture import (calibration_sample, enroll_alignment, integrated_check,
+    integrated_check_from_home_assistant)
 from session_renewal import renew_if_due
 from request_receipts import RequestReceipts
+from ha_shadow import HomeAssistantFrameCache
 
 RECEIPTS = RequestReceipts()
+HA_SHADOW_RECEIPTS = RequestReceipts()
+HA_SHADOW_CACHE = HomeAssistantFrameCache()
 
 LOGIN_BEGIN = '/v1/cloud-login/begin'
 LOGIN_FINISH = '/v1/cloud-login/finish'
@@ -24,6 +28,7 @@ ALIGNMENT_REFERENCE = '/v1/camera/alignment-reference'
 INTEGRATED_CHECK = '/v1/camera/integrated-check'
 INTEGRATED_RECEIPT = '/v1/camera/integrated-receipt'
 SESSION_RENEWAL = '/v1/session/renew-if-due'
+HA_SHADOW_FRAME = '/v1/camera/ha-shadow-frame'
 
 def login_enabled():
     return os.environ.get('FREEZER_CLOUD_LOGIN_ENABLED') == '1'
@@ -45,6 +50,11 @@ def health():
             "cli_version": cli_version,
             "camera_authorized": False,
             "monitoring_enabled": False,
+            "ha_shadow_enabled": os.environ.get('FREEZER_CALIBRATION_ENABLED') == '1' and
+                                 os.environ.get('FREEZER_HA_SHADOW_ENABLED') == '1',
+            "ha_source_enabled": os.environ.get('FREEZER_CALIBRATION_ENABLED') == '1' and
+                                 os.environ.get('FREEZER_HA_SHADOW_ENABLED') == '1' and
+                                 os.environ.get('FREEZER_HA_SOURCE_ENABLED') == '1',
             "fresh_frame_verified": False,
             "synthetic_transport_configured": staging_config() is not None,
             "cloud_login_enabled": login_enabled() and staging_config() is not None}
@@ -73,7 +83,12 @@ class Handler(BaseHTTPRequestHandler):
         result = health()
         self.respond(200 if result["status"] == "STAGING_READY" else 503, result)
     def do_POST(self):
-        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL):
+        if self.path not in (PATH, LOGIN_BEGIN, LOGIN_FINISH, CAMERA_CHECK, FRAME_CHECK, CALIBRATION, ALIGNMENT_REFERENCE, INTEGRATED_CHECK, INTEGRATED_RECEIPT, SESSION_RENEWAL, HA_SHADOW_FRAME):
+            self.respond(404,{"status":"NOT_FOUND"})
+            return
+        if self.path == HA_SHADOW_FRAME and (
+                os.environ.get('FREEZER_CALIBRATION_ENABLED') != '1' or
+                os.environ.get('FREEZER_HA_SHADOW_ENABLED') != '1'):
             self.respond(404,{"status":"NOT_FOUND"})
             return
         if self.path in (LOGIN_BEGIN, LOGIN_FINISH) and not login_enabled():
@@ -88,7 +103,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         token,key=config
         auth_headers=self.headers.get_all("Authorization") or []
-        if len(auth_headers)!=1 or not authorized(auth_headers[0],token):
+        auth_token=os.environ.get('FREEZER_HA_SHADOW_API_TOKEN','') if self.path==HA_SHADOW_FRAME else token
+        if len(auth_headers)!=1 or not authorized(auth_headers[0],auth_token):
             self.respond(401,{"status":"UNAUTHORIZED"})
             return
         if self.headers.get("Transfer-Encoding") or self.headers.get_content_type()!="application/json":
@@ -99,7 +115,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(cl_headers)!=1 or not cl_headers[0].isascii() or not cl_headers[0].isdigit():
                 raise ValueError()
             size=int(cl_headers[0])
-            limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK) else MAX_BODY)
+            limit=(1600000 if self.path==HA_SHADOW_FRAME else
+                   360000 if self.path == ALIGNMENT_REFERENCE else
+                   (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK) else MAX_BODY))
             if not 1<=size<=limit:
                 raise ValueError()
             body=self.rfile.read(size)
@@ -113,6 +131,12 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError()
                 if self.path == SESSION_RENEWAL:
                     result=renew_if_due(data,key,allow_refresh=os.environ.get('FREEZER_SESSION_RENEWAL_ENABLED')=='1')
+                elif self.path == HA_SHADOW_FRAME:
+                    rid_headers=self.headers.get_all('X-Freezer-Request-Id') or []
+                    if len(rid_headers)!=1:raise ValueError('REQUEST_ID_REQUIRED')
+                    code,result=HA_SHADOW_RECEIPTS.execute(rid_headers[0],data,lambda:HA_SHADOW_CACHE.store(data))
+                    self.respond(code,result)
+                    return
                 elif self.path == INTEGRATED_RECEIPT:
                     if set(data)!={'request_id'}:
                         raise ValueError('REQUEST_LOOKUP_INVALID')
@@ -120,15 +144,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.respond(code,result)
                     return
                 elif self.path == INTEGRATED_CHECK:
+                    if os.environ.get('FREEZER_HA_SOURCE_ENABLED')=='1':
+                        if os.environ.get('FREEZER_HA_SHADOW_ENABLED')!='1':
+                            self.respond(503,{"status":"HA_SOURCE_NOT_CONFIGURED"})
+                            return
+                        run_integrated=lambda:integrated_check_from_home_assistant(data,key,HA_SHADOW_CACHE)
+                    else:
+                        run_integrated=lambda:integrated_check(data,key)
                     rid_headers=self.headers.get_all('X-Freezer-Request-Id') or []
                     if len(rid_headers)>1:
                         raise ValueError()
                     rid=rid_headers[0] if rid_headers else None
                     if rid is not None:
-                        code,result=RECEIPTS.execute(rid,data,lambda:integrated_check(data,key))
+                        code,result=RECEIPTS.execute(rid,data,run_integrated)
                         self.respond(code,result)
                         return
-                    result=integrated_check(data,key)
+                    result=run_integrated()
                 elif self.path == ALIGNMENT_REFERENCE:
                     result=enroll_alignment(data)
                 elif self.path == CALIBRATION:
@@ -146,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError()
         except (ValueError,OSError,RecursionError):
-            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
+            self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED",HA_SHADOW_FRAME:"HA_SHADOW_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
             return
         self.respond(200,result)
     def log_message(self, fmt, *args):

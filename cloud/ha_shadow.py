@@ -1,0 +1,60 @@
+"""Short-lived Home Assistant JPEG cache for the advisory trial path."""
+import base64
+import binascii
+import hashlib
+import threading
+import time
+
+MAX_JPEG = 1_000_000
+MAX_FRAME_AGE = 120
+
+
+def parse_shadow_frame(data, *, now=None):
+    now = int(time.time()) if now is None else int(now)
+    keys = {"captured_at", "fingerprint", "image_b64"}
+    if not isinstance(data, dict) or set(data) != keys:
+        raise ValueError("HA_SHADOW_REQUEST_INVALID")
+    captured = data["captured_at"]
+    if type(captured) is not int or captured > now + 10 or now - captured > MAX_FRAME_AGE:
+        raise ValueError("HA_SHADOW_FRAME_STALE")
+    raw = data["image_b64"]
+    if not isinstance(raw, str) or not 8 <= len(raw) <= 1_333_336:
+        raise ValueError("HA_SHADOW_JPEG_INVALID")
+    try:
+        jpeg = base64.b64decode(raw, validate=True)
+    except (ValueError, binascii.Error):
+        raise ValueError("HA_SHADOW_JPEG_INVALID") from None
+    if (not 4 <= len(jpeg) <= MAX_JPEG or not jpeg.startswith(b"\xff\xd8")
+            or not jpeg.endswith(b"\xff\xd9")):
+        raise ValueError("HA_SHADOW_JPEG_INVALID")
+    digest = hashlib.sha256(jpeg).hexdigest()
+    if data["fingerprint"] != digest[:16]:
+        raise ValueError("HA_SHADOW_FINGERPRINT_MISMATCH")
+    return captured, jpeg, digest[:16]
+
+
+class HomeAssistantFrameCache:
+    """Hold only the newest validated JPEG, in memory, for at most two minutes."""
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._frame = None
+
+    def store(self, data, *, now=None):
+        now = int(time.time()) if now is None else int(now)
+        captured, jpeg, fingerprint = parse_shadow_frame(data, now=now)
+        with self._lock:
+            if self._frame and captured <= self._frame["captured_at"]:
+                raise ValueError("HA_SHADOW_FRAME_NOT_ADVANCING")
+            self._frame = {"captured_at": captured, "jpeg": jpeg, "fingerprint": fingerprint}
+        return {"status": "HA_SHADOW_FRAME_STORED", "captured_at": captured,
+                "fingerprint": fingerprint, "monitoring_enabled": False, "shadow_only": True}
+
+    def latest(self, *, now=None):
+        now = int(time.time()) if now is None else int(now)
+        with self._lock:
+            frame = self._frame
+            if not frame or now < frame["captured_at"] - 10 or now - frame["captured_at"] > MAX_FRAME_AGE:
+                return None
+            return dict(frame)
+
+
