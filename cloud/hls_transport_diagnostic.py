@@ -45,6 +45,9 @@ class TransportSession(CaptureSession):
         super().__init__(*args, **kwargs)
         self.identity_pinned = False
         self.stop_attempted = False
+        self.pre_reset_enabled = False
+        self.pre_reset_sent = False
+        self.pre_reset_confirmed = False
         self.status_read_attempted = False
         self.prestart_status_read_enabled = False
         self.prestart_status_read_attempted = False
@@ -79,6 +82,16 @@ class TransportSession(CaptureSession):
         if path == ACTION:
             body = kwargs.get("json_body")
             params = body.get("params") if isinstance(body, dict) else None
+            if (self.identity_pinned and not self.started and method=="POST" and
+                    getattr(self,"pre_reset_enabled",False) and not getattr(self,"pre_reset_sent",False)
+                    and body=={"params":{"did":self.did,"siid":7,"aiid":2,"in":[]}}):
+                self.pre_reset_sent=True
+                kwargs["retry_on_401"]=False
+                return Session._request(self,method,path,**kwargs)
+            if (getattr(self,"pre_reset_enabled",False) and not self.started and
+                    body=={"params":{"did":self.did,"siid":7,"aiid":1,"in":[self.video_attribute]}}
+                    and not getattr(self,"pre_reset_confirmed",False)):
+                raise ValueError("PRE_RESET_NOT_CONFIRMED")
             if (self.identity_pinned and self.started and not self.stop_attempted
                     and method == "POST" and isinstance(params, dict)
                     and body == {"params": {"did": self.did, "siid": 7, "aiid": 2, "in": []}}):

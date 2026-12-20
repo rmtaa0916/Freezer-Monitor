@@ -21,14 +21,14 @@ from display_diagnostics import clock_candidate, decode_gray
 from monitor_readiness import parse_clock
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797752188"
+MANUAL_STAGING_PILOT_END = "1797753556"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 2
 MANUAL_WINDOW_MAX_SECONDS = 1500
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
 TRIAL_START = 1797740508
 TRIAL_END = 1797740910
-HOLD_SECONDS = 330
+HOLD_SECONDS = 25
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
 # Scheduled starts have been observed at minute :03/:08. Reserve :03+:45
@@ -261,12 +261,7 @@ class Trial:
                     uncertain=True
                 event("ATTEMPT",slot,mode,attempt=attempt,**result)
                 if record.get("paired_state_probe"):
-                    if reconnect_allowed(record,result,attempt,time.monotonic(),time.time()) and not self.cancel.is_set():
-                        event("RECONNECT_ADMITTED",slot,mode,starts=starts,
-                              since_initial_start_s=round(time.monotonic()-record["started_mono"],3))
-                        continue
-                    if attempt==1:
-                        event("RECONNECT_NOT_RUN",slot,mode,status=result["reason"])
+                    event("PRE_RESET_TRIAL_COMPLETE",slot,mode,status=result["reason"])
                     break
                 # Retry only startup 404, only after a verified stop.
                 # A first frame ends all retries even if the subsequent hold fails.
@@ -326,6 +321,15 @@ class Trial:
                     result["pre_state_ms"]=round((time.monotonic()-t_state)*1000)
                     if result["pre_state"]!="AVAILABLE":
                         result["reason"]="PRESTART_STATE_NOT_AVAILABLE"
+                        return result
+                if paired:
+                    session.pre_reset_enabled=True
+                    reset=api.call_action(did,7,2,[])
+                    session.pre_reset_confirmed=_stop_valid(reset,did)
+                    event("PRE_RESET_RESULT",record["slot"],record["mode"],attempt=attempt,
+                          status="STOP_CONFIRMED" if session.pre_reset_confirmed else "STOP_REJECTED")
+                    if not session.pre_reset_confirmed or self.cancel.is_set():
+                        result["reason"]="PRE_RESET_NOT_CONFIRMED"
                         return result
                 issued=time.monotonic()
                 if paired and attempt==1:
