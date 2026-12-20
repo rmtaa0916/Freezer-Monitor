@@ -46,6 +46,8 @@ class TransportSession(CaptureSession):
         self.identity_pinned = False
         self.stop_attempted = False
         self.status_read_attempted = False
+        self.prestart_status_read_enabled = False
+        self.prestart_status_read_attempted = False
         self.active_status_read_enabled = False
         self.active_status_read_attempted = False
 
@@ -59,6 +61,9 @@ class TransportSession(CaptureSession):
                 if self.status_read_attempted:
                     raise ValueError("STREAM_STATUS_READ_NOT_ALLOWED")
                 self.status_read_attempted = True
+            elif (not self.started and self.prestart_status_read_enabled
+                    and not self.prestart_status_read_attempted):
+                self.prestart_status_read_attempted = True
             elif (self.started and self.active_status_read_enabled
                     and not self.active_status_read_attempted):
                 self.active_status_read_attempted = True

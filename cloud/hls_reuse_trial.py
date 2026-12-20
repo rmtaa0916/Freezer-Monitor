@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import imageio_ffmpeg
 from live_frame_check import (AuthData, CloudApi, CAPTURE_LOCK, TARGET_MODEL,
     TARGET_NAME, candidate_inventory)
-from hls_transport_diagnostic import TransportSession, _stop_valid
+from hls_transport_diagnostic import TransportSession, _stop_valid, _read_stream_status
 from hls_provisioning_contract import inspect_provisioning, GUARD_SECONDS
 from cloud_oauth_bootstrap import SESSION_SCOPE
 from session_vault import unseal
@@ -19,7 +19,7 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797742985"
+MANUAL_STAGING_PILOT_END = "1797743995"
 MANUAL_BACKOFF_SECONDS = 240
 MANUAL_MAX_ATTEMPTS = 3
 MANUAL_WINDOW_MAX_SECONDS = 1500
@@ -63,6 +63,11 @@ def safe_slot(now):
 def arm(slot):
     # This single authorized slot tests one owner and three external reads.
     return "REUSE"
+
+def playlist_server_label(host):
+    if isinstance(host,str) and re.fullmatch(r"(?:[a-z0-9-]{1,30}\.)?livestreaming\.io\.mi\.com",host):
+        return host
+    return "OTHER_OR_UNAVAILABLE"
 
 def event(kind, slot, mode, **metrics):
     # All callers supply fixed/numeric telemetry only. Never include URL,
@@ -140,7 +145,7 @@ class Trial:
                 CAPTURE_LOCK.release()
                 event("MISSED_SLOT",slot,arm(slot),status="INSUFFICIENT_SAFE_TIME")
                 return response(rev)
-            record=dict(slot=slot,mode=arm(slot),scope=scope,end=end,decoder=None,baseline_meta=None,baseline_clean=False,manual=manual)
+            record=dict(slot=slot,mode=arm(slot),scope=scope,end=end,decoder=None,baseline_meta=None,baseline_clean=False,manual=manual,paired_state_probe=manual)
             self.current=record
             if manual:
                 self.manual_consumed=True
@@ -192,7 +197,7 @@ class Trial:
         first_attempt_success=False
         starts=0
         uncertain=False
-        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and mode=="REUSE" else 1
+        limit=MANUAL_MAX_ATTEMPTS if record.get("manual") and not record.get("paired_state_probe") and mode=="REUSE" else 1
         try:
             while not self.cancel.is_set() and attempt<limit:
                 attempt+=1
@@ -262,6 +267,16 @@ class Trial:
                 if self.cancel.is_set() or record["end"]-time.time()<45:
                     result["reason"]="SAFE_WINDOW_EXPIRED";return result
                 session.identity_pinned=True
+                paired=record.get("paired_state_probe",False)
+                if paired:
+                    session.prestart_status_read_enabled=True
+                    session.active_status_read_enabled=True
+                    t_state=time.monotonic()
+                    result["pre_state"]=_read_stream_status(session,did)
+                    result["pre_state_ms"]=round((time.monotonic()-t_state)*1000)
+                    if result["pre_state"]!="AVAILABLE":
+                        result["reason"]="PRESTART_STATE_NOT_AVAILABLE"
+                        return result
                 issued=time.monotonic()
                 result["start_requests"]=1
                 stream=api.call_action(did,7,1,[2])
@@ -276,6 +291,8 @@ class Trial:
                 # Every upstream resource is TLS-verified; no external relay,
                 # raw URLs in logs, or additional Xiaomi START is introduced.
                 host=urlsplit(url).hostname
+                if paired:
+                    result["playlist_server"]=playlist_server_label(host)
                 origin=SecureHLSOrigin(url,allowed_hosts={host},
                     allow_host=lambda h:h=="livestreaming.io.mi.com" or
                           h.endswith(".livestreaming.io.mi.com"),timeout=8,max_workers=3)
@@ -303,6 +320,20 @@ class Trial:
                     if first is not None or decoder.summary()["reason"]:
                         break
                     self.cancel.wait(.1)
+                if paired:
+                    # This is the actual provider GET issued by the existing TLS origin.
+                    # Reading metadata does not request another playlist or START.
+                    last=origin.summary()
+                    direct_status=last.get("initial_manifest_http_status")
+                    first_result_ms=round((time.monotonic()-issued)*1000)
+                    t_state=time.monotonic()
+                    result["active_state"]=_read_stream_status(session,did)
+                    result["active_state_ms"]=round((time.monotonic()-t_state)*1000)
+                    event("PAIRED_STARTUP",record["slot"],record["mode"],attempt=attempt,
+                          playlist_server=result["playlist_server"],pre_state=result["pre_state"],
+                          active_state=result["active_state"],first_manifest_http_status=direct_status,
+                          first_result_ms=first_result_ms,active_state_ms=result["active_state_ms"],
+                          first_frame_seen=first is not None)
                 if first is None:
                     summary=decoder.summary()
                     result.update({k:summary[k] for k in (
