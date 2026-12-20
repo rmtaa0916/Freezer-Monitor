@@ -20,15 +20,15 @@ from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
-TRIAL_START = 1797735528
-TRIAL_END = 1797735737
-HOLD_SECONDS = 120
+TRIAL_START = 1797740028
+TRIAL_END = 1797740430
+HOLD_SECONDS = 315
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
 # Scheduled starts have been observed at minute :03/:08. Reserve :03+:45
 # and the final 40 seconds before the subsequent scheduled capture.
 ADMIT_FIRST, ADMIT_LAST = 240, 260
-END_PHASE = 440
+END_PHASE = 640
 
 def stage_identity(config):
     return (config.get("RENDER_SERVICE_ID") == SERVICE_ID and
@@ -42,7 +42,7 @@ def enabled(config=None, now=None):
 
 def safe_slot(now):
     slot = int(now // 300)
-    return slot if ADMIT_FIRST <= now-slot*300 <= ADMIT_LAST else None
+    return slot if slot == TRIAL_START//300 and ADMIT_FIRST <= now-slot*300 <= ADMIT_LAST else None
 
 def arm(slot):
     # This single authorized slot tests one owner and three external reads.
@@ -295,7 +295,10 @@ class Trial:
                         if now>=next_probe:
                             fresh=decoder.latest(max_age=STALE_SECONDS,require_live=True)
                             event("PROBE",record["slot"],record["mode"],attempt=attempt,
-                                  status="FRESH" if fresh else "STALE_OR_BUFFERED")
+                                  status="FRESH" if fresh else "STALE_OR_BUFFERED",
+                                  frame_sequence=fresh.sequence if fresh else None,
+                                  frame_pts_seconds=round(fresh.pts,3) if fresh else None,
+                                  since_first_seconds=round(now-first.received_at,3))
                             next_probe+=10
                         self.cancel.wait(.2)
                     summary=decoder.summary()
