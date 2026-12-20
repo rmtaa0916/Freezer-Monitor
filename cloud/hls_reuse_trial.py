@@ -19,14 +19,14 @@ from persistent_hls import PersistentHLSDecoder
 from secure_hls_origin import SecureHLSOrigin
 
 SERVICE_ID = "srv-dcbcvkp7lnhs73ecbn80"
-MANUAL_STAGING_PILOT_END = "1797745240"
+MANUAL_STAGING_PILOT_END = "1797746524"
 MANUAL_BACKOFF_SECONDS = 240
-MANUAL_MAX_ATTEMPTS = 3
+MANUAL_MAX_ATTEMPTS = 2
 MANUAL_WINDOW_MAX_SECONDS = 1500
 # Replaced with a finite, UTC-bound staging experiment at candidate preparation.
 TRIAL_START = 1797740508
 TRIAL_END = 1797740910
-HOLD_SECONDS = 315
+HOLD_SECONDS = 245
 STALE_SECONDS = 10
 RETRY_BACKOFF = 10
 # Scheduled starts have been observed at minute :03/:08. Reserve :03+:45
@@ -45,7 +45,7 @@ def on_demand_until(config, now):
     if not stage_identity(config) or not re.fullmatch(r"[0-9]{10}",raw):
         return None
     until=int(raw)
-    return until if now+HOLD_SECONDS+82 <= until <= now+MANUAL_WINDOW_MAX_SECONDS else None
+    return until if now+max(315,HOLD_SECONDS)+82 <= until <= now+MANUAL_WINDOW_MAX_SECONDS else None
 
 def enabled(config=None, now=None):
     config = os.environ if config is None else config
