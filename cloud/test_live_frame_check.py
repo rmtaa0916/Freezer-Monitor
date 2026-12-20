@@ -84,3 +84,31 @@ class FrameCheckTests(unittest.TestCase):
         self.assertEqual(result["status"],"FRAME_DECODE_FAILED")
         self.assertEqual(result["decoder_reason"],"UPSTREAM_ACCESS_REJECTED")
         self.assertFalse(result["fresh_frame_verified"])
+
+    def test_decoder_404_stage_classification(self):
+        from live_frame_check import decoder_404_stage
+        self.assertEqual(decoder_404_stage(b"HTTP error 404 Not Found https://x.livestreaming.io.mi.com/a.m3u8?s=1"),"PLAYLIST")
+        self.assertEqual(decoder_404_stage(b"Failed to reload playlist: HTTP error 404 Not Found https://x/b.m3u8"),"VARIANT_PLAYLIST")
+        self.assertEqual(decoder_404_stage(b"HTTP error 404 Not Found https://x/seg01.ts?s=1"),"MEDIA_SEGMENT")
+        self.assertEqual(decoder_404_stage(b"HTTP error 404 Not Found https://x/enc.key"),"ENCRYPTION_KEY")
+        self.assertEqual(decoder_404_stage(b"HTTP error 404 Not Found"),"UNKNOWN")
+        self.assertIsNone(decoder_404_stage(b"HTTP error 403 Forbidden"))
+
+    def test_capture_cleanup_and_opt_in_pre_stop(self):
+        inv=({"123":{"name":TARGET_NAME,"model":TARGET_MODEL,"online":True}},{"123"})
+        api=Mock()
+        api.call_action.side_effect=[{"code":0,"out":[URL],"did":"123"},{"code":0,"out":[],"did":"123","siid":7,"aiid":2}]
+        with patch("live_frame_check.CaptureSession"),patch("live_frame_check.CloudApi",return_value=api),patch("live_frame_check.candidate_inventory",return_value=inv),patch.dict(os.environ,{},clear=False):
+            os.environ.pop("FREEZER_HLS_STOP_BEFORE_START",None)
+            self.assertEqual(capture(self.payload,"123",decoder=lambda u:u),URL)
+        self.assertEqual([(c.args[1],c.args[2],c.args[3]) for c in api.call_action.call_args_list],[(7,1,[2]),(7,2,[])])
+
+        api2=Mock()
+        api2.call_action.side_effect=[{"code":0,"out":[],"did":"123","siid":7,"aiid":2},{"code":0,"out":[URL],"did":"123"},{"code":0,"out":[],"did":"123","siid":7,"aiid":2}]
+        with patch("live_frame_check.CaptureSession"),patch("live_frame_check.CloudApi",return_value=api2),patch("live_frame_check.candidate_inventory",return_value=inv),patch.dict(os.environ,{"FREEZER_HLS_STOP_BEFORE_START":"1"}):
+            self.assertEqual(capture(self.payload,"123",decoder=lambda u:u),URL)
+        self.assertEqual([(c.args[1],c.args[2],c.args[3]) for c in api2.call_action.call_args_list],[(7,2,[]),(7,1,[2]),(7,2,[])])
+
+    def test_trusted_hls_rejects_empty_userinfo_and_del(self):
+        for bad in ("https://@livestreaming.io.mi.com/test.m3u8","https://livestreaming.io.mi.com/test.m3u8\x7f","https://livestreaming.io.mi.com/test.m3u8 "):
+            with self.assertRaises(ValueError): trusted_hls({"code":0,"out":[bad]})

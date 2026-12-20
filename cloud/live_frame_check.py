@@ -1,6 +1,7 @@
 """Explicit owner-initiated, device-pinned one-frame check. No refresh or image export."""
 import hashlib
 import json
+import os
 import re
 import subprocess
 import threading
@@ -19,19 +20,47 @@ CAPTURE_LOCK = threading.Lock()
 ACTION = "/app/v2/miotspec/action"
 
 class CaptureSession(ReadOnlySession):
-    # Permit exactly one known HLS start operation, only after device identity pin.
+    # Permit one identity-pinned HLS start operation, optional pre-start stop
+    # (when explicitly enabled), and one best-effort stop cleanup after start.
     def __init__(self,profile,did,**kwargs):
         super().__init__(profile,**kwargs)
         self.did=did
+        self.identity_pinned=False
         self.started=False
+        self.pre_stop_attempted=False
+        self.pre_stop_confirmed=False
+        self.cleanup_stop_attempted=False
     def _request(self,method,path,**kwargs):
         if path!=ACTION:
             return super()._request(method,path,**kwargs)
-        if self.started or method!="POST" or kwargs.get("json_body")!={"params":{"did":self.did,"siid":7,"aiid":1,"in":[2]}}:
+        body=kwargs.get("json_body")
+        stop={"params":{"did":self.did,"siid":7,"aiid":2,"in":[]}}
+        if body==stop:
+            if not self.identity_pinned or method!="POST":
+                raise ValueError("ACTION_NOT_ALLOWED")
+            if not self.started:
+                if self.pre_stop_attempted:
+                    raise ValueError("ACTION_NOT_ALLOWED")
+                self.pre_stop_attempted=True
+            else:
+                if self.cleanup_stop_attempted:
+                    raise ValueError("ACTION_NOT_ALLOWED")
+                self.cleanup_stop_attempted=True
+            kwargs["retry_on_401"]=False
+            return Session._request(self,method,path,**kwargs)
+        if self.started or method!="POST" or body!={"params":{"did":self.did,"siid":7,"aiid":1,"in":[2]}}:
+            raise ValueError("ACTION_NOT_ALLOWED")
+        if self.pre_stop_attempted and not self.pre_stop_confirmed:
             raise ValueError("ACTION_NOT_ALLOWED")
         self.started=True
         kwargs["retry_on_401"]=False
         return Session._request(self,method,path,**kwargs)
+
+def _stop_result_valid(result,did):
+    return (isinstance(result,dict) and type(result.get("code")) is int and result["code"]==0
+            and result.get("out",[])==[] and str(result.get("did",did))==did
+            and ("siid" not in result or (type(result["siid"]) is int and result["siid"]==7))
+            and ("aiid" not in result or (type(result["aiid"]) is int and result["aiid"]==2)))
 
 def trusted_hls(result):
     if not isinstance(result,dict) or type(result.get("code")) is not int or result["code"]!=0:
@@ -41,13 +70,13 @@ def trusted_hls(result):
         raise ValueError("NO_HLS_ADDRESS")
     candidates=set()
     for v in values:
-        if not isinstance(v,str) or len(v)>4096 or any(ord(c)<32 for c in v):
+        if not isinstance(v,str) or len(v)>4096 or any(ord(c)<=32 or ord(c)==127 for c in v):
             continue
         try:
             u=urlsplit(v)
             host=u.hostname or ""
             if (u.scheme=="https" and (host=="livestreaming.io.mi.com" or host.endswith(".livestreaming.io.mi.com"))
-                and not u.username and not u.password and u.port in (None,443)
+                and u.username is None and u.password is None and u.port in (None,443)
                 and u.path.endswith(".m3u8") and not u.fragment):
                 candidates.add(v)
         except ValueError:
@@ -57,9 +86,23 @@ def trusted_hls(result):
     return candidates.pop()
 
 class FrameDecodeError(ValueError):
-    def __init__(self,reason):
+    def __init__(self,reason,stage=None):
         super().__init__("FRAME_DECODE_FAILED")
         self.reason=reason
+        self.stage=stage
+
+def decoder_404_stage(stderr):
+    """Classify which HLS resource returned 404 without retaining signed URLs."""
+    s=(stderr or b"").lower()
+    if b"404 not found" not in s:
+        return None
+    if re.search(rb"\.(?:ts|m4s|mp4|aac)(?:[?'\s\"]|$)",s):
+        return "MEDIA_SEGMENT"
+    if re.search(rb"\.(?:key|bin)(?:[?'\s\"]|$)",s) or b"ext-x-key" in s:
+        return "ENCRYPTION_KEY"
+    if b".m3u8" in s:
+        return "VARIANT_PLAYLIST" if (b"variant" in s or b"subplaylist" in s or b"failed to reload playlist" in s) else "PLAYLIST"
+    return "UNKNOWN"
 
 def decoder_reason(stderr):
     s=(stderr or b"").lower()
@@ -91,7 +134,9 @@ def extract_jpeg(url,runner=subprocess.run,calibration=False):
         raise FrameDecodeError("DECODER_START_FAILED") from None
     frame=r.stdout
     if r.returncode!=0:
-        raise FrameDecodeError(decoder_reason(getattr(r,"stderr",b"")))
+        stderr=getattr(r,"stderr",b"")
+        reason=decoder_reason(stderr)
+        raise FrameDecodeError(reason,decoder_404_stage(stderr) if reason=="UPSTREAM_NOT_FOUND" else None)
     if not frame:
         raise FrameDecodeError("EMPTY_FRAME")
     if not 4<=len(frame)<=1000000 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
@@ -127,7 +172,9 @@ def extract_calibration_frames(url,runner=subprocess.run,*,staggered=False):
     except OSError:
         raise FrameDecodeError("DECODER_START_FAILED") from None
     if r.returncode!=0:
-        raise FrameDecodeError(decoder_reason(getattr(r,"stderr",b"")))
+        stderr=getattr(r,"stderr",b"")
+        reason=decoder_reason(stderr)
+        raise FrameDecodeError(reason,decoder_404_stage(stderr) if reason=="UPSTREAM_NOT_FOUND" else None)
     raw=r.stdout
     if not raw:
         raise FrameDecodeError("EMPTY_FRAME")
@@ -175,10 +222,28 @@ def capture(payload,did,decoder=extract_frame):
             raise ValueError("TARGET_IDENTITY_MISMATCH")
         if device.get("online") is not True:
             raise ValueError("TARGET_OFFLINE")
-        result=api.call_action(did,7,1,[2])
-        if str(result.get("did",did))!=did:
-            raise ValueError("TARGET_IDENTITY_MISMATCH")
-        return decoder(trusted_hls(result))
+        session.identity_pinned=True
+        if os.environ.get("FREEZER_HLS_STOP_BEFORE_START")=="1":
+            stopped=api.call_action(did,7,2,[])
+            if not _stop_result_valid(stopped,did):
+                raise ValueError("STREAM_ACTION_REJECTED")
+            session.pre_stop_confirmed=True
+            print("CAPTURE_PRE_STOP=STOP_CONFIRMED",flush=True)
+        start_called=False
+        try:
+            start_called=True
+            result=api.call_action(did,7,1,[2])
+            if not isinstance(result,dict) or str(result.get("did",did))!=did:
+                raise ValueError("TARGET_IDENTITY_MISMATCH")
+            return decoder(trusted_hls(result))
+        finally:
+            if start_called:
+                try:
+                    cleaned=api.call_action(did,7,2,[])
+                    status="STOP_CONFIRMED" if _stop_result_valid(cleaned,did) else "STOP_REJECTED"
+                except Exception:
+                    status="STOP_FAILED"
+                print("CAPTURE_STREAM_CLEANUP="+status,flush=True)
 
 def check_frame(data,key,probe=capture,now=None):
     try:
@@ -201,7 +266,8 @@ def check_frame(data,key,probe=capture,now=None):
         return {"status":"JPEG_DECODED","revision":rev,"jpeg_bytes":result["jpeg_bytes"],
                 "fingerprint":result["fingerprint"],"monitoring_enabled":False,"fresh_frame_verified":False}
     except FrameDecodeError as e:
-        print("FRAME_DECODER_DIAGNOSTIC="+e.reason,flush=True)
+        suffix=" stage="+e.stage if e.stage else ""
+        print("FRAME_DECODER_DIAGNOSTIC="+e.reason+suffix,flush=True)
         return {"status":"FRAME_DECODE_FAILED","decoder_reason":e.reason,"revision":rev,
                 "monitoring_enabled":False,"fresh_frame_verified":False}
     except ValueError as e:

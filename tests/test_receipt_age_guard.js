@@ -1,5 +1,5 @@
-const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const source=fs.readFileSync('freezer_integrated_check.gs','utf8');
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
+const source=fs.readFileSync(path.join(__dirname,'..','freezer_integrated_check.gs'),'utf8');
 const ctx=vm.createContext({Date,Number,Math});vm.runInContext(source,ctx);
 const run=(clock,now,status='CLOCK_AGE_CANDIDATE_OK')=>{
   const d={freshness:{status,age_seconds:7.3,verified:false},diagnostics:{clock_candidate:clock}};

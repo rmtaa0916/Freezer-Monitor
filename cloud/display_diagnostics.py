@@ -94,6 +94,7 @@ def decode_gray(jpeg):
     if not isinstance(jpeg,bytes) or not 4<=len(jpeg)<=1000000:
         raise ValueError("INVALID_IMAGE")
     r=subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(),"-nostdin","-hide_banner","-loglevel","error",
+        "-protocol_whitelist","pipe","-f","mjpeg",
         "-threads","1","-i","pipe:0","-frames:v","1","-threads","1","-f","image2pipe","-vcodec","pgm","pipe:1"],
         input=jpeg,capture_output=True,timeout=10,check=False)
     # PGM header provides exact original dimensions, and data is one 8-bit plane.

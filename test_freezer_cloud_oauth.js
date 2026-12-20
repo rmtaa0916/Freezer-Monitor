@@ -3,7 +3,7 @@ const c=vm.createContext({}); vm.runInContext(fs.readFileSync(__dirname+'/freeze
 const config={baseUrl:'https://sg.ha.api.io.mi.com',clientId:'100',deviceId:'200'}, token='SYNTHETIC_TEST_TOKEN';
 const request=c.freezerCloudActionRequest(config,token,1);
 let tests=0; const eq=(a,b)=>{assert.equal(a,b);tests++};const throws=f=>{assert.throws(f);tests++};
-eq(request.options.method,'post');eq(request.options.followRedirects,false);eq(request.options.validateHttpsCertificates,true);eq(JSON.parse(request.options.payload).params.siid,7);eq(JSON.parse(request.options.payload).params.in[0],1);
+eq(request.options.method,'post');eq(request.options.headers.Authorization,'Bearer '+token);eq(request.options.followRedirects,false);eq(request.options.validateHttpsCertificates,true);eq(JSON.parse(request.options.payload).params.siid,7);eq(JSON.parse(request.options.payload).params.in[0],1);
 throws(()=>c.freezerCloudActionRequest({...config,baseUrl:'http://sg.ha.api.io.mi.com'},token,1));throws(()=>c.freezerCloudActionRequest({...config,baseUrl:'https://ha.api.io.mi.com.example.org'},token,1));throws(()=>c.freezerCloudActionRequest(config,'bad\nheader',1));throws(()=>c.freezerCloudActionRequest(config,token,9));
 const response=(status,body,headers={})=>({getResponseCode:()=>status,getContentText:()=>body,getAllHeaders:()=>headers});
 const run=(status,body,headers)=>c.freezerCloudProbe(config,token,1,()=>response(status,body,headers));

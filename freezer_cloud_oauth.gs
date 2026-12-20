@@ -10,7 +10,7 @@ function freezerCloudActionRequest(config, accessToken, resolution) {
   if (![1,2,3].includes(resolution)) throw new Error('INVALID_RESOLUTION');
   return {url: config.baseUrl + '/app/v2/miotspec/action', options: {
     method:'post', contentType:'application/json',
-    headers:{'X-Client-BizId':'haapi','X-Client-AppId':String(config.clientId),'Authorization':'Bearer'+accessToken},
+    headers:{'X-Client-BizId':'haapi','X-Client-AppId':String(config.clientId),'Authorization':'Bearer '+accessToken},
     payload:JSON.stringify({params:{did:String(config.deviceId),siid:7,aiid:1,in:[resolution]}}),
     muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true
   }};

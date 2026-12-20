@@ -87,14 +87,18 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(503,{"status":"STAGING_NOT_CONFIGURED"})
             return
         token,key=config
-        if not authorized(self.headers.get("Authorization"),token):
+        auth_headers=self.headers.get_all("Authorization") or []
+        if len(auth_headers)!=1 or not authorized(auth_headers[0],token):
             self.respond(401,{"status":"UNAUTHORIZED"})
             return
         if self.headers.get("Transfer-Encoding") or self.headers.get_content_type()!="application/json":
             self.respond(400,{"status":"INVALID_REQUEST"})
             return
         try:
-            size=int(self.headers.get("Content-Length",""))
+            cl_headers=self.headers.get_all("Content-Length") or []
+            if len(cl_headers)!=1 or not cl_headers[0].isascii() or not cl_headers[0].isdigit():
+                raise ValueError()
+            size=int(cl_headers[0])
             limit=360000 if self.path == ALIGNMENT_REFERENCE else (12000 if self.path in (CALIBRATION, INTEGRATED_CHECK) else MAX_BODY)
             if not 1<=size<=limit:
                 raise ValueError()
@@ -116,7 +120,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.respond(code,result)
                     return
                 elif self.path == INTEGRATED_CHECK:
-                    rid=self.headers.get('X-Freezer-Request-Id')
+                    rid_headers=self.headers.get_all('X-Freezer-Request-Id') or []
+                    if len(rid_headers)>1:
+                        raise ValueError()
+                    rid=rid_headers[0] if rid_headers else None
                     if rid is not None:
                         code,result=RECEIPTS.execute(rid,data,lambda:integrated_check(data,key))
                         self.respond(code,result)
@@ -138,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
                     result=finish_login(data["pending"],data["callback"],key)
                 else:
                     raise ValueError()
-        except (ValueError,OSError):
+        except (ValueError,OSError,RecursionError):
             self.respond(400,{"status": {PATH:"STAGING_SESSION_REJECTED",CAMERA_CHECK:"CAMERA_CHECK_REJECTED",FRAME_CHECK:"FRAME_CHECK_REJECTED",CALIBRATION:"CALIBRATION_REJECTED",ALIGNMENT_REFERENCE:"ALIGNMENT_REFERENCE_REJECTED",INTEGRATED_CHECK:"INTEGRATED_CHECK_REJECTED",INTEGRATED_RECEIPT:"REQUEST_LOOKUP_REJECTED",SESSION_RENEWAL:"SESSION_RENEWAL_REJECTED"}.get(self.path,"CLOUD_LOGIN_REJECTED")})
             return
         self.respond(200,result)

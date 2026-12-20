@@ -46,6 +46,17 @@ def seal(payload, key, scope, revision):
         raise VaultError("ENVELOPE_TOO_LARGE")
     return envelope
 
+def _strict_object(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError("DUPLICATE_KEY")
+        obj[k] = v
+    return obj
+
+def _reject_constant(value):
+    raise ValueError("INVALID_CONSTANT")
+
 def unseal(envelope, key, scope, expected_revision):
     if not isinstance(key, bytes) or len(key) != 32:
         raise VaultError("INVALID_KEY")
@@ -53,8 +64,10 @@ def unseal(envelope, key, scope, expected_revision):
         associated = aad(scope, expected_revision)
         if not isinstance(envelope, str) or len(envelope) > MAX_ENVELOPE:
             raise ValueError()
-        data = json.loads(envelope)
+        data = json.loads(envelope, object_pairs_hook=_strict_object, parse_constant=_reject_constant)
         if not isinstance(data, dict) or set(data) != {"v","rev","nonce","cipher"}:
+            raise ValueError()
+        if json.dumps({"v":data["v"],"rev":data["rev"],"nonce":data["nonce"],"cipher":data["cipher"]}, separators=(",", ":")) != envelope:
             raise ValueError()
         if type(data["v"]) is not int or data["v"] != 1 or type(data["rev"]) is not int or data["rev"] != expected_revision:
             raise ValueError()
