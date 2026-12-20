@@ -163,6 +163,69 @@ class LocalHLSIntegrationTests(unittest.TestCase):
         self.assertGreater(sequences[-1], sequences[0])
         self.assertGreaterEqual(result["post_first_wall_seconds"], duration)
 
+    def test_read_only_endpoint_delivers_new_frames_then_reports_stale(self):
+        import json
+        from urllib.request import Request, urlopen
+        from unittest.mock import patch
+        import health_server as server
+        import hls_reuse_trial as h
+
+        producer=self.producer(live=True)
+        self.wait_playlist(producer)
+        decoder=PersistentHLSDecoder(ffmpeg=FFMPEG,stale_after=4.5,
+            network_timeout=4,allow_local_test=True)
+        trial=h.Trial()
+        api=ThreadingHTTPServer(("127.0.0.1",0),server.Handler)
+        thread=threading.Thread(target=api.serve_forever,daemon=True)
+        thread.start()
+        endpoint=f"http://127.0.0.1:{api.server_port}"+server.FRAME_SAMPLE_ONLY
+
+        def sample():
+            req=Request(endpoint,data=b"{}",headers={"Content-Type":"application/json",
+                        "Authorization":"Bearer "+"a"*64})
+            with urlopen(req,timeout=3) as resp:
+                return json.load(resp)
+
+        try:
+            decoder.start(self.origin+"/index.m3u8")
+            pid=decoder._proc.pid
+            trial.current=dict(scope=b"test-only",end=time.time()+90,decoder=decoder)
+            with patch.object(server,"TRIAL",trial), \
+                 patch.dict(os.environ,{"FREEZER_FRAME_SAMPLE_PILOT":"1"}), \
+                 patch.object(server,"reuse_trial_enabled",return_value=True), \
+                 patch.object(server,"staging_config",return_value=("a"*64,b"dummy")), \
+                 patch.object(h,"auth_request",return_value=({}, "123", 7,b"test-only")), \
+                 patch.object(h,"CloudApi",side_effect=AssertionError("sampler opened camera")), \
+                 patch.object(h,"STALE_SECONDS",2.0):
+                found=[]
+                deadline=time.monotonic()+17
+                while len(found)<3 and time.monotonic()<deadline:
+                    r=sample()
+                    if r["status"]=="FRESH_FRAME" and (not found or
+                        (r["frame_sequence"]>found[-1]["frame_sequence"] and
+                         r["frame_pts_seconds"]>=found[-1]["frame_pts_seconds"]+0.9)):
+                        found.append(r)
+                    time.sleep(.3)
+                self.assertEqual(len(found),3,decoder.summary())
+                self.assertEqual(decoder._proc.pid,pid)
+                self.assertIsNone(trial.worker)
+                producer.terminate()
+                producer.wait(timeout=4)
+                deadline=time.monotonic()+10
+                last=sample()
+                while last["status"]=="FRESH_FRAME" and time.monotonic()<deadline:
+                    time.sleep(.3)
+                    last=sample()
+                self.assertEqual(last["status"],"STALE_OR_NOT_READY")
+                self.assertNotIn("frame_sequence",last)
+                self.assertIsNone(trial.worker)
+                print("E2E_ONE_DECODER_THREE_NEW_READS",[(r["frame_sequence"],r["frame_pts_seconds"]) for r in found],"AFTER_SOURCE_STOP",last["status"])
+        finally:
+            decoder.close()
+            api.shutdown()
+            api.server_close()
+            thread.join(timeout=3)
+
     def test_finite_buffered_hls_never_passes_continuity(self):
         producer = self.producer(live=False, duration=5)
         self.assertEqual(producer.wait(timeout=12), 0)
