@@ -1,4 +1,4 @@
-"""Outbound Home Assistant snapshot sender for the staging shadow endpoint."""
+"""Fetch a fresh Xiaomi HLS frame through Home Assistant's stored session."""
 import argparse
 import base64
 import getpass
@@ -7,19 +7,25 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import stat
+import subprocess
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import uuid
 
-HA_BASE = "http://127.0.0.1:8123"
-HA_ENTITY = "camera.chuangmi_046a01_5391_camera_control"
+HA_PROJECT = pathlib.Path("/root/projects/mi360-homeassistant")
+HA_PYTHON = HA_PROJECT / "venv" / "bin" / "python"
+HA_STREAM_HELPER = HA_PROJECT / "tools" / "refresh_mi360_stream.py"
+HA_HLS_CONFIG = HA_PROJECT / "run" / "go2rtc-mi360.yaml"
 STAGING_URL = "https://freezer-monitor-staging.onrender.com/v1/camera/ha-shadow-frame"
 CONFIG = pathlib.Path.home() / ".config" / "freezer-monitor" / "ha-shadow.json"
 LOG = pathlib.Path.home() / ".config" / "freezer-monitor" / "ha-shadow.jsonl"
 MAX_JPEG = 1_000_000
+MAX_HLS_BODY = 8_000_000
 INTERVAL = 300
 
 
@@ -29,6 +35,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+HLS_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def valid_hls_url(url):
+    parts = urlsplit(url) if isinstance(url, str) else None
+    return bool(parts and parts.scheme == "https" and not parts.username and not parts.password
+                and re.fullmatch(r"sg[0-9]+[.]livestreaming[.]io[.]mi[.]com", parts.hostname or "")
+                and parts.path.startswith("/hlstranscoder/") and len(url) <= 16_384)
 
 
 def private_dir(path):
@@ -67,11 +81,8 @@ def load_config(path=CONFIG):
     if len(raw) > 200_000:
         raise ValueError("CONFIG_SIZE_INVALID")
     value = json.loads(raw)
-    if not isinstance(value, dict) or set(value) != {"ha_token", "ha_shadow_token"}:
+    if not isinstance(value, dict) or set(value) != {"ha_shadow_token"}:
         raise ValueError("CONFIG_INVALID")
-    if (not isinstance(value["ha_token"], str) or not value["ha_token"]
-            or len(value["ha_token"]) > 4096 or any(c.isspace() for c in value["ha_token"])):
-        raise ValueError("HA_TOKEN_INVALID")
     if not isinstance(value["ha_shadow_token"], str) or not re.fullmatch(r"[0-9a-f]{64}", value["ha_shadow_token"]):
         raise ValueError("HA_SHADOW_TOKEN_INVALID")
     return value
@@ -94,36 +105,149 @@ def append_record(record, path=LOG):
 def configure(path=CONFIG):
     if not os.isatty(0):
         raise RuntimeError("INTERACTIVE_SETUP_REQUIRED")
-    ha = getpass.getpass("Home Assistant long-lived token (hidden): ").strip()
     shadow = getpass.getpass("Render HA shadow worker token (hidden): ").strip()
-    value = {"ha_token": ha, "ha_shadow_token": shadow}
-    # Validate token shape locally; do not print the values.
-    if not ha or len(ha) > 4096 or any(c.isspace() for c in ha):
-        raise ValueError("HA_TOKEN_INVALID")
+    value = {"ha_shadow_token": shadow}
     if not re.fullmatch(r"[0-9a-f]{64}", shadow):
         raise ValueError("HA_SHADOW_TOKEN_INVALID")
     save_config(value, path)
     print("HA_SHADOW_CONFIG_SAVED mode=0600")
 
 
-def fetch_jpeg(token, opener=OPENER, now=None):
-    request = urllib.request.Request(
-        HA_BASE + "/api/camera_proxy/" + HA_ENTITY,
-        headers={"Authorization": "Bearer " + token, "Accept": "image/jpeg", "Cache-Control": "no-cache"})
-    with opener.open(request, timeout=25) as response:
-        body = response.read(MAX_JPEG + 1)
-        mime = response.headers.get_content_type()
-    if len(body) > MAX_JPEG or mime not in ("image/jpeg", "image/jpg"):
-        raise ValueError("HA_SNAPSHOT_RESPONSE_INVALID")
-    if not body.startswith(b"\xff\xd8") or not body.endswith(b"\xff\xd9"):
-        raise ValueError("HA_SNAPSHOT_JPEG_INVALID")
-    # Capture time is local receipt time. No camera timestamp is claimed.
-    return int(time.time() if now is None else now), body
+def fresh_hls_url(config_path=HA_HLS_CONFIG, *, project=HA_PROJECT, python=HA_PYTHON,
+                  helper=HA_STREAM_HELPER, timeout=45):
+    """Ask the logged-in Home Assistant Xiaomi integration for a new HLS session."""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(project / "config")
+    env["MI360_STREAM_MODE"] = "hls"
+    try:
+        result = subprocess.run([str(python), str(helper)], cwd=str(project), env=env,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        raise ValueError("HA_HLS_REFRESH_TIMEOUT") from None
+    if result.returncode != 0:
+        raise ValueError("HA_HLS_REFRESH_FAILED")
+    info = config_path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o600):
+        raise PermissionError("HA_HLS_CONFIG_PERMISSIONS_INVALID")
+    raw = config_path.read_text()
+    line = next((x.strip()[len("mi360:"):].strip() for x in raw.splitlines()
+                 if x.strip().startswith("mi360:")), None)
+    if not line:
+        raise ValueError("HA_HLS_CONFIG_INVALID")
+    try:
+        url = json.loads(line)
+    except (ValueError, TypeError):
+        raise ValueError("HA_HLS_CONFIG_INVALID") from None
+    if not valid_hls_url(url):
+        raise ValueError("HA_HLS_URL_REJECTED")
+    # The signed URL is short lived. Remove it from the helper's temporary config
+    # as soon as it has been read; it is held only in memory for this capture.
+    save_config({"streams": {}}, config_path)
+    return url
+
+
+def fetch_hls_transport_stream(url, *, opener=HLS_OPENER, max_depth=5):
+    """Resolve nested Xiaomi playlists and return one bounded MPEG-TS segment."""
+    from urllib.parse import urljoin
+    for _ in range(max_depth):
+        if not valid_hls_url(url):
+            raise ValueError("HA_HLS_URL_REJECTED")
+        req = urllib.request.Request(url, headers={"User-Agent": "FFmpeg/7.1", "Accept": "*/*"})
+        try:
+            with opener.open(req, timeout=20) as response:
+                body = response.read(MAX_HLS_BODY + 1)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise ValueError("HA_HLS_UPSTREAM_404") from None
+            raise ValueError("HA_HLS_HTTP_ERROR") from None
+        if len(body) > MAX_HLS_BODY:
+            raise ValueError("HA_HLS_BODY_TOO_LARGE")
+        if body.lstrip().startswith(b"#EXTM3U"):
+            text = body.decode("utf-8", "strict")
+            if any(line.startswith("#EXT-X-KEY:") and "METHOD=NONE" not in line for line in text.splitlines()):
+                raise ValueError("HA_HLS_ENCRYPTED_UNSUPPORTED")
+            entries = [line.strip() for line in text.splitlines()
+                       if line.strip() and not line.lstrip().startswith("#")]
+            if not entries:
+                raise ValueError("HA_HLS_PLAYLIST_EMPTY")
+            url = urljoin(url, entries[-1])
+            continue
+        if len(body) >= 188 and len(body) % 188 == 0 and body[0] == 0x47:
+            return body
+        raise ValueError("HA_HLS_SEGMENT_INVALID")
+    raise ValueError("HA_HLS_PLAYLIST_DEPTH_EXCEEDED")
+
+
+def capture_hls_jpeg(url, *, ffmpeg=None, timeout=45, now=None):
+    ffmpeg = ffmpeg or shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise ValueError("FFMPEG_UNAVAILABLE")
+    transport_stream = fetch_hls_transport_stream(url)
+    try:
+        try:
+            result = subprocess.run(
+                [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                 "-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"],
+                input=transport_stream, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=timeout, check=False)
+        except subprocess.TimeoutExpired:
+            raise ValueError("HA_HLS_CAPTURE_TIMEOUT") from None
+        if result.returncode:
+            error = result.stderr.decode("utf-8", "replace")
+            raise ValueError("HA_HLS_UPSTREAM_404" if "404" in error else "HA_HLS_CAPTURE_FAILED")
+        body = result.stdout
+        if len(body) > MAX_JPEG:
+            raise ValueError("HA_SNAPSHOT_RESPONSE_INVALID")
+        if not body.startswith(b"\xff\xd8") or not body.endswith(b"\xff\xd9"):
+            raise ValueError("HA_SNAPSHOT_JPEG_INVALID")
+        return int(time.time() if now is None else now), body
+    finally:
+        del transport_stream
+
+
+def fetch_jpeg(*, now=None, url_refresh=fresh_hls_url, capture=capture_hls_jpeg,
+               pause=time.sleep, ready_delay=5):
+    """Capture after Xiaomi has had time to publish the newly started HLS session."""
+    for session_attempt in range(2):
+        url = url_refresh()
+        pause(ready_delay)
+        for stream_attempt in range(2):
+            try:
+                return capture(url, now=now)
+            except ValueError as exc:
+                if str(exc) != "HA_HLS_UPSTREAM_404":
+                    raise
+                if stream_attempt:
+                    break
+                pause(5)
+        if session_attempt:
+            raise ValueError("HA_HLS_UPSTREAM_404")
+    raise ValueError("HA_HLS_CAPTURE_FAILED")
+
+
+def last_success_fingerprint(path=LOG):
+    try:
+        with path.open("r", encoding="utf-8") as stream:
+            records = stream.readlines()[-100:]
+    except FileNotFoundError:
+        return None
+    for line in reversed(records):
+        try:
+            record = json.loads(line)
+        except (ValueError, TypeError):
+            continue
+        if record.get("status") == "FRAME_STORED":
+            return record.get("fingerprint")
+    return None
 
 
 def submit(config, opener=OPENER, now=None):
-    captured, jpeg = fetch_jpeg(config["ha_token"], opener=opener, now=now)
+    captured, jpeg = fetch_jpeg(now=now)
     fingerprint = hashlib.sha256(jpeg).hexdigest()[:16]
+    if fingerprint == last_success_fingerprint():
+        raise ValueError("HA_FRAME_UNCHANGED")
     request_id = str(int(time.time() * 1000 if now is None else now * 1000)) + "-" + str(uuid.uuid4())
     payload = json.dumps({
         "captured_at": captured,
@@ -155,6 +279,10 @@ def watch(config):
             label = "HTTP_" + str(exc.code) if isinstance(exc, urllib.error.HTTPError) else str(exc) if str(exc) in {
                 "HA_SNAPSHOT_RESPONSE_INVALID", "HA_SNAPSHOT_JPEG_INVALID", "HA_SHADOW_RESPONSE_INVALID",
                 "HA_SHADOW_HTTP_REJECTED", "CONFIG_INVALID", "HA_TOKEN_INVALID", "HA_SHADOW_TOKEN_INVALID",
+                "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
+                "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT", "HA_HLS_CAPTURE_FAILED",
+                "HA_HLS_UPSTREAM_404", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
+                "HA_FRAME_UNCHANGED",
                 "CONFIG_DIRECTORY_PERMISSIONS_INVALID",
                 "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_FRAME_STALE", "HA_SHADOW_FRAME_READ_FAILED"} else type(exc).__name__
             print("HA_SHADOW_SAMPLE_FAILED reason=" + label, flush=True)
@@ -182,8 +310,10 @@ def main():
                 watch(config)
     except (OSError, ValueError, RuntimeError, urllib.error.URLError) as exc:
         safe = "HTTP_" + str(exc.code) if isinstance(exc, urllib.error.HTTPError) else str(exc) if str(exc) in {"INTERACTIVE_SETUP_REQUIRED", "CONFIG_INVALID", "CONFIG_SIZE_INVALID",
-            "CONFIG_DIRECTORY_PERMISSIONS_INVALID", "CONFIG_FILE_PERMISSIONS_INVALID", "HA_TOKEN_INVALID",
-            "HA_SHADOW_TOKEN_INVALID"} else type(exc).__name__
+            "CONFIG_DIRECTORY_PERMISSIONS_INVALID", "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_TOKEN_INVALID",
+            "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
+            "HA_HLS_CONFIG_PERMISSIONS_INVALID", "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT",
+            "HA_HLS_CAPTURE_FAILED", "HA_HLS_UPSTREAM_404", "FFMPEG_UNAVAILABLE", "HA_FRAME_UNCHANGED"} else type(exc).__name__
         print("HA_SHADOW_WORKER_FAILED reason=" + safe)
         return 1
     return 0
