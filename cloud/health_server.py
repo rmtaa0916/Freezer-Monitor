@@ -49,14 +49,18 @@ def health():
     ha_shadow_enabled = (os.environ.get('FREEZER_CALIBRATION_ENABLED') == '1' and
                          os.environ.get('FREEZER_HA_SHADOW_ENABLED') == '1')
     ha_source_enabled = (ha_shadow_enabled and os.environ.get('FREEZER_HA_SOURCE_ENABLED') == '1')
-    recent_ha_frame = ha_source_enabled and HA_SHADOW_CACHE.latest() is not None
+    frame = HA_SHADOW_CACHE.latest() if ha_source_enabled else None
+    recent_ha_frame = frame is not None
+    reflection = (frame or {}).get("reflection_shadow") or {}
+    fresh_verified = (reflection.get("status") == "REFLECTION_CANDIDATE" and
+                      reflection.get("validated") is True)
     return {"status": "STAGING_READY" if ready else "DEPENDENCY_MISSING",
             "cli_version": cli_version,
             "camera_authorized": recent_ha_frame,
             "monitoring_enabled": recent_ha_frame,
             "ha_shadow_enabled": ha_shadow_enabled,
             "ha_source_enabled": ha_source_enabled,
-            "fresh_frame_verified": False,
+            "fresh_frame_verified": fresh_verified,
             "alerts_enabled": False,
             "synthetic_transport_configured": staging_config() is not None,
             "cloud_login_enabled": login_enabled() and staging_config() is not None}

@@ -35,7 +35,9 @@ class Opener:
         body = json.loads(request.data)
         return Response(json.dumps({"status": "HA_SHADOW_FRAME_STORED", "request_id": request_id,
             "shadow_only": True, "monitoring_enabled": True,
-            "advisory_monitoring_enabled": True}).encode(), "application/json")
+            "advisory_monitoring_enabled": True, "fresh_frame_verified": True,
+            "reflection_shadow": {"status": "REFLECTION_CANDIDATE", "candidate": -85,
+                                  "validated": True}}).encode(), "application/json")
 
 
 class HlsOpener:
@@ -145,7 +147,7 @@ class HomeAssistantShadowWorkerTests(unittest.TestCase):
         import contextlib
         import io
         from unittest.mock import patch
-        with patch("ha_shadow_worker.append_record"), patch("ha_shadow_worker.save_latest_snapshot") as save, patch("ha_shadow_worker.fetch_jpeg", return_value=(1234, self.jpeg)), patch("ha_shadow_worker.last_success_fingerprint", return_value=None):
+        with patch("ha_shadow_worker.append_record") as append, patch("ha_shadow_worker.save_latest_snapshot") as save, patch("ha_shadow_worker.fetch_jpeg", return_value=(1234, self.jpeg)), patch("ha_shadow_worker.last_success_fingerprint", return_value=None):
             with contextlib.redirect_stdout(io.StringIO()) as stdout:
                 submit(self.config, opener=opener, now=1234)
         save.assert_called_once_with(self.jpeg)
@@ -157,6 +159,9 @@ class HomeAssistantShadowWorkerTests(unittest.TestCase):
         self.assertEqual(data["fingerprint"], hashlib.sha256(self.jpeg).hexdigest()[:16])
         self.assertEqual(base64.b64decode(data["image_b64"]), self.jpeg)
         self.assertNotIn("ha_token", opener.request.data.decode())
+        stored = append.call_args_list[-1].args[0]
+        self.assertEqual(stored["server_reflection_candidate"], -85)
+        self.assertTrue(stored["validated"])
 
     def test_latest_snapshot_replaces_only_the_requested_file_atomically(self):
         path = self.path.parent / "latest.jpg"

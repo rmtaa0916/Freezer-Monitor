@@ -24,11 +24,12 @@ class HomeAssistantShadowTests(unittest.TestCase):
     def test_store_response_includes_unvalidated_reflection_candidate(self):
         cache = HomeAssistantFrameCache()
         result = store_with_reflection(cache, self.data, observer=lambda jpeg: {
-            "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": False}, now=1000)
+            "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": True}, now=1000)
         self.assertEqual(result["reflection_shadow"], {
-            "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": False})
+            "status": "REFLECTION_CANDIDATE", "candidate": -85, "validated": True})
         self.assertTrue(result["monitoring_enabled"])
         self.assertTrue(result["advisory_monitoring_enabled"])
+        self.assertTrue(result["fresh_frame_verified"])
         self.assertTrue(result["shadow_only"])
 
     def test_stale_frame_is_rejected_and_not_cached(self):

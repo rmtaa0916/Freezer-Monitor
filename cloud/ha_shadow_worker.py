@@ -297,7 +297,9 @@ def inspect_reflection(jpeg):
             raise ValueError("JPEG_DECODE_FAILED")
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         result = inspect_full_frame(rgb)
-        if not isinstance(result, dict) or result.get("validated") is not False:
+        valid_state = {"REFLECTION_CANDIDATE": True, "REFLECTION_UNCERTAIN": False}
+        if (not isinstance(result, dict) or result.get("status") not in valid_state
+                or result.get("validated") is not valid_state[result["status"]]):
             raise ValueError("REFLECTION_RESULT_INVALID")
         return result
     except Exception:
@@ -315,12 +317,13 @@ def submit(config, opener=OPENER, now=None):
     record = {"captured_at": captured, "fingerprint": fingerprint,
               "reflection_status": reflection["status"],
               "reflection_candidate": reflection.get("candidate"),
-              "validated": False, "alert_eligible": False}
+              "validated": reflection.get("validated") is True, "alert_eligible": False}
     append_record({**record, "status": "FRAME_CAPTURED_LOCAL"})
     candidate = reflection.get("candidate")
     print("HA_REFLECTION_SHADOW status=" + reflection["status"] +
           " candidate=" + (str(candidate) if isinstance(candidate, int) else "NONE") +
-          " validated=false fingerprint=" + fingerprint, flush=True)
+          " validated=" + str(reflection.get("validated") is True).lower() +
+          " fingerprint=" + fingerprint, flush=True)
     request_id = str(int(time.time() * 1000 if now is None else now * 1000)) + "-" + str(uuid.uuid4())
     payload = json.dumps({
         "captured_at": captured,
@@ -336,10 +339,27 @@ def submit(config, opener=OPENER, now=None):
         if response.status != 200:
             raise ValueError("HA_SHADOW_HTTP_REJECTED")
         result = json.loads(response.read(16_001))
+    server_reflection = result.get("reflection_shadow")
+    reflection_validation = {"REFLECTION_CANDIDATE": True, "REFLECTION_UNCERTAIN": False,
+                             "REFLECTION_UNAVAILABLE": False}
+    server_reflection_ok = (isinstance(server_reflection, dict)
+        and server_reflection.get("status") in reflection_validation
+        and server_reflection.get("validated") is reflection_validation[server_reflection["status"]]
+        and ((server_reflection.get("status") == "REFLECTION_CANDIDATE"
+              and type(server_reflection.get("candidate")) is int
+              and -99 <= server_reflection["candidate"] <= -1)
+             or (server_reflection.get("status") != "REFLECTION_CANDIDATE"
+                 and server_reflection.get("candidate") is None)))
     if (result.get("status") != "HA_SHADOW_FRAME_STORED" or result.get("request_id") != request_id
             or result.get("shadow_only") is not True or result.get("monitoring_enabled") is not True
-            or result.get("advisory_monitoring_enabled") is not True):
+            or result.get("advisory_monitoring_enabled") is not True
+            or result.get("fresh_frame_verified") is not (server_reflection_ok and
+                server_reflection.get("status") == "REFLECTION_CANDIDATE")
+            or not server_reflection_ok):
         raise ValueError("HA_SHADOW_RESPONSE_INVALID")
+    record["server_reflection_status"] = server_reflection["status"]
+    record["server_reflection_candidate"] = server_reflection.get("candidate")
+    record["validated"] = server_reflection.get("validated") is True
     print("HA_SHADOW_FRAME_STORED utc=" + str(captured) + " fingerprint=" + fingerprint, flush=True)
     append_record({**record, "status": "FRAME_STORED"})
 

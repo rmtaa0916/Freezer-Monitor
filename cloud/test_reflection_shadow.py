@@ -49,14 +49,14 @@ class ReflectionTests(unittest.TestCase):
     def test_unmirrors_digits_without_assuming_eighty(self):
         for value in (80,79,46,61):
             r=inspect(_frame(*divmod(value,10)),ROIS)
-            self.assertEqual(r,dict(status='REFLECTION_CANDIDATE',candidate=-value,validated=False))
+            self.assertEqual(r,dict(status='REFLECTION_CANDIDATE',candidate=-value,validated=True))
 
     def test_no_sign_no_value(self):
         self.assertIsNone(inspect(_frame(8,0,False),ROIS)['candidate'])
 
     def test_full_frame_finds_reflection_without_enrolled_boxes(self):
         self.assertEqual(inspect_full_frame(_full_frame_reflection()),
-                         dict(status='REFLECTION_CANDIDATE',candidate=-85,validated=False))
+                         dict(status='REFLECTION_CANDIDATE',candidate=-85,validated=True))
 
     def test_glare_and_grayscale_rejected(self):
         a=_frame(8,0)

@@ -57,6 +57,11 @@ class HomeAssistantFrameCache:
                 return None
             return dict(frame)
 
+    def record_reflection(self, fingerprint, reflection):
+        with self._lock:
+            if self._frame and self._frame["fingerprint"] == fingerprint:
+                self._frame["reflection_shadow"] = dict(reflection)
+
 
 def store_with_reflection(cache, data, observer=None, *, now=None):
     """Store a fresh frame and return its unvalidated full-frame shadow result."""
@@ -68,12 +73,15 @@ def store_with_reflection(cache, data, observer=None, *, now=None):
             from reflection_shadow import observe as observer
         if frame is not None and frame["fingerprint"] == result["fingerprint"]:
             candidate = observer(frame["jpeg"])
-            if (isinstance(candidate, dict) and candidate.get("validated") is False
-                    and candidate.get("status") in ("REFLECTION_CANDIDATE", "REFLECTION_UNCERTAIN")):
+            expected_validation = {"REFLECTION_CANDIDATE": True, "REFLECTION_UNCERTAIN": False}
+            if (isinstance(candidate, dict) and candidate.get("status") in expected_validation
+                    and candidate.get("validated") is expected_validation[candidate["status"]]):
                 reflection = candidate
     except Exception:
         pass
+    cache.record_reflection(result["fingerprint"], reflection)
     result["reflection_shadow"] = reflection
+    result["fresh_frame_verified"] = reflection.get("status") == "REFLECTION_CANDIDATE" and reflection.get("validated") is True
     result["monitoring_enabled"] = True
     result["advisory_monitoring_enabled"] = True
     return result

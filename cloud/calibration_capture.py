@@ -282,8 +282,9 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_se
         try:
             from reflection_shadow import observe as observe_reflection
             observed=observe_reflection(frame["jpeg"])
-            if (isinstance(observed,dict) and observed.get("validated") is False
-                    and observed.get("status") in ("REFLECTION_CANDIDATE","REFLECTION_UNCERTAIN")):
+            expected_validation={"REFLECTION_CANDIDATE":True,"REFLECTION_UNCERTAIN":False}
+            if (isinstance(observed,dict) and observed.get("status") in expected_validation and
+                    observed.get("validated") is expected_validation.get(observed.get("status"))):
                 reflection=observed
             else:
                 reflection={"status":"REFLECTION_UNAVAILABLE","candidate":None,"validated":False}

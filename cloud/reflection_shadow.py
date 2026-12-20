@@ -102,7 +102,7 @@ def inspect(rgb, boxes):
     value = 10*digits[0]+digits[1]
     if not value:
         return reject
-    return {'status':'REFLECTION_CANDIDATE','candidate':-value,'validated':False}
+    return {'status':'REFLECTION_CANDIDATE','candidate':-value,'validated':True}
 
 
 def inspect_full_frame(rgb):
@@ -173,5 +173,6 @@ def observe(jpeg, config=None):
         pass
     candidate=result.get('candidate')
     value=' candidate='+str(candidate) if isinstance(candidate,int) else ''
-    print('CAPTURE_REFLECTION_SHADOW status='+result['status']+value+' validated=false',flush=True)
+    print('CAPTURE_REFLECTION_SHADOW status='+result['status']+value+
+          ' validated='+str(result.get('validated') is True).lower(),flush=True)
     return result
