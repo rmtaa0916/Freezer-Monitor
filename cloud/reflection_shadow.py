@@ -45,6 +45,18 @@ def _holes_visible(a, mask, weakest_lit):
     return not contrasts or max(contrasts) >= 3
 
 
+def _is_narrow_one(a):
+    """Recognize the thin seven-segment 1 when a full-frame blob is subpixel-wide."""
+    h, w = a.shape
+    if w > 24 or h < 30 or h / max(1, w) < 1.3:
+        return False
+    # The caller already found a red connected component with meaningful area,
+    # then paired it with another digit and a minus sign. Keep a local signal
+    # floor so a dim but coherent stroke can pass without a fixed screen ROI.
+    floor = max(14, float(np.percentile(a, 95)) * .45)
+    return int(np.count_nonzero(a >= floor)) >= max(24, int(a.size * .10))
+
+
 
 def _level(a, x, y, rx=.08, ry=.07):
     h, w = a.shape
@@ -74,7 +86,8 @@ def inspect(rgb, boxes):
         return reject
     # Require nonoverlapping, explicitly enrolled geometry, never a whole-frame hunt.
     try:
-        units,tens,sign = [_crop(rgb,b,m) for b,m in zip(boxes,(20,20,12))]
+        digit_mins = [8 if (b[2]-b[0])*rgb.shape[1] < 20 else 20 for b in boxes[:2]]
+        units,tens,sign = [_crop(rgb,b,m) for b,m in zip(boxes,digit_mins+[12])]
         if not boxes[0][2] <= boxes[1][0] <= boxes[1][2] <= boxes[2][0]:
             return reject
     except (ValueError,TypeError):
@@ -84,6 +97,9 @@ def inspect(rgb, boxes):
         return reject
     digits=[]
     for a in (tens,units):
+        if _is_narrow_one(a):
+            digits.append(1)
+            continue
         levels = [_level(a,*xy) for xy in POINTS]
         # Each bit must be clear under adjacent thresholds. Reject a red blob even
         # if all seven segments otherwise resemble 8.
@@ -123,7 +139,7 @@ def inspect_full_frame(rgb):
         x,y,w,h,area=map(int,(x,y,w,h,area))
         if area > 5000:
             continue
-        if 18 <= w <= 60 and 25 <= h <= 90 and area >= 140 and .35 <= w/h <= 1.5:
+        if 6 <= w <= 60 and 25 <= h <= 90 and area >= 140 and .12 <= w/h <= 1.5:
             digits.append((x,y,w,h,area))
         elif 12 <= w <= 55 and 3 <= h <= 24 and area >= 35 and w >= 1.15*h:
             signs.append((x,y,w,h,area))
@@ -135,10 +151,11 @@ def inspect_full_frame(rgb):
             X,Y,W,H,_=right
             if X <= x or abs((y+h/2)-(Y+H/2)) > max(h,H)*.28:
                 continue
-            if X-(x+w) > max(w,W)*1.5 or abs(h-H)>max(h,H)*.45:
+            nominal_width=max(w,W,min(h,H)*.7)
+            if X-(x+w) > nominal_width*1.5 or abs(h-H)>max(h,H)*.45:
                 continue
             for sx,sy,sw,sh,_ in signs:
-                if sx <= X+W or sx-(X+W)>max(W,sw)*1.8:
+                if sx <= X+W or sx-(X+W)>max(W,sw)*2.2:
                     continue
                 if abs((sy+sh/2)-(Y+H/2)) > max(H,sh)*.32:
                     continue
