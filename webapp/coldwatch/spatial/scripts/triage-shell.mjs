@@ -92,6 +92,24 @@ function triageInstall(){
  function getState(){try{return window.__coldwatchSpatialGetState?.()||state}catch(e){return state}}
  function action(text,index,cls){const b=node('button',text,cls);b.type='button';b.dataset.cwEvidence=String(index);const r=state.data?.rows?.[index];if(r)buttonRows.set(b,r);return b}
  function line(label,value){const d=node('div',undefined,'cw-triage-fact');d.append(node('span',label),node('strong',value));return d}
+ // The 2D overview already shows health, digits and age. Keep its action
+ // tied to the latest check, including when that check has no event code.
+ function renderOverview(model){
+  if(!legacy)return;
+  const signature=JSON.stringify([model.latestIndex,model.latest&&key(model.latest),model.current,model.threshold,model.thresholdState]);
+  if(legacy.dataset.signature===signature)return;
+  legacy.dataset.signature=signature;
+  const focused=legacy.contains(document.activeElement);
+  const facts=node('div',undefined,'cw-triage-facts');
+  facts.append(line('Alert setting',model.threshold===null?'Unavailable':model.threshold+' or lower'),
+               line('Digit comparison',model.current?model.thresholdState:'Unavailable'));
+  legacy.replaceChildren(facts);
+  if(!model.latest)return;
+  const button=action(model.current?'View current check evidence':'View latest check evidence',model.latestIndex,'cw-triage-action');
+  button.append(node('small',date(model.latest.time)));
+  legacy.append(button);
+  if(focused)button.focus({preventScroll:true});
+ }
  function render(target,model){
   if(!target)return;
   // Avoid replacing controls on every clock tick; keep focus when state is unchanged.
@@ -128,7 +146,9 @@ function triageInstall(){
   status.textContent=matches.length===1?(state.failed?'Stored observation — feed disconnected':'Recorded observation'):'Previously selected observation — no unique match in returned history';
   details.replaceChildren(
     evidenceRow(date(row.time),'Recorded at'),evidenceRow(row.clock||'Not recorded','Camera clock (recorded)'),
-    evidenceRow(readable(row)?freezerTemperature(row.value)+' (digits: '+String(row.value).padStart(2,'0')+')':'— (unavailable)','Camera reading (sign inferred)'),
+    returnFocus?.closest?.('#cw-spatial')
+     ?evidenceRow(readable(row)?freezerTemperature(row.value)+' (digits: '+String(row.value).padStart(2,'0')+')':'— (unavailable)','Camera reading (sign inferred)')
+     :evidenceRow(readable(row)?String(row.value).padStart(2,'0'):'— (unavailable)','Advisory digits (sign and unit unverified)'),
     evidenceRow(row.visibility||'Not recorded','Visibility status'),evidenceRow(row.capture||'Not recorded','Capture status'),
     evidenceRow(row.alignment||'Not recorded','Alignment status'),evidenceRow(row.clockStatus||'Not recorded','Clock status'),
     evidenceRow(row.digit||'Not recorded','Digit status'),evidenceRow(row.reason||'Not recorded','Recorded reason'),
@@ -171,7 +191,7 @@ function triageInstall(){
  }
  function annotate(){
   const model=triageModel(state);
-  render(legacy,model);
+  renderOverview(model);
   renderIncidents(el('cw-incidents'),model);
   const panel=root?.querySelector('#cw-panel-content');
   if(panel){let incidentBox=root.querySelector('#cw-spatial-incidents');if(!incidentBox&&root.dataset.workspace==='alerts'){incidentBox=node('section',undefined,'cw-incidents cw-spatial-incidents');incidentBox.id='cw-spatial-incidents';panel.before(incidentBox);}if(incidentBox){incidentBox.hidden=root.dataset.workspace!=='alerts';if(!incidentBox.hidden)renderIncidents(incidentBox,model);}}
@@ -208,7 +228,7 @@ function triageInstall(){
 export function injectTriage(html){
  const replace=(a,b)=>{if(html.split(a).length!==2)throw Error('Triage anchor missing or ambiguous: '+a.slice(0,80));html=html.replace(a,()=>b);};
  replace('</head>','<style id="cw-triage-styles">'+TRIAGE_CSS+INCIDENT_CSS+"/* Screenshot review: keep evidence controls in the text grid column, and do not stretch the natural camera/chart cards. */\n.console #alerts #events{max-height:420px;overflow:auto;scrollbar-gutter:stable}\n.console #alerts #events .event>.cw-triage-small{grid-column:2;justify-self:start;min-width:76px;min-height:44px;margin:0;white-space:nowrap}\n.console .observation-grid .camera-section,.console #trace>.card:first-child{align-self:start}\n.console .camera-section .camera-controls{margin-top:0}\n"+"/* Compact non-spatial information architecture. Redundant legacy fields remain as fail-safe until triage is rendered. */\n.console #hero #cw-triage{margin:0;padding:14px 16px;border:0;border-top:1px solid var(--border);border-radius:0;background:var(--panel);gap:8px}\n.console #hero #cw-triage .cw-triage-status,.console #hero #cw-triage .cw-triage-digits,.console #hero #cw-triage .cw-triage-context>strong,.console #hero #cw-triage .cw-triage-context>span:not(.cw-triage-age){display:none}\n.console #hero #cw-triage .cw-triage-main{display:none}.console #hero #cw-triage .cw-triage-context{display:none}\n.console #hero:has(#cw-triage .cw-triage-facts) .limit-strip,.console #hero:has(#cw-triage .cw-triage-facts) #tempChip,.console #hero:has(#cw-triage .cw-triage-age) .health-grid>div:first-child{display:none}\n.console #hero:has(#cw-triage .cw-triage-age) .health-grid{grid-template-columns:1fr}\n.console #hero:has(#cw-triage .cw-triage-facts) .reading{grid-template-rows:auto auto auto}\n.console #hero:has(#cw-triage .cw-triage-facts) .reading>figure{grid-row:1/4}\n.console #hero #cw-triage .cw-triage-fact{padding:8px;background:var(--panel2)}\n.console #hero #cw-triage .cw-triage-event{padding-top:8px}\n.console #alerts #cw-incidents{margin:12px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent}\n.console #alerts #cw-incidents h2{font-size:15px}\n.console .metrics{gap:0;background:var(--panel);border:1px solid var(--border);border-radius:var(--surface-radius);overflow:hidden}\n.console .metrics .metric{border:0;border-radius:0;background:transparent;box-shadow:none;padding:10px 12px;min-width:0}\n.console .metrics .metric+.metric{border-inline-start:1px solid var(--border)}\n.console .metrics .metric strong{font-size:clamp(19px,3vw,27px)}\n.console #alerts{min-width:0;scroll-margin-top:12px}\n@media(max-width:900px){.console .metrics .metric:nth-child(3){border-inline-start:0}.console .metrics .metric:nth-child(n+3){border-top:1px solid var(--border)}}\n@media(max-width:720px){.console .rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.console .rail a{padding:8px 2px}}\n"+'</style></head>');
- replace('<div id="cw-triage-anchor"></div>','<section id="cw-triage" class="cw-triage" aria-label="Alert triage"></section>');
+ replace('<div id="cw-triage-anchor"></div>','<section id="cw-triage" class="cw-triage" aria-label="Latest check and alert setting"></section>');
  replace('<div id="cw-incidents-anchor"></div>','<section id="cw-incidents" class="cw-incidents" aria-label="Incident investigation"></section>');
  const anchor=html.includes('<div id="cw-engine-payload"')?html.indexOf('<div id="cw-engine-payload"'):html.lastIndexOf('<script>');
  if(anchor<0)throw Error('Missing engine anchor');
