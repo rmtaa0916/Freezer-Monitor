@@ -5,6 +5,7 @@ from segment_reflected import reflected_crop
 from segment_shadow import choose
 
 
+@patch.dict("os.environ", {"FREEZER_REFLECTION_ORIENTATION": "horizontal"})
 class ReflectionTests(unittest.TestCase):
     def scene(self):
         a = np.zeros((360, 640, 3), np.uint8)
