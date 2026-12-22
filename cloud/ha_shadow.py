@@ -73,6 +73,11 @@ def store_with_reflection(cache, data, observer=None, *, now=None):
             from reflection_shadow import observe as observer
         if frame is not None and frame["fingerprint"] == result["fingerprint"]:
             candidate = observer(frame["jpeg"])
+            try:
+                from segment_shadow import submit
+                submit(frame)
+            except Exception:
+                print("ONNX_SHADOW unavailable phase=hook", flush=True)
             expected_validation = {"REFLECTION_CANDIDATE": True, "REFLECTION_UNCERTAIN": False}
             if (isinstance(candidate, dict) and candidate.get("status") in expected_validation
                     and candidate.get("validated") is expected_validation[candidate["status"]]):

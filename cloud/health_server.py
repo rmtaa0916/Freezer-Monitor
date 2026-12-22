@@ -190,4 +190,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 if __name__ == "__main__":
+    try:
+        from segment_shadow import submit
+        submit()
+    except Exception:
+        print("ONNX_SHADOW unavailable phase=startup", flush=True)
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "10000"))), Handler).serve_forever()
