@@ -68,6 +68,7 @@ def _full_frame_value(value):
     return rgb
 
 
+@patch.dict("os.environ", {"FREEZER_REFLECTION_ORIENTATION": "horizontal"})
 class ReflectionTests(unittest.TestCase):
     def test_unmirrors_digits_without_assuming_eighty(self):
         for value in (80,79,46,61):
