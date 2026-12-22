@@ -6,7 +6,7 @@ Renamed crnn_seven_seg.onnx and svtr_seven_seg.onnx to crnn.onnx and svtr.onnx.
 See LICENSE and the hashes in segment_reader.py.
 
 Only freezer-monitor-staging runs this observer. Set FREEZER_ONNX_SHADOW=0 to disable.
-The existing authenticated frame route supplies input. The adaptive reference is checked
+The existing authenticated frame route supplies input. The 85x65 grayscale Coldwatch bezel template (display blanked, no full frame) is checked
 by SHA-256. A busy observer skips new work. Logs contain CRNN gray/color and SVTR
 gray/color votes in order. A candidate requires a matching pair across models and
 no conflicting readable vote. Frame age checks do not establish camera-clock freshness.

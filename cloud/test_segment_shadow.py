@@ -35,7 +35,10 @@ class TestSegmentShadow(unittest.TestCase):
             self.assertFalse(shadow.enabled())
 
     def test_bad_reference(self):
-        with patch.dict(os.environ, {"FREEZER_ADAPTIVE_REFERENCE_JPEG_B64":"YWJj",
-                                     "FREEZER_ADAPTIVE_REFERENCE_SHA256":"0"*64}):
-            with self.assertRaises(ValueError):
-                shadow._load()
+        with self.assertRaises(ValueError):
+            shadow._bezel(b"invalid")
+
+    def test_bezel(self):
+        ref, _ = shadow._load()
+        self.assertFalse(ref[231:266, 439:489].any())
+        self.assertTrue(ref[217:282, 420:505].any())

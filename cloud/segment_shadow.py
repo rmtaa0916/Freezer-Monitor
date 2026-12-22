@@ -1,5 +1,5 @@
 """Single-flight staging observer. Nothing is written back to the camera cache."""
-import base64
+from pathlib import Path
 import hashlib
 import os
 import threading
@@ -29,12 +29,19 @@ def _decode(raw):
     return image
 
 
+def _bezel(raw):
+    import numpy as np
+    if hashlib.sha256(raw).hexdigest() != "04dd8293ac3844603d6981cbe6101841d8e683f2f9fb36b12f46ebcc3375395f":
+        raise ValueError("REFERENCE_HASH")
+    ref = np.zeros((360, 640, 3), np.uint8)
+    ref[217:282, 420:505] = np.frombuffer(raw, np.uint8).reshape(65, 85, 1)
+    return ref
+
+
 def _load():
     from segment_reader import load_sessions
-    raw = base64.b64decode(os.environ["FREEZER_ADAPTIVE_REFERENCE_JPEG_B64"], validate=True)
-    if hashlib.sha256(raw).hexdigest() != os.environ["FREEZER_ADAPTIVE_REFERENCE_SHA256"]:
-        raise ValueError("REFERENCE_HASH")
-    return _decode(raw), load_sessions()
+    data = (Path(__file__).parent / "segment_models" / "bezel.gray").read_bytes()
+    return _bezel(data), load_sessions()
 
 
 def _observe(jpeg, fingerprint):
