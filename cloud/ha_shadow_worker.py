@@ -363,10 +363,20 @@ def submit(config, opener=OPENER, now=None):
     record["validated"] = server_reflection.get("validated") is True
     print("HA_SHADOW_FRAME_STORED utc=" + str(captured) + " fingerprint=" + fingerprint, flush=True)
     append_record({**record, "status": "FRAME_STORED"})
+    try:
+        from ha_event_notify import notify
+        notify({"event_id":request_id,"captured_at":captured,"fingerprint":fingerprint})
+    except Exception as exc:
+        print("CW_UPLOAD_EVENT unavailable code="+type(exc).__name__,flush=True)
 
 
 def watch(config):
     while True:
+        try:
+            from ha_event_notify import retry_pending
+            retry_pending()
+        except Exception as exc:
+            print("CW_UPLOAD_EVENT retry_unavailable code="+type(exc).__name__,flush=True)
         try:
             submit(config)
         except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
