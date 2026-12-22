@@ -12,8 +12,10 @@ _state = None
 
 
 def enabled():
-    return (os.getenv("RENDER_SERVICE_ID") == SERVICE
-            and os.getenv("FREEZER_ONNX_SHADOW", "1") == "1")
+    service=os.getenv("RENDER_SERVICE_ID")
+    allowed=(service==SERVICE or
+             (service=="srv-dcl2smafngtc739tu160" and os.getenv("FREEZER_ONNX_STAGING_ENABLED")=="1"))
+    return allowed and os.getenv("FREEZER_ONNX_SHADOW","1")=="1"
 
 
 def _decode(raw):
