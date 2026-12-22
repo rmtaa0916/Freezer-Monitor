@@ -1,6 +1,20 @@
 """Locate the mirrored red LED pair in the calibrated lower-left reflection zone."""
+import os
 import cv2
 import numpy as np
+
+
+ORIENTATION_ENV = "FREEZER_REFLECTION_ORIENTATION"
+
+
+def orient_patch(patch):
+    """Correct the enrolled reflected crop; unknown settings fail closed."""
+    orientation = os.getenv(ORIENTATION_ENV, "horizontal")
+    if orientation == "horizontal":
+        return np.ascontiguousarray(patch[:, ::-1])
+    if orientation == "rot180":
+        return np.ascontiguousarray(patch[::-1, ::-1])
+    raise ValueError("REFLECTION_ORIENTATION_INVALID")
 
 
 def reflected_crop(image):
@@ -30,7 +44,10 @@ def reflected_crop(image):
     top, bottom = min(y,v)-pad, max(y+h,v+t)+pad
     if l < 0 or top < 0 or bottom > zone.shape[0]:
         return None
-    return cv2.flip(zone[top:bottom, l:r], 1)
+    try:
+        return orient_patch(zone[top:bottom, l:r])
+    except ValueError:
+        return None
 
 
 def reflected_votes(image, sessions):
