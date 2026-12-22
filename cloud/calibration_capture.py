@@ -292,6 +292,25 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_se
             print("CAPTURE_REFLECTION_SHADOW_UNAVAILABLE",flush=True)
             reflection={"status":"REFLECTION_UNAVAILABLE","candidate":None,"validated":False}
     result["reflection_shadow"]=reflection
+    # The ONNX reader is an independent, advisory-only same-frame fallback.
+    if freshness.get("status")=="CLOCK_AGE_CANDIDATE_OK":
+        try:
+            from segment_shadow import advisory
+            ai=advisory(frame)
+            if ai and ai.get("fingerprint")==frame["fingerprint"]:
+                legacy=diagnostics.get("recognition",{})
+                expected=[]
+                if legacy.get("status")=="ADVISORY_CANDIDATE":
+                    expected.append(legacy.get("candidate"))
+                if reflection.get("status")=="REFLECTION_CANDIDATE":
+                    expected.append(abs(reflection["candidate"]))
+                if all(d==int(ai["digits"]) for d in expected):
+                    result["onnx_advisory"]=ai
+                    print("ONNX_ADVISORY candidate fingerprint="+frame["fingerprint"]+
+                          " source="+ai["source"]+" digits="+ai["digits"]+
+                          " validated=false alert_eligible=false",flush=True)
+        except Exception:
+            print("ONNX_ADVISORY unavailable phase=integrated",flush=True)
     if include_snapshot:
         result["image_b64"]=base64.b64encode(frame["jpeg"]).decode("ascii")
         result["jpeg_bytes"]=len(frame["jpeg"])

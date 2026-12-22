@@ -107,3 +107,30 @@ def submit(frame=None):
     except Exception:
         _lock.release()
         print("ONNX_SHADOW unavailable phase=submit", flush=True)
+
+def advisory(frame):
+    """Return a same-frame, four-vote digit hypothesis, never an alarm reading."""
+    global _state
+    if not enabled() or not _lock.acquire(blocking=False):
+        return None
+    try:
+        from segment_geometry import rectify
+        if _state is None:
+            _state = _load()
+        reference, sessions = _state
+        image = _decode(frame["jpeg"])
+        result = rectify(image, reference)
+        panel = result[0] if isinstance(result, tuple) else result
+        source, votes, digits = choose(image, panel, sessions)
+        if (source not in ("direct", "reflection") or not isinstance(digits, str)
+                or len(digits) != 2 or not digits.isascii() or not digits.isdigit()
+                or int(digits) == 0 or list(votes) != [digits] * 4):
+            return None
+        return {"status": "ONNX_ADVISORY_CANDIDATE", "source": source,
+                "digits": digits, "votes": list(votes), "fingerprint": frame["fingerprint"],
+                "validated": False, "alert_eligible": False}
+    except Exception as exc:
+        print("ONNX_ADVISORY unavailable code=" + type(exc).__name__, flush=True)
+        return None
+    finally:
+        _lock.release()
