@@ -7,6 +7,7 @@ import cv2
 
 from capture_metadata import jpeg_metadata
 from digit_candidate import PATTERNS
+from segment_reflected import orient_patch
 
 # Samples lie on each of the seven segments of a normalized digit.
 POINTS = ((.5,.13),(.8,.30),(.8,.71),(.5,.86),(.20,.71),(.20,.30),(.5,.5))
@@ -75,7 +76,7 @@ def _crop(rgb, box, minimum):
     if X-x < minimum or Y-y < minimum or X-x > .2*w or Y-y > .35*h:
         raise ValueError('ROI_SIZE')
     r,g,b = rgb[y:Y,x:X,:].astype(np.int16).transpose(2,0,1)
-    return (r - np.maximum(g,b))[:,::-1]
+    return orient_patch(r - np.maximum(g,b))
 
 
 def inspect(rgb, boxes):
