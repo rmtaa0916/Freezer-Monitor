@@ -54,6 +54,21 @@ class ReflectedPreprocessingTests(unittest.TestCase):
             self.assertEqual((x.min(),x.max()),(0,255))
             self.assertTrue(np.any(x!=y))
 
+    def test_red_detail_preserves_gray_and_is_deterministic(self):
+        a=self.scene()
+        backup=a.copy()
+        with patch.dict(os.environ,{PREPROCESSING_ENV:"detail08"},clear=True):
+            g,r=reflected_inputs(a)
+        with patch.dict(os.environ,{PREPROCESSING_ENV:"detail08_red_unsharp08"},clear=True):
+            g2,r2=reflected_inputs(a)
+            g3,r3=reflected_inputs(a)
+        np.testing.assert_array_equal(a,backup)
+        np.testing.assert_array_equal(g,g2)
+        np.testing.assert_array_equal(g2,g3)
+        np.testing.assert_array_equal(r2,r3)
+        self.assertTrue(np.any(r!=r2))
+        self.assertEqual(r2.dtype,np.uint8)
+
     def test_unknown_policy_does_not_infer(self):
         for invalid in ("", "auto", "detail", "DETAIL08"):
             with patch.dict(os.environ,{PREPROCESSING_ENV:invalid},clear=True), \
@@ -63,7 +78,7 @@ class ReflectedPreprocessingTests(unittest.TestCase):
                 infer.assert_not_called()
 
     def test_vote_order_both_modes_no_fallback(self):
-        for mode in ("detail08","gamma15"):
+        for mode in ("detail08","gamma15","detail08_red_unsharp08"):
             with patch.dict(os.environ,{PREPROCESSING_ENV:mode},clear=True), \
                  patch("segment_reflected.reflected_crop",return_value=self.scene()), \
                  patch("segment_reader.infer",side_effect=("82","02","82","92")) as infer:
