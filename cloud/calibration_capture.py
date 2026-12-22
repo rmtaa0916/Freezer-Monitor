@@ -236,9 +236,12 @@ def integrated_check(data,key):
 def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_seconds=0):
     """Read the newest authenticated HA JPEG for the main advisory monitor."""
     required={"revision","envelope","expected_device_id","alignment_reference","previous_clock"}
-    if not isinstance(data,dict) or set(data) not in (required,required|{"include_snapshot"}):
+    if not isinstance(data,dict) or not required.issubset(data) or set(data)-required-{"include_snapshot","expected_fingerprint"}:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
     data=dict(data)
+    expected=data.pop("expected_fingerprint",None)
+    if expected is not None and (not isinstance(expected,str) or not re.fullmatch(r"[0-9a-f]{16}",expected)):
+        raise ValueError("INTEGRATED_REQUEST_INVALID")
     include_snapshot=data.pop("include_snapshot",False)
     if type(include_snapshot) is not bool:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
@@ -248,7 +251,9 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_se
     if not isinstance(data["expected_device_id"],str) or not re.fullmatch(r"[0-9]{1,24}",data["expected_device_id"]):
         raise ValueError("INTEGRATED_REQUEST_INVALID")
     reference_parts(data["alignment_reference"])
-    now=int(time.time()) if now is None else int(now)
+    fixed_now=None if now is None else int(now)
+    def wall_now():
+        return int(time.time()) if fixed_now is None else fixed_now
     base={"revision":revision,"monitoring_enabled":False,"fresh_frame_verified":False,
           "purpose":"advisory_only",
           # Home Assistant owns the Xiaomi session for this source. The legacy
@@ -258,20 +263,26 @@ def integrated_check_from_home_assistant(data,key,frame_cache,*,now=None,wait_se
           "capture_retry":{"attempts":0,"status":"NOT_ATTEMPTED"}}
     if type(wait_seconds) is not int or not 0 <= wait_seconds <= 30:
         raise ValueError("INTEGRATED_REQUEST_INVALID")
-    frame=frame_cache.latest(now=now)
-    if frame is None and wait_seconds:
+    frame=(frame_cache.by_fingerprint(expected,now=wall_now()) if expected is not None
+           else frame_cache.latest(now=wall_now()))
+    if expected is None and frame is None and wait_seconds:
         deadline=time.monotonic()+wait_seconds
         while frame is None:
             remaining=deadline-time.monotonic()
             if remaining <= 0:
                 break
             time.sleep(min(0.25,remaining))
-            frame=frame_cache.latest(now=now)
+            if time.monotonic()>deadline:
+                break
+            frame=frame_cache.latest(now=wall_now())
+            if time.monotonic()>deadline:
+                frame=None
+                break
     if frame is None:
         return dict(base,status="CAPTURE_FAILED",failure_reason="HA_FRAME_UNAVAILABLE",
                     freshness={"status":"HA_FRAME_UNAVAILABLE","verified":False})
     diagnostics=diagnose(frame["jpeg"],data["alignment_reference"])
-    freshness=freshness_candidate(diagnostics.get("clock_candidate"),frame["captured_at"],now,
+    freshness=freshness_candidate(diagnostics.get("clock_candidate"),frame["captured_at"],wall_now(),
                                   data["previous_clock"])
     result=dict(base,status="INTEGRATED_CHECK_COMPLETE",fingerprint=frame["fingerprint"],
                 diagnostics=diagnostics,freshness=freshness,captured_at=frame["captured_at"],

@@ -7,6 +7,7 @@ import time
 
 MAX_JPEG = 1_000_000
 MAX_FRAME_AGE = 120
+MAX_CACHED_FRAMES = 4
 
 
 def parse_shadow_frame(data, *, now=None):
@@ -34,10 +35,11 @@ def parse_shadow_frame(data, *, now=None):
 
 
 class HomeAssistantFrameCache:
-    """Hold only the newest validated JPEG, in memory, for at most two minutes."""
+    """Hold a bounded recent JPEG window, in memory, for at most two minutes."""
     def __init__(self):
         self._lock = threading.Lock()
         self._frame = None
+        self._frames = []
 
     def store(self, data, *, now=None):
         now = int(time.time()) if now is None else int(now)
@@ -46,6 +48,10 @@ class HomeAssistantFrameCache:
             if self._frame and captured <= self._frame["captured_at"]:
                 raise ValueError("HA_SHADOW_FRAME_NOT_ADVANCING")
             self._frame = {"captured_at": captured, "jpeg": jpeg, "fingerprint": fingerprint}
+            self._frames=[f for f in self._frames if now-f["captured_at"]<=MAX_FRAME_AGE
+                          and f["fingerprint"]!=fingerprint]
+            self._frames.append(self._frame)
+            self._frames=self._frames[-MAX_CACHED_FRAMES:]
         return {"status": "HA_SHADOW_FRAME_STORED", "captured_at": captured,
                 "fingerprint": fingerprint, "monitoring_enabled": False, "shadow_only": True}
 
@@ -56,6 +62,16 @@ class HomeAssistantFrameCache:
             if not frame or now < frame["captured_at"] - 10 or now - frame["captured_at"] > MAX_FRAME_AGE:
                 return None
             return dict(frame)
+
+    def by_fingerprint(self, fingerprint, *, now=None):
+        """Exact selection only: missing/expired requests never fall back."""
+        now=int(time.time()) if now is None else int(now)
+        with self._lock:
+            for f in reversed(self._frames):
+                if (f["fingerprint"]==fingerprint and
+                        -10<=now-f["captured_at"]<=MAX_FRAME_AGE):
+                    return dict(f)
+        return None
 
     def record_reflection(self, fingerprint, reflection):
         with self._lock:

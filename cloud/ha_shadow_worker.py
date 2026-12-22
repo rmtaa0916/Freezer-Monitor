@@ -130,6 +130,7 @@ def fresh_hls_url(config_path=HA_HLS_CONFIG, *, project=HA_PROJECT, python=HA_PY
     except subprocess.TimeoutExpired:
         raise ValueError("HA_HLS_REFRESH_TIMEOUT") from None
     if result.returncode != 0:
+        print("HA_HLS_REFRESH_EXIT_CODE="+str(int(result.returncode)),flush=True)
         raise ValueError("HA_HLS_REFRESH_FAILED")
     info = config_path.lstat()
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
