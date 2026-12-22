@@ -50,12 +50,37 @@ def reflected_crop(image):
         return None
 
 
+PREPROCESSING_ENV = "FREEZER_REFLECTION_PREPROCESSING"
+
+
+def reflected_inputs(patch):
+    """Fixed crop-local preprocessing, opt-in; unknown policy rejects."""
+    mode = os.getenv(PREPROCESSING_ENV, "baseline")
+    if mode not in ("baseline", "detail08", "gamma15"):
+        return None
+    if mode == "detail08":
+        # Only boost detail after orientation and geometry are fixed. Process
+        # value (brightness), retaining hue/saturation and the original crop.
+        hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+        value = hsv[:, :, 2].astype(np.float32)
+        smooth = cv2.GaussianBlur(value, (0, 0), 7.0)
+        hsv[:, :, 2] = np.clip(value + .8 * (value - smooth), 0, 255).astype(np.uint8)
+        patch = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+    # The existing min-max grayscale and red channels remain distinct.
+    planes = (cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY), patch[:, :, 2])
+    inputs = [cv2.normalize(g, None, 0, 255, cv2.NORM_MINMAX) for g in planes]
+    if mode == "gamma15":
+        inputs = [np.clip((g.astype(np.float32)/255.)**1.5 * 255., 0, 255).astype(np.uint8)
+                  for g in inputs]
+    return inputs
+
+
 def reflected_votes(image, sessions):
     from segment_reader import infer
     patch = reflected_crop(image)
     if patch is None:
         return None
-    # In glare, red minus blue erases the middle stroke of reflected eights.
-    planes = (cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY), patch[:, :, 2])
-    inputs = [cv2.normalize(g, None, 0, 255, cv2.NORM_MINMAX) for g in planes]
+    inputs = reflected_inputs(patch)
+    if inputs is None:
+        return None
     return tuple(infer(session, g) for session in sessions for g in inputs)
