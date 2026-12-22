@@ -12,3 +12,8 @@ gray/color votes in order. A candidate requires a matching pair across models an
 no conflicting readable vote. Frame age checks do not establish camera-clock freshness.
 Candidates are unvalidated digit pairs with no sign, unit, dashboard or alarm effect.
 Rollback by deploying 0cbbf10c02b814c5c6bfd9cccc75ff6942110d60 to the same staging service.
+
+Reflected fallback uses the lower-left two-digit and trailing dash pattern
+only if the direct path has no consensus. It flips the digit pair horizontally
+and uses normalized grayscale and red intensity. Conflicting direct votes
+block a reflected candidate. The dash is a locator, not a verified sign.

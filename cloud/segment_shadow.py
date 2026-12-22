@@ -44,13 +44,29 @@ def _load():
     return _bezel(data), load_sessions()
 
 
+
+def choose(image, panel, sessions):
+    from segment_reader import read_panel, agree
+    from segment_reflected import reflected_votes
+    votes = read_panel(panel, sessions)
+    direct = agree(votes)
+    if direct is not None:
+        return "direct", votes, direct
+    reflected = reflected_votes(image, sessions)
+    if reflected is None:
+        return "direct", votes, None
+    digits = agree(reflected)
+    if any(v is not None and v != digits for v in votes):
+        return "conflict", reflected, None
+    return "reflection", reflected, digits
+
+
 def _observe(jpeg, fingerprint):
     global _state
     start = time.monotonic()
     phase = "load"
     try:
         from segment_geometry import rectify
-        from segment_reader import agree, read_panel
         if _state is None:
             _state = _load()
         reference, sessions = _state
@@ -63,11 +79,12 @@ def _observe(jpeg, fingerprint):
         result = rectify(image, reference)
         panel = result[0] if isinstance(result, tuple) else result
         phase = "infer"
-        votes = read_panel(panel, sessions)
-        digits = agree(votes)
-        status = "unaligned" if panel is None else ("candidate" if digits else "reject")
-        print("ONNX_SHADOW status=%s votes=%s digits=%s fingerprint=%s ms=%d validated=false" %
-              (status, "/".join(v or "?" for v in votes), digits or "?", fingerprint,
+        source, votes, digits = choose(image, panel, sessions)
+        status = "candidate" if digits else "reject"
+        if panel is None and source == "direct":
+            status = "unaligned"
+        print("ONNX_SHADOW status=%s source=%s votes=%s digits=%s fingerprint=%s ms=%d validated=false" %
+              (status, source, "/".join(v or "?" for v in votes), digits or "?", fingerprint,
                (time.monotonic() - start) * 1000), flush=True)
     except Exception as exc:
         print("ONNX_SHADOW unavailable phase=%s code=%s" % (phase, type(exc).__name__), flush=True)
