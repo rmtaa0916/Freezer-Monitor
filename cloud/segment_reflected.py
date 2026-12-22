@@ -56,9 +56,9 @@ PREPROCESSING_ENV = "FREEZER_REFLECTION_PREPROCESSING"
 def reflected_inputs(patch):
     """Fixed crop-local preprocessing, opt-in; unknown policy rejects."""
     mode = os.getenv(PREPROCESSING_ENV, "baseline")
-    if mode not in ("baseline", "detail08", "gamma15", "detail08_red_unsharp08"):
+    if mode not in ("baseline", "detail08", "gamma15", "detail08_crnn_red_gamma12"):
         return None
-    if mode in ("detail08", "detail08_red_unsharp08"):
+    if mode in ("detail08", "detail08_crnn_red_gamma12"):
         # Only boost detail after orientation and geometry are fixed. Process
         # value (brightness), retaining hue/saturation and the original crop.
         hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
@@ -69,14 +69,6 @@ def reflected_inputs(patch):
     # The existing min-max grayscale and red channels remain distinct.
     planes = (cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY), patch[:, :, 2])
     inputs = [cv2.normalize(g, None, 0, 255, cv2.NORM_MINMAX) for g in planes]
-    if mode == "detail08_red_unsharp08":
-        # Fixed red-only detail boost after the established crop-local
-        # preparation. The gray channel and four independent votes are
-        # unchanged; never choose a transform based on vote agreement.
-        red = inputs[1].astype(np.float64)
-        refined = red + .8 * (red - cv2.GaussianBlur(red, (0, 0), 2.0))
-        inputs[1] = cv2.normalize(refined, None, 0, 255, cv2.NORM_MINMAX,
-                                  dtype=cv2.CV_8U)
     if mode == "gamma15":
         inputs = [np.clip((g.astype(np.float32)/255.)**1.5 * 255., 0, 255).astype(np.uint8)
                   for g in inputs]
@@ -91,4 +83,15 @@ def reflected_votes(image, sessions):
     inputs = reflected_inputs(patch)
     if inputs is None:
         return None
+    # Model order is fixed in segment_reader.load_sessions (CRNN, SVTR).
+    # The calibrated 0-vs-8 red-input ambiguity is specific to CRNN.
+    # Fix its input once, never select a transform based on agreement.
+    if os.getenv(PREPROCESSING_ENV, "baseline") == "detail08_crnn_red_gamma12":
+        if len(sessions) != 2:
+            return None
+        gray, red = inputs
+        crnn_red = np.clip((red.astype(np.float64) / 255.) ** 1.2 * 255.,
+                           0, 255).astype(np.uint8)
+        return (infer(sessions[0], gray), infer(sessions[0], crnn_red),
+                infer(sessions[1], gray), infer(sessions[1], red))
     return tuple(infer(session, g) for session in sessions for g in inputs)

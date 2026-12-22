@@ -54,20 +54,26 @@ class ReflectedPreprocessingTests(unittest.TestCase):
             self.assertEqual((x.min(),x.max()),(0,255))
             self.assertTrue(np.any(x!=y))
 
-    def test_red_detail_preserves_gray_and_is_deterministic(self):
+    def test_only_crnn_red_input_is_modified(self):
         a=self.scene()
-        backup=a.copy()
         with patch.dict(os.environ,{PREPROCESSING_ENV:"detail08"},clear=True):
             g,r=reflected_inputs(a)
-        with patch.dict(os.environ,{PREPROCESSING_ENV:"detail08_red_unsharp08"},clear=True):
-            g2,r2=reflected_inputs(a)
-            g3,r3=reflected_inputs(a)
-        np.testing.assert_array_equal(a,backup)
-        np.testing.assert_array_equal(g,g2)
-        np.testing.assert_array_equal(g2,g3)
-        np.testing.assert_array_equal(r2,r3)
-        self.assertTrue(np.any(r!=r2))
-        self.assertEqual(r2.dtype,np.uint8)
+        with patch.dict(os.environ,{PREPROCESSING_ENV:"detail08_crnn_red_gamma12"},clear=True), \
+             patch("segment_reflected.reflected_crop",return_value=a), \
+             patch("segment_reader.infer",side_effect=("82","82","82","82")) as infer:
+            self.assertEqual(reflected_votes(None,["CRNN","SVTR"]),("82",)*4)
+            args=[c.args for c in infer.call_args_list]
+            self.assertEqual([c[0] for c in args],["CRNN","CRNN","SVTR","SVTR"])
+            np.testing.assert_array_equal(args[0][1],g)
+            np.testing.assert_array_equal(args[2][1],g)
+            np.testing.assert_array_equal(args[3][1],r)
+            self.assertTrue(np.any(args[1][1]!=r))
+            self.assertTrue(np.all(args[1][1]<=r))
+        with patch.dict(os.environ,{PREPROCESSING_ENV:"detail08_crnn_red_gamma12"},clear=True), \
+             patch("segment_reflected.reflected_crop",return_value=a), \
+             patch("segment_reader.infer") as infer:
+            self.assertIsNone(reflected_votes(None,["CRNN"]))
+            infer.assert_not_called()
 
     def test_unknown_policy_does_not_infer(self):
         for invalid in ("", "auto", "detail", "DETAIL08"):
@@ -78,7 +84,7 @@ class ReflectedPreprocessingTests(unittest.TestCase):
                 infer.assert_not_called()
 
     def test_vote_order_both_modes_no_fallback(self):
-        for mode in ("detail08","gamma15","detail08_red_unsharp08"):
+        for mode in ("detail08","gamma15","detail08_crnn_red_gamma12"):
             with patch.dict(os.environ,{PREPROCESSING_ENV:mode},clear=True), \
                  patch("segment_reflected.reflected_crop",return_value=self.scene()), \
                  patch("segment_reader.infer",side_effect=("82","02","82","92")) as infer:
