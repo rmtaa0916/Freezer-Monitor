@@ -46,6 +46,37 @@ class TraceTests(unittest.TestCase):
                 self.assertNotIn("SECRET",p.read_text())
                 self.assertNotIn("https",p.read_text())
 
+    def test_link_metadata_bounded_and_no_secret_url(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"trace.jsonl"
+            error = urllib.error.HTTPError(ROOT,404,"secret",{"Age":"14","Set-Cookie":"SECRET"},None)
+            with trace.cycle(p,enabled=True):
+                trace.note("session",session_attempt=1)
+                trace.link_issued(url=ROOT)
+                with self.assertRaises(urllib.error.HTTPError):
+                    with trace.span("hls_get",requested_kind="initial_playlist"):
+                        raise error
+                trace.note("session",session_attempt=2)
+                trace.note("link_issue",outcome="error")
+            events=json.loads(p.read_text())["events"]
+            err=next(e for e in events if e["stage"]=="hls_get" and e["outcome"]=="error")
+            self.assertEqual(err["relay_node"],"sg16")
+            self.assertEqual(err["vendor_expiry"],"not_exposed")
+            self.assertEqual(err["vendor_readiness"],"not_exposed")
+            self.assertEqual(err["response_age_seconds"],14)
+            self.assertNotIn("relay_node",next(e for e in events if e["stage"]=="link_issue"))
+            self.assertNotIn("SECRET",p.read_text())
+            self.assertNotIn("https",p.read_text())
+
+    def test_relay_allowlist_and_age_validation(self):
+        for url in ["https://sg16.livestreaming.io.mi.com.evil.test/x",
+                    "http://sg16.livestreaming.io.mi.com/x",
+                    "https://user@sg16.livestreaming.io.mi.com/x",
+                    "https://sg9999999999.livestreaming.io.mi.com/x",None]:
+            self.assertIsNone(trace.relay_node(url))
+        for value in [None,"secret","-1","99999999999",3]:
+            self.assertIsNone(trace.response_age_seconds({"Age":value}))
+
     def test_urlerror_category_without_sensitive_payload(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"trace.jsonl"

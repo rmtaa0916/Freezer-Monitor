@@ -185,6 +185,7 @@ def fetch_hls_transport_stream(url, *, opener=HLS_OPENER, max_depth=5):
                     body = response.read(MAX_HLS_BODY + 1)
                 trace.note("hls_body", depth=depth, requested_kind=requested_kind,
                            http_status=getattr(response, "status", 200), bytes=len(body),
+                           response_age_seconds=trace.response_age_seconds(getattr(response, "headers", None)),
                            link_age_ms=trace.link_age_ms())
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
@@ -253,7 +254,7 @@ def fetch_jpeg(*, now=None, url_refresh=fresh_hls_url, capture=capture_hls_jpeg,
     for session_attempt in range(2):
         trace.note("session", session_attempt=session_attempt+1)
         url = url_refresh()
-        trace.link_issued()
+        trace.link_issued(url=url)
         try:
             pause(ready_delay)
             for stream_attempt in range(2):

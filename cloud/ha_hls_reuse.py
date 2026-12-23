@@ -90,7 +90,7 @@ class WorkingLinkLease:
             else:
                 # Keep one camera session only. The old link was proven
                 # working; no new START or readiness delay for this GET.
-                trace.link_issued(self.issued)
+                trace.link_issued(self.issued, url=self.url)
                 try:
                     with trace.span("reuse",link_age_ms=round(age*1000)):
                         result=self.get_frame(self.url,now=now)
@@ -123,7 +123,7 @@ class WorkingLinkLease:
                 self.issued=self.monotonic()
                 self.reuses=0
                 self.stop_pending=False  # the returned URL now tracks ownership
-                trace.link_issued(self.issued)
+                trace.link_issued(self.issued, url=self.url)
                 self.pause(5)
                 self._check_cancelled()
                 for stream_attempt in range(self.cold_gets):

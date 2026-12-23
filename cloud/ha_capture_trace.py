@@ -9,9 +9,11 @@ import functools
 import json
 import os
 import pathlib
+import re
 import stat
 import time
 import urllib.error
+from urllib.parse import urlsplit
 
 TRACE_PATH = pathlib.Path.home()/".config"/"freezer-monitor"/"ha-capture-trace.jsonl"
 MAX_BYTES = 512_000
@@ -28,12 +30,39 @@ ERROR_TYPES = {"HTTPError", "URLError", "TimeoutError", "TimeoutExpired",
                "SSLCertVerificationError", "gaierror", "socket.timeout"}
 
 
+def relay_node(url):
+    """Return only the allowlisted Singapore relay identifier, never a full URL."""
+    try:
+        parsed = urlsplit(url)
+        match = re.fullmatch(r"(sg[0-9]{1,4})[.]livestreaming[.]io[.]mi[.]com",
+                             parsed.hostname or "")
+        if parsed.scheme == "https" and not parsed.username and not parsed.password and match:
+            return match.group(1)
+    except (TypeError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def response_age_seconds(headers):
+    """Read only bounded HTTP Age, not arbitrary response headers."""
+    try:
+        value = headers.get("Age")
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{1,8}", value):
+            return int(value)
+    except Exception:
+        pass
+    return None
+
+
 def _safe_error(exc):
     kind = type(exc).__name__
     result = {"error": kind if kind in ERROR_TYPES else "other"}
     if isinstance(exc, urllib.error.HTTPError):
         if type(exc.code) is int and 100 <= exc.code <= 599:
             result["http_status"] = exc.code
+        age = response_age_seconds(exc.headers)
+        if age is not None:
+            result["response_age_seconds"] = age
     elif isinstance(exc, urllib.error.URLError):
         reason = type(exc.reason).__name__
         result["network_error"] = reason if reason in ERROR_TYPES else "other"
@@ -46,8 +75,19 @@ def note(stage, **fields):
         return
     try:
         event = {"stage": stage, "at_ms": round((time.monotonic()-state["start"])*1000)}
+        if stage == "session":
+            # Do not associate a failed replacement START with the old relay.
+            state["relay_node"] = None
+            state["issued"] = None
+        if stage in {"attempt", "reuse", "hls_get", "hls_body", "decode", "jpeg_ready"}:
+            if state.get("relay_node") is not None:
+                event["relay_node"] = state["relay_node"]
+                # The currently installed helper returns URL only. Do not infer
+                # vendor expiry or ready status from a successful START.
+                event["vendor_expiry"] = "not_exposed"
+                event["vendor_readiness"] = "not_exposed"
         for key, val in fields.items():
-            if key in {"duration_ms","depth","session_attempt","stream_attempt","http_status","bytes","link_age_ms"} and type(val) is int and 0 <= val <= 100_000_000:
+            if key in {"duration_ms","depth","session_attempt","stream_attempt","http_status","bytes","link_age_ms","response_age_seconds"} and type(val) is int and 0 <= val <= 100_000_000:
                 event[key] = val
             elif key in {"requested_kind","body_kind"} and val in KINDS:
                 event[key] = val
@@ -86,10 +126,11 @@ def timed(stage):
     return decorate
 
 
-def link_issued(issued=None):
+def link_issued(issued=None, *, url=None):
     state=_ACTIVE.get()
     if state is not None:
         state["issued"]=time.monotonic() if issued is None else issued
+        state["relay_node"]=relay_node(url)
 
 
 def link_age_ms():
