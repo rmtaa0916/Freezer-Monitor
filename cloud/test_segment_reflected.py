@@ -88,6 +88,19 @@ class ReflectionTests(unittest.TestCase):
         # Wide units or implausible height ratios don't enter the new path.
         self.assertIsNone(_narrow_unit_patch(zone,[(58,35,38,50,900),*original[1:]],lower))
 
+    @patch.dict("os.environ", {"FREEZER_REFLECTION_ORIENTATION":"rot180"})
+    def test_narrow_unit_one_pixel_quantization_only(self):
+        from segment_reflected import _narrow_unit_patch
+        zone = np.full((120,225,3),20,np.uint8)
+        zone[43:81,57:72,2] = 141
+        zone[30:85,100:142,2] = 201
+        zone[46:67,148:175,2] = 160
+        high=[(58,43,13,37,305),(100,31,41,54,1732),(149,46,25,21,400)]
+        lower=[(57,43,15,38,366),(100,30,42,55,1828),(148,46,27,21,448)]
+        self.assertIsNotNone(_narrow_unit_patch(zone,high,lower))
+        # Two pixels below the original threshold is still rejected.
+        self.assertIsNone(_narrow_unit_patch(zone,high,[(57,43,15,37,366),*lower[1:]]))
+
     def test_weak_or_invalid(self):
         for a in (self.scene()//10, self.scene()[:200], None):
             self.assertIsNone(reflected_crop(a))

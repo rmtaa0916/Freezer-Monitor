@@ -43,7 +43,7 @@ def _narrow_unit_patch(zone, original, lower):
     if not all(inside(a,b) for a,b in zip(original,lower)):
         return None
     (x,y,w,h,_), (u,v,s,t,_), (i,j,m,n,_) = lower
-    if not (30 <= h <= 73 and 45 <= t <= 73 and .70 <= h/t <= 1.35
+    if not (30 <= h <= 73 and 45 <= t <= 73 and h+1 >= .70*t and h/t <= 1.35
             and .16 <= w/h <= .45 and .50 <= s/t <= 1
             and abs((y+h/2)-(v+t/2)) <= .23*max(h,t)
             and 18 <= u-x-w <= .65*t and 0 <= i-u-s <= .65*t
