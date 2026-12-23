@@ -21,7 +21,7 @@ MAX_EVENTS = 64
 _ACTIVE = contextvars.ContextVar("capture_trace", default=None)
 STAGES = {"cycle", "retry_pending", "link_issue", "hls_get", "hls_body",
           "decode", "jpeg_ready", "stop", "session", "attempt",
-          "upload", "event", "local_processing", "submit", "reuse", "cold_wait"}
+          "upload", "event", "local_processing", "submit", "reuse", "cold_wait", "vendor_action"}
 KINDS = {"initial_playlist", "variant_playlist", "media_segment", "nested_unknown",
          "master", "media", "playlist_unknown", "transport_stream", "invalid"}
 ERROR_TYPES = {"HTTPError", "URLError", "TimeoutError", "TimeoutExpired",
@@ -95,6 +95,12 @@ def note(stage, **fields):
                 event[key] = val
             elif key=="outcome" and val in {"start","ok","error"}:
                 event[key]=val
+            elif stage=="vendor_action":
+                if key=="vendor_action" and val in {"start","stop"}:event[key]=val
+                elif key=="vendor_code" and (val is None or type(val) is int and abs(val)<=1000000):event[key]=val
+                elif key in {"vendor_action_ms","vendor_helper_tail_ms","vendor_out_count"} and type(val) is int and 0<=val<=1000000:event[key]=val
+                elif key=="vendor_out_shape" and val in {"list","absent","other"}:event[key]=val
+                elif key in {"vendor_action_raised","vendor_first_https","vendor_out2_present","vendor_out3_present","vendor_out4_present"} and type(val) is bool:event[key]=val
         state["events"].append(event)
     except Exception:
         pass

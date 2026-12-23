@@ -17,6 +17,7 @@ import urllib.request
 from urllib.parse import urlsplit
 import uuid
 import ha_capture_trace as trace
+from ha_vendor_action_metadata import run_helper
 
 HA_PROJECT = pathlib.Path("/root/projects/mi360-homeassistant")
 HA_PYTHON = HA_PROJECT / "venv" / "bin" / "python"
@@ -126,9 +127,7 @@ def fresh_hls_url(config_path=HA_HLS_CONFIG, *, project=HA_PROJECT, python=HA_PY
     env["PYTHONPATH"] = str(project / "config")
     env["MI360_STREAM_MODE"] = "hls"
     try:
-        result = subprocess.run([str(python), str(helper)], cwd=str(project), env=env,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+        result = run_helper(python, helper, project=project, env=env, timeout=timeout, trace=trace, runner=subprocess.run)
     except subprocess.TimeoutExpired:
         raise ValueError("HA_HLS_REFRESH_TIMEOUT") from None
     if result.returncode != 0:
@@ -162,9 +161,7 @@ def stop_hls_stream(*, project=HA_PROJECT, python=HA_PYTHON,
     env = dict(os.environ)
     env["PYTHONPATH"] = str(project / "config")
     try:
-        result = subprocess.run([str(python), str(helper), "--stop"], cwd=str(project), env=env,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, timeout=timeout, check=False)
+        result = run_helper(python, helper, project=project, env=env, timeout=timeout, stop=True, trace=trace, runner=subprocess.run)
     except subprocess.TimeoutExpired:
         raise ValueError("HA_HLS_STOP_FAILED") from None
     if result.returncode != 0:
