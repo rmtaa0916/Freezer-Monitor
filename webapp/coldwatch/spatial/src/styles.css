@@ -15,3 +15,60 @@ body:has(.cw-spatial-app){margin:0;min-height:100vh;background:#091116}.cw-2d-mo
 @media(orientation:landscape) and (max-height:620px){.cw-spatial-app{min-height:480px}.cw-topbar{height:56px}.cw-scene-title{top:68px}.cw-panel{max-height:68vh;top:54%;width:min(330px,31vw)}.cw-readout{bottom:118px}.cw-orbit-hint{bottom:104px}.cw-workspaces{bottom:10px}.cw-instrument-label,.cw-axis-label{bottom:70px}.cw-view-controls{bottom:11px}}
 @media(prefers-reduced-motion:reduce){.cw-ambient i{animation:none}.cw-panel-content{animation:none}.cw-workspace{transition:none}.cw-hotspot{transition:none}}
 @media(forced-colors:active){.cw-spatial-app,.cw-stage{forced-color-adjust:none}.cw-panel,.cw-workspace,.cw-hotspot,.cw-view-controls button{border:1px solid CanvasText}.cw-status-block,.cw-alert-current{border:1px solid CanvasText}.cw-panel-signal i{outline:1px solid CanvasText}}
+
+/* Spatial primary: monitoring controls stay accessible when graphics fail. */
+.cw-webgl-fallback{inset:88px auto auto 50%;transform:translateX(-50%);width:min(390px,65vw);padding:10px 14px;gap:4px;z-index:3;pointer-events:auto}
+.cw-webgl-fallback strong{font-size:12px}.cw-webgl-fallback span{font-size:10px}.cw-webgl-fallback button{margin-top:0}
+.cw-history{display:grid;gap:8px;margin-top:14px}.cw-history-actions{display:flex;gap:6px;flex-wrap:wrap}.cw-history-actions select,.cw-history-actions button,.cw-history-list button{min-height:40px;color:var(--cw-ink);background:#14272f;border:1px solid var(--cw-line);border-radius:6px;padding:7px;font-size:11px}.cw-history-list{display:grid;gap:5px}.cw-history-list button{display:grid;grid-template-columns:1fr auto;gap:4px;text-align:left}.cw-history-list small{grid-column:1/-1;color:var(--cw-muted);overflow-wrap:anywhere}.cw-history-actions button:disabled{opacity:.45}.cw-snapshot button{margin:6px}.cw-top-meta{gap:12px}
+@media(max-width:760px){.cw-webgl-fallback{top:66px;width:calc(100% - 24px);z-index:3}.cw-webgl-fallback span{display:none}.cw-top-meta{gap:5px}.cw-top-meta .cw-clock{display:none}.cw-top-meta .cw-mode-button{padding:7px;font-size:9px!important}}
+
+/* One authoritative live readout, plus compact evidence and trend. */
+.cw-live-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 5px}.cw-live-facts div{display:grid;gap:2px}.cw-live-facts span{font-size:10px;color:#9db5b2}.cw-live-facts b{font-size:13px;color:#e2eeed;white-space:nowrap}
+#cw-spatial-triage .cw-triage-main{display:none}#cw-spatial-triage .cw-triage-heading{display:none}
+#cw-spatial-triage .cw-triage-facts{grid-template-columns:1fr 1fr}#cw-spatial-triage .cw-triage-fact{padding:7px}
+#cw-spatial[data-workspace=overview] .cw-panel-content{padding-top:4px}
+body.cw-spatial-enabled:not(.cw-2d-mode) #cw-spatial:is([data-renderer=lost],[data-renderer=fallback]){height:auto;min-height:100dvh;overflow:visible}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-topbar{position:relative}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;padding:18px;align-items:start;overflow:visible}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) :is(.cw-canvas,.cw-hotspots,.cw-view-controls,.cw-orbit-hint,.cw-axis-label,.cw-instrument-label,.cw-source-note){display:none}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) :is(.cw-scene-title,.cw-panel,.cw-readout,.cw-workspaces,.cw-webgl-fallback){position:relative;inset:auto;width:auto;max-width:none;transform:none}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-scene-title{grid-column:1/-1;grid-row:1}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-webgl-fallback{grid-column:1/-1;grid-row:2;max-width:none}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-readout{grid-column:1;grid-row:3;padding:18px;pointer-events:auto}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-panel{grid-column:2;grid-row:3;max-height:none;overflow:visible}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-workspaces{grid-column:1/-1;grid-row:4;justify-content:center;flex-wrap:wrap;position:sticky;bottom:0}
+@media(max-width:760px){#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-stage{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-readout{grid-row:3;grid-column:1}#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-panel{grid-row:5;grid-column:1}#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-workspaces{grid-row:4;grid-column:1;top:0;bottom:auto;z-index:6}.cw-workspaces .cw-workspace{min-width:0;flex:1;justify-content:center}.cw-live-facts{max-width:240px}}
+
+.cw-range-controls{display:flex;gap:6px;margin:8px 0}.cw-range-controls button{flex:1;min-height:38px;border:1px solid var(--cw-line);background:#12272e;border-radius:6px;font-size:11px}.cw-range-controls button[aria-pressed=true]{border-color:var(--cw-teal);background:#244449}.cw-workspace{min-height:44px}.cw-history-list button{min-height:44px}
+
+/* Static ambience when idle: no perpetual compositor animation. */
+.cw-ambient i{animation:none}.cw-camera-viewport{overflow:auto;background:#080e11;max-height:240px}.cw-camera-viewport img{width:100%;max-height:220px;object-fit:contain}.cw-camera-viewport.is-zoomed img{width:180%;max-width:none;max-height:none}.cw-camera-actions{display:flex;flex-wrap:wrap;gap:4px}.cw-camera-actions button{min-height:44px}.cw-snapshot span{font-size:11px}.cw-hotspot-list span{font-size:12px}.cw-hotspot-list small{font-size:11px}.cw-panel{scrollbar-gutter:stable}.cw-history-list button{font-size:12px}.cw-readout small{font-size:10px}
+@media(max-width:760px){.cw-workspace{flex-direction:column;gap:1px}.cw-workspace .cw-nav-text{display:block;font-size:9px;white-space:nowrap}.cw-workspace .cw-nav-icon{height:18px}.cw-workspace{padding:4px 2px}.cw-readout small{font-size:9px}}
+
+/* Portrait spatial view: persistent live reading, unobstructed model viewport, navigation and detail in separate rows. */
+.cw-hotspot{background:#10232a!important;color:#e7efee!important}.cw-hotspot:hover,.cw-hotspot:focus-visible{background:#27464e!important;color:#fff!important}
+@media(max-width:760px){
+body:not(.cw-2d-mode) #cw-spatial[data-renderer=ready]{height:auto;min-height:100svh;overflow:visible}
+body.cw-spatial-enabled:not(.cw-2d-mode) #cw-spatial[data-renderer=ready]{height:auto;min-height:100svh;overflow:visible}
+#cw-spatial[data-renderer=ready] .cw-topbar{position:relative}
+#cw-spatial[data-renderer=ready] .cw-stage{position:relative;inset:auto;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto;gap:10px;padding:12px;overflow:visible;align-items:start}
+#cw-spatial[data-renderer=ready] :is(.cw-scene-title,.cw-orbit-hint,.cw-axis-label,.cw-instrument-label,.cw-source-note){display:none}
+#cw-spatial[data-renderer=ready] :is(.cw-readout,.cw-canvas,.cw-hotspots,.cw-view-controls,.cw-workspaces,.cw-panel){position:relative;inset:auto;width:100%;max-width:none;transform:none;margin:0;grid-column:1}
+#cw-spatial[data-renderer=ready] .cw-readout{grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 12px;pointer-events:auto;padding:12px;background:#12262e;border-radius:8px}
+#cw-spatial[data-renderer=ready] .cw-readout>span,#cw-spatial[data-renderer=ready] .cw-readout>strong,#cw-spatial[data-renderer=ready] .cw-readout>#cw-reading-time{grid-column:1}
+#cw-spatial[data-renderer=ready] .cw-readout>strong{font-size:clamp(28px,7vw,44px)}
+#cw-spatial[data-renderer=ready] .cw-live-facts{grid-column:2;grid-row:1/5;align-self:center;grid-template-columns:1fr;margin:0;gap:8px}
+#cw-spatial[data-renderer=ready] .cw-readout>small:last-child{grid-column:1/-1}
+#cw-spatial[data-renderer=ready] :is(.cw-canvas,.cw-hotspots){grid-row:2;height:clamp(240px,36dvh,420px);align-self:start;border-radius:10px}
+#cw-spatial[data-renderer=ready] .cw-canvas{background:#091116}
+#cw-spatial[data-renderer=ready] .cw-hotspots{z-index:3}
+#cw-spatial[data-renderer=ready] .cw-view-controls{grid-row:3;justify-content:center;flex-wrap:wrap;gap:6px}
+#cw-spatial[data-renderer=ready] .cw-view-controls button{width:38px;height:38px}
+#cw-spatial[data-renderer=ready] .cw-workspaces{grid-row:4;position:sticky;top:0;z-index:6}
+#cw-spatial[data-renderer=ready] .cw-panel{grid-row:5;max-height:none;overflow:visible}
+#cw-spatial[data-renderer=ready] .cw-panel-top{position:relative}
+}
+
+/* Visual polish: retain cabinet geometry and native canvas sampling. */
+.cw-canvas{image-rendering:auto}
+.cw-overview-camera{margin:0 0 10px}.cw-overview-camera .cw-camera-viewport{max-height:190px}.cw-overview-camera .cw-camera-viewport img{max-height:185px}.cw-overview-camera .cw-camera-viewport.is-zoomed img{max-height:none}.cw-overview-camera .cw-no-snapshot{padding:10px}.cw-overview-camera .cw-no-snapshot>span{display:none}.cw-overview-camera .cw-section-caption{margin-bottom:6px}
