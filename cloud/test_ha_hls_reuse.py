@@ -1,5 +1,5 @@
 import unittest
-from ha_hls_reuse import WorkingLinkLease
+from ha_hls_reuse import IssuedHlsLink, WorkingLinkLease
 from unittest.mock import Mock
 
 class LeaseTests(unittest.TestCase):
@@ -227,5 +227,101 @@ class LeaseTests(unittest.TestCase):
         self.advance(2)
         self.assertEqual(self.lease.capture(cycle_deadline=1120)[1],b'a')
         self.assertEqual(starts[2]-stops[1],10)
+
+    def _bounded_fifth(self,refresh=None,**kwargs):
+        self.lease=WorkingLinkLease(refresh or self.refresh,self.cap,self.stop,
+                                    pause=lambda _:None,monotonic=lambda:self.t,
+                                    warm_policy="bounded_fifth",**kwargs)
+
+    def test_bounded_fifth_reuses_six_fresh_frames_before_cap(self):
+        self._bounded_fifth()
+        self.results=[b'a',b'b',b'c',b'd',b'e',b'f']
+        self.assertEqual(self.get(),b'a')
+        for age,expected in [(38,b'b'),(98,b'c'),(158,b'd'),(218,b'e'),(278,b'f')]:
+            self.t=1000+age
+            self.assertEqual(self.get(),expected)
+        self.assertEqual(self.requests,['signed-secret-1']*6)
+        self.assertEqual(len(self.starts),1)
+        self.assertEqual(len(self.stops),1)
+        self.assertIsNone(self.lease.url)
+
+    def test_bounded_fifth_at_cap_stops_before_replacement(self):
+        self._bounded_fifth()
+        self.results=[b'a',b'b']
+        self.get();self.advance(285)
+        self.assertEqual(self.get(),b'b')
+        self.assertEqual(self.requests,['signed-secret-1','signed-secret-2'])
+        self.assertEqual(len(self.stops),1)
+
+    def test_bounded_fifth_cap_during_capture_rejects_frame(self):
+        self._bounded_fifth()
+        self.results=[b'a',b'b']
+        self.get();self.advance(278)
+        prior=self.lease.get_frame
+        self.lease.get_frame=lambda url,now=None:(self.advance(8) or prior(url,now=now))
+        with self.assertRaisesRegex(ValueError,"HA_HLS_LEASE_EXPIRED"):
+            self.get()
+        self.assertEqual(len(self.starts),1)
+        self.assertEqual(len(self.stops),1)
+
+    def test_vendor_expiry_shorter_than_cap_wins(self):
+        self._bounded_fifth(refresh=lambda:IssuedHlsLink(self.refresh(),1240))
+        self.results=[b'a',b'b']
+        self.get();self.advance(230)
+        self.assertTrue(self.lease.close_if_expired())
+        self.assertEqual(len(self.starts),1)
+        self.assertEqual(len(self.stops),1)
+        self.assertFalse(self.lease.close_if_expired())
+
+    def test_vendor_expiry_never_extends_trial_cap(self):
+        self._bounded_fifth(refresh=lambda:IssuedHlsLink(self.refresh(),2000))
+        self.results=[b'a']
+        self.get();self.advance(285)
+        self.assertTrue(self.lease.close_if_expired())
+        self.assertEqual(len(self.stops),1)
+
+    def test_vendor_expiry_already_within_margin_rejects_before_get(self):
+        self._bounded_fifth(refresh=lambda:IssuedHlsLink(self.refresh(),1009))
+        with self.assertRaisesRegex(ValueError,"HA_HLS_LEASE_EXPIRED"):
+            self.get()
+        self.assertEqual(self.requests,[])
+        self.assertEqual(len(self.stops),1)
+
+    def test_invalid_vendor_expiry_fails_closed_without_url_logging(self):
+        self._bounded_fifth(refresh=lambda:IssuedHlsLink(self.refresh(),float("nan")))
+        with self.assertRaisesRegex(ValueError,"HA_HLS_VENDOR_EXPIRY_INVALID"):
+            self.get()
+        self.assertEqual(self.requests,[])
+        self.assertEqual(len(self.stops),1)
+        self.assertNotIn("signed-secret",repr(IssuedHlsLink("signed-secret",1)))
+
+    def test_idle_stop_failure_blocks_starts_until_confirmed(self):
+        self._bounded_fifth()
+        self.results=[b'a',b'b']
+        self.get();self.advance(285)
+        self.stop.side_effect=ValueError("HA_HLS_STOP_FAILED")
+        with self.assertRaisesRegex(ValueError,"HA_HLS_STOP_FAILED"):
+            self.lease.close_if_expired()
+        self.assertFalse(self.lease.close_if_expired())
+        with self.assertRaisesRegex(ValueError,"HA_HLS_STOP_FAILED"):
+            self.get()
+        self.assertEqual(len(self.starts),1)
+        self.stop.side_effect=lambda:self.stops.append(1)
+        self.assertEqual(self.get(),b'b')
+        self.assertEqual(len(self.starts),2)
+
+    def test_bounded_fifth_duplicate_uses_existing_cold_policy(self):
+        self._bounded_fifth(cold_policy="one_get")
+        self.results=[b'a',b'a',b'b']
+        self.get();self.advance(278)
+        self.assertEqual(self.get(),b'b')
+        self.assertEqual(self.requests,['signed-secret-1','signed-secret-1','signed-secret-2'])
+        self.assertEqual(len(self.stops),1)
+
+    def test_bounded_fifth_explicit_lower_limits_and_invalid_policy(self):
+        self._bounded_fifth(max_reuses=4,max_age=240)
+        self.assertEqual((self.lease.max_reuses,self.lease.max_age),(4,240))
+        with self.assertRaisesRegex(ValueError,"HA_HLS_WARM_POLICY_INVALID"):
+            WorkingLinkLease(self.refresh,self.cap,self.stop,warm_policy="unknown")
 
 if __name__=='__main__':unittest.main()
