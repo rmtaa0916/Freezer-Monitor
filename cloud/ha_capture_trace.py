@@ -19,7 +19,7 @@ MAX_EVENTS = 64
 _ACTIVE = contextvars.ContextVar("capture_trace", default=None)
 STAGES = {"cycle", "retry_pending", "link_issue", "hls_get", "hls_body",
           "decode", "jpeg_ready", "stop", "session", "attempt",
-          "upload", "event", "local_processing", "submit"}
+          "upload", "event", "local_processing", "submit", "reuse"}
 KINDS = {"initial_playlist", "variant_playlist", "media_segment", "nested_unknown",
          "master", "media", "playlist_unknown", "transport_stream", "invalid"}
 ERROR_TYPES = {"HTTPError", "URLError", "TimeoutError", "TimeoutExpired",
@@ -86,10 +86,10 @@ def timed(stage):
     return decorate
 
 
-def link_issued():
+def link_issued(issued=None):
     state=_ACTIVE.get()
     if state is not None:
-        state["issued"]=time.monotonic()
+        state["issued"]=time.monotonic() if issued is None else issued
 
 
 def link_age_ms():

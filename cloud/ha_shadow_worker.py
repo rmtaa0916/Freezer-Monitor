@@ -331,8 +331,11 @@ def inspect_reflection(jpeg):
 
 
 @trace.timed("submit")
-def submit(config, opener=OPENER, now=None):
-    captured, jpeg = fetch_jpeg(now=now, stop=stop_hls_stream)
+def submit(config, opener=OPENER, now=None, *, lease=None):
+    if lease is None:
+        captured, jpeg = fetch_jpeg(now=now, stop=stop_hls_stream)
+    else:
+        captured, jpeg = lease.capture(now=now)
     fingerprint = hashlib.sha256(jpeg).hexdigest()[:16]
     if fingerprint == last_success_fingerprint():
         raise ValueError("HA_FRAME_UNCHANGED")
@@ -399,34 +402,61 @@ def submit(config, opener=OPENER, now=None):
 
 
 def watch(config):
-    while True:
-        with trace.cycle():
-            try:
-                from ha_event_notify import retry_pending
-                with trace.span("retry_pending"):
-                    retry_pending()
-            except Exception as exc:
-                print("CW_UPLOAD_EVENT retry_unavailable code="+type(exc).__name__,flush=True)
-            try:
-                submit(config)
-            except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
-                label = "HTTP_" + str(exc.code) if isinstance(exc, urllib.error.HTTPError) else str(exc) if str(exc) in {
-                    "HA_SNAPSHOT_RESPONSE_INVALID", "HA_SNAPSHOT_JPEG_INVALID", "HA_SHADOW_RESPONSE_INVALID",
-                    "HA_SHADOW_HTTP_REJECTED", "CONFIG_INVALID", "HA_TOKEN_INVALID", "HA_SHADOW_TOKEN_INVALID",
-                    "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
-                    "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT", "HA_HLS_CAPTURE_FAILED",
-                    "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
-                    "HA_FRAME_UNCHANGED",
-                    "CONFIG_DIRECTORY_PERMISSIONS_INVALID",
-                    "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_FRAME_STALE", "HA_SHADOW_FRAME_READ_FAILED"} else type(exc).__name__
-                print("HA_SHADOW_SAMPLE_FAILED reason=" + label, flush=True)
+    lease = None
+    stop_requested = False
+    if os.getenv("FREEZER_HLS_REUSE") == "1":
+        import signal
+        from ha_hls_reuse import WorkingLinkLease
+        lease = WorkingLinkLease(fresh_hls_url, capture_hls_jpeg, stop_hls_stream)
+        def request_shutdown(*_):
+            nonlocal stop_requested
+            stop_requested = True
+        signal.signal(signal.SIGTERM, request_shutdown)
+        signal.signal(signal.SIGINT, request_shutdown)
+        print("HA_HLS_REUSE_ENABLED max_age_seconds=240 max_reuses=3",flush=True)
+    try:
+        while not stop_requested:
+            with trace.cycle():
                 try:
-                    append_record({"observed_at": int(time.time()), "status": "FAILED", "reason": label,
-                                   "validated": False, "alert_eligible": False})
-                except OSError:
-                    print("HA_SHADOW_LOG_WRITE_FAILED", flush=True)
-        now = time.time()
-        time.sleep(max(1, INTERVAL - (int(now) % INTERVAL)))
+                    from ha_event_notify import retry_pending
+                    with trace.span("retry_pending"):
+                        retry_pending()
+                except Exception as exc:
+                    print("CW_UPLOAD_EVENT retry_unavailable code="+type(exc).__name__,flush=True)
+                try:
+                    submit(config) if lease is None else submit(config,lease=lease)
+                except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
+                    label = "HTTP_" + str(exc.code) if isinstance(exc, urllib.error.HTTPError) else str(exc) if str(exc) in {
+                        "HA_SNAPSHOT_RESPONSE_INVALID", "HA_SNAPSHOT_JPEG_INVALID", "HA_SHADOW_RESPONSE_INVALID",
+                        "HA_SHADOW_HTTP_REJECTED", "CONFIG_INVALID", "HA_TOKEN_INVALID", "HA_SHADOW_TOKEN_INVALID",
+                        "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
+                        "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT", "HA_HLS_CAPTURE_FAILED",
+                        "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
+                        "HA_FRAME_UNCHANGED",
+                        "CONFIG_DIRECTORY_PERMISSIONS_INVALID",
+                        "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_FRAME_STALE", "HA_SHADOW_FRAME_READ_FAILED"} else type(exc).__name__
+                    print("HA_SHADOW_SAMPLE_FAILED reason=" + label, flush=True)
+                    try:
+                        append_record({"observed_at": int(time.time()), "status": "FAILED", "reason": label,
+                                       "validated": False, "alert_eligible": False})
+                    except OSError:
+                        print("HA_SHADOW_LOG_WRITE_FAILED", flush=True)
+            if stop_requested:
+                break
+            now = time.time()
+            # Keep the normal minute boundary; graceful shutdown checks
+            # between seconds while waiting, without any camera requests.
+            wait_until = now + max(1, INTERVAL - (int(now) % INTERVAL))
+            if lease is None:
+                time.sleep(max(1, INTERVAL - (int(now) % INTERVAL)))
+                continue
+            while not stop_requested and time.time() < wait_until:
+                time.sleep(min(1,max(0,wait_until-time.time())))
+
+    finally:
+        if lease is not None:
+            lease.close()
+            print("HA_HLS_REUSE_STOP_CONFIRMED",flush=True)
 
 
 def main():
