@@ -25,7 +25,7 @@ function decorateSculta(f,refresh){
  paint(ctx,c.height)
  const map=new T.CanvasTexture(c);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
  const plane=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,toneMapped:false}))
- f.add(plane);plane.position.set(x,y,z);parent.attach(plane)
+ f.add(plane);plane.position.set(x,y,z);parent.attach(plane);return plane
  }
  const outer=joints[0]
  // Real Haier metal badge photograph, as one texture on one plaque mesh. No separate lettering.
@@ -96,10 +96,20 @@ function decorateSculta(f,refresh){
  const face=new T.Mesh(new T.PlaneGeometry(pw,ph),new T.MeshBasicMaterial({map:tex,transparent:true,toneMapped:false}));face.name='controller face — advisory reading only'
  f.add(face);face.position.set(cx,cy,.4835);outer.attach(face)
  record('haier.panel_layout',{source:'actual_photo_coordinate_layout',hidden: hidden.length,masterCanvas:[2720,580],overlap_free:true,archived:true})
- function panelDecal(parent,x,y,z,w,h,paint){decal(parent,-.475+(x+.475)*.8,1.225+(y-1.36)*.9,z,w*.8,h*.9,paint)}
+ function panelDecal(parent,x,y,z,w,h,paint){const part=decal(parent,-.475+(x+.475)*.8,1.225+(y-1.36)*.9,z,w*.8,h*.9,paint);part.name="runtime_panel_pattern";return part}
   decal(outer,.294,.57,.442,.188,.055,(g,h)=>{g.fillStyle='#3199b4';g.strokeStyle='#3199b4';g.lineWidth=12;g.beginPath();g.arc(160,142,120,-1.2,1.2,true);g.stroke();g.font='bold 248px Arial';g.fillText('Salvum',55,211,940);g.font='bold 83px Arial';g.fillText('Energy Saving',280,285,720)})
  decal(outer,-.346,1.063,.442,.072,.038,(g,h)=>{g.fillStyle='#f6f4eb';g.fillRect(0,0,1024,h);g.strokeStyle='#244b91';g.lineWidth=28;g.strokeRect(14,14,996,h-28);g.fillStyle='#21498a';g.font='bold 111px Arial';g.fillText('⚠ CAUTION',45,145);g.font='65px Arial';g.fillText('Wear cryo-gloves to prevent frostbite',45,260,940);g.fillText('Install padlock here for best security',45,365,940)})
  panelDecal(outer,-.155,1.250,.473,.023,.023,(g,h)=>{g.fillStyle='#101d2a';for(let r=0;r<5;r++)for(let c=0;c<5;c++){if((r===0||r===4)&&(c===0||c===4))continue;g.beginPath();g.arc(220+c*145,220+r*145,36,0,Math.PI*2);g.fill()}})
+ // Presentation-only controller/lock prominence: keep all face texture,
+ // fascia, grip, pivot, key and buckle in one registered assembly on the
+ // existing outer-door hinge. Anchor the left edge to avoid overhang.
+ const controllerNames=/^outer_(curved_fascia|fascia_lip|triangular_locking_pull|handle_pivot_disc|handle_pivot_inset|handle_key_mount|key_cylinder|keyway|padlock_buckle)(?:_|$)/;
+ const controllerRuntime=new Set(['runtime_panel_outer_bezel','recessed controller bezel','controller face — advisory reading only','runtime_panel_pattern']);
+ const controllerParts=outer.children.filter(o=>o.isMesh&&(controllerNames.test(o.name)||controllerRuntime.has(o.name)));
+ if(controllerParts.length<9||!controllerParts.some(o=>o.name.startsWith('outer_triangular_locking_pull'))||!controllerParts.some(o=>o.name==='controller face — advisory reading only'))throw Error('Controller/lock assembly incomplete');
+ const panelAssembly=new T.Group();panelAssembly.name='Virtual controller and lock — presentation scaled 15 percent';
+ f.add(panelAssembly);panelAssembly.position.set(-.48,1.225,.47);outer.attach(panelAssembly);
+ controllerParts.forEach(o=>panelAssembly.attach(o));panelAssembly.scale.set(1.15,1.15,1);
  const rack=new T.Group();f.add(rack)
  rack.position.set(-.294,.844,-.032)
  const metal=new T.MeshStandardMaterial({color:0xd0d2d4,metalness:.40,roughness:.42}),shade=new T.MeshStandardMaterial({color:0x75818a,metalness:.54,roughness:.42})
@@ -180,7 +190,7 @@ function decorateSculta(f,refresh){
   if(opened&&slot===1){pulled=!pulled;animateDoors(snap,onDone)}return doorState();
  }
  function resetDoors(snap,onDone){opened=false;slot=-1;pulled=false;animateDoors(snap,onDone);return doorState()}
- return {group:f,setAdvisory,movableRoots:[...joints,rack],doorState,toggleDoor,selectInner,slideRack,resetDoors,stopDoors:()=>cancelAnimationFrame(anim)}
+ return {group:f,setAdvisory,movableRoots:[...joints,rack,panelAssembly],doorState,toggleDoor,selectInner,slideRack,resetDoors,stopDoors:()=>cancelAnimationFrame(anim)}
 }
 // Static closed-door webapp model: batch opaque surfaces without changing geometry,
 // source textures, transforms, or independent click targets.
