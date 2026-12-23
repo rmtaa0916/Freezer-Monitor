@@ -410,6 +410,7 @@ def watch(config):
         from ha_hls_reuse import WorkingLinkLease
         lease = WorkingLinkLease(fresh_hls_url, capture_hls_jpeg, stop_hls_stream,
                                  cold_policy=os.getenv("FREEZER_HLS_COLD_POLICY","baseline"),
+                                 warm_policy=os.getenv("FREEZER_HLS_WARM_POLICY","baseline"),
                                  cancelled=lambda:stop_requested)
         def request_shutdown(*_):
             nonlocal stop_requested
@@ -418,6 +419,8 @@ def watch(config):
         signal.signal(signal.SIGINT, request_shutdown)
         print(f"HA_HLS_REUSE_ENABLED max_age_seconds={lease.max_age} max_reuses={lease.max_reuses}",flush=True)
         print(f"HA_HLS_COLD_POLICY={lease.cold_policy} max_gets={lease.cold_gets} cooldown_seconds={lease.cooldown}",flush=True)
+        if lease.warm_policy!="baseline":
+            print(f"HA_HLS_WARM_POLICY={lease.warm_policy} max_age_seconds={lease.max_age} max_reuses={lease.max_reuses}",flush=True)
     try:
         while not stop_requested:
             cycle_deadline=time.monotonic()+(INTERVAL-time.time()%INTERVAL)
@@ -442,7 +445,7 @@ def watch(config):
                         "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
                         "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT", "HA_HLS_CAPTURE_FAILED",
                         "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
-                        "HA_FRAME_UNCHANGED", "HA_HLS_RETRY_DEFERRED",
+                        "HA_FRAME_UNCHANGED", "HA_HLS_RETRY_DEFERRED", "HA_HLS_LEASE_EXPIRED", "HA_HLS_VENDOR_EXPIRY_INVALID",
                         "CONFIG_DIRECTORY_PERMISSIONS_INVALID",
                         "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_FRAME_STALE", "HA_SHADOW_FRAME_READ_FAILED"} else type(exc).__name__
                     print("HA_SHADOW_SAMPLE_FAILED reason=" + label, flush=True)
@@ -461,6 +464,14 @@ def watch(config):
                 time.sleep(max(1, INTERVAL - (int(now) % INTERVAL)))
                 continue
             while not stop_requested and time.time() < wait_until:
+                if lease.warm_policy=="bounded_fifth":
+                    try:
+                        if lease.close_if_expired():
+                            print("HA_HLS_IDLE_EXPIRY_STOP_CONFIRMED",flush=True)
+                    except (OSError,ValueError):
+                        # Pending ownership remains set; next scheduled cycle
+                        # retries STOP before issuing any replacement START.
+                        print("HA_HLS_IDLE_STOP_FAILED",flush=True)
                 time.sleep(min(1,max(0,wait_until-time.time())))
 
     finally:
@@ -488,7 +499,7 @@ def main():
             "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
             "HA_HLS_CONFIG_PERMISSIONS_INVALID", "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT",
             "HA_HLS_CAPTURE_FAILED", "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED",
-            "FFMPEG_UNAVAILABLE", "HA_FRAME_UNCHANGED"} else type(exc).__name__
+            "FFMPEG_UNAVAILABLE", "HA_FRAME_UNCHANGED", "HA_HLS_WARM_POLICY_INVALID"} else type(exc).__name__
         print("HA_SHADOW_WORKER_FAILED reason=" + safe)
         return 1
     return 0
