@@ -37,9 +37,21 @@ root.innerHTML = `
     <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
     <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA reference <span>•</span> Illustrative laboratory layout</p></div>
     <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
-    <div class="cw-hotspots" aria-label="Monitoring actions"></div>
+    <div class="cw-hotspots" aria-hidden="true"></div>
     <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
       <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
+      <div class="cw-equipment-dock" aria-label="Equipment actions">
+        <button type="button" class="cw-equipment-action" data-hotspot="display">Temperature history</button>
+        <button type="button" class="cw-equipment-action" data-hotspot="camera">View camera</button>
+      </div>
+      <div class="cw-virtual-door-controls" aria-label="Virtual freezer doors" hidden>
+        <span class="cw-virtual-caption">Virtual model controls · not physical device controls</span>
+        <button type="button" id="cw-virtual-door" aria-expanded="false">Open freezer</button>
+        <label id="cw-virtual-inner-wrap" hidden>Inner compartment
+          <select id="cw-virtual-inner"><option value="-1">All closed</option><option value="0">Compartment 1 (top)</option><option value="1">Compartment 2</option><option value="2">Compartment 3</option><option value="3">Compartment 4 (bottom)</option></select>
+        </label>
+        <button type="button" id="cw-virtual-rack" hidden>Slide rack</button>
+      </div>
       <div class="cw-panel-content" id="cw-panel-content"></div>
     </aside>
     <div class="cw-readout" aria-label="Current monitoring reading"><span class="cw-readout-label">TEMPERATURE <i>CAMERA ADVISORY</i></span><strong id="cw-value">—</strong><span id="cw-reading-state">Waiting for data</span><small id="cw-reading-time">No current reading</small><div class="cw-live-facts"><div><span>Last check</span><b id="cw-check-age">—</b></div><div><span>Image delay</span><b id="cw-image-delay">—</b></div></div><small>Sign inferred from freezer context</small></div>
@@ -212,7 +224,7 @@ function queueScultaModel(){
   });
 }
 function disposeSculta(model){
- model.group.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){m?.map?.dispose();m?.dispose()}}});
+ model.stopDoors?.();model.group.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){m?.map?.dispose();m?.dispose()}}});
 }
 function tryCommitSculta(){
  if(!pendingSculta||disposed||recoveryExhausted||root.dataset.renderer!=='ready'||!freezer)return;
@@ -227,7 +239,7 @@ function tryCommitSculta(){
    scene.remove(model.group);scene.add(old);disposeSculta(model);root.dataset.model='legacy-fallback';
    console.warn('Sculta model action surfaces invalid',error?.name||'Error');return;
  }
- freezer=model.group;scultaModel=model;
+ freezer=model.group;scultaModel=model;updateVirtualDoorControls();
  solidMeshes.length=0;model.group.traverse(o=>{if(o.isMesh&&o.visible)solidMeshes.push(o)});
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
  old.traverse(o=>{if(o.isMesh)o.geometry?.dispose()});root.dataset.model='sculta-v17';root.dataset.modelMeshes=String(model.stats.after);root.dataset.modelPreviousMeshes=String(model.stats.before);
@@ -457,35 +469,26 @@ function onPointerUp(event) {
   if (selected) showHotspot(selected);
 }
 
-function positionHotspots() {
-  if (!camera || !freezer) return;
-  const rect = canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
-  const hudRects = ['.cw-topbar', '.cw-scene-title', '.cw-panel', '.cw-readout', '.cw-instrument-label', '.cw-axis-label', '.cw-workspaces', '.cw-view-controls', '.cw-orbit-hint']
-    .map(selector => root.querySelector(selector))
-    .filter(element => element && !element.hidden && getComputedStyle(element).display !== 'none')
-    .map(element => { const box = element.getBoundingClientRect(); return { left: box.left - rect.left, top: box.top - rect.top, right: box.right - rect.left, bottom: box.bottom - rect.top }; })
-    .filter(box => box.right > box.left && box.bottom > box.top);
-  const placed = [];
-  for (const spec of hotspotSpecs) {
-    const marker = hotspotObjects.get(spec.id); if(!marker)continue;const world = marker.getWorldPosition(new THREE.Vector3());
-    const screen = world.clone().project(camera); const x = (screen.x + 1) * .5 * rect.width; const y = (-screen.y + 1) * .5 * rect.height;
-    let visible = screen.z > -1 && screen.z < 1 && x > 10 && x < rect.width - 10 && y > 10 && y < rect.height - 10;
-    if (visible) {
-      const direction = world.clone().sub(camera.position).normalize(); hotspotOcclusionRaycaster.set(camera.position, direction); hotspotOcclusionRaycaster.far = camera.position.distanceTo(world) - .08;
-      visible = !hotspotOcclusionRaycaster.intersectObjects(selectableObjects,false).some(hit=>hit.object.userData.hotspot!==spec.id);
-    }
-    let label = hotspotLabels.get(spec.id);
-    if (!label) { label = document.createElement('button'); label.type = 'button'; label.className = 'cw-hotspot'; label.dataset.hotspot = spec.id; label.textContent = spec.label; label.addEventListener('click', () => showHotspot(spec.id)); $('.cw-hotspots').append(label); hotspotLabels.set(spec.id, label); }
-    label.hidden = !visible;
-    if (!visible) continue;
-    const width = label.offsetWidth, height = label.offsetHeight;
-    const position = chooseHotspotPosition({ x, y, width, height, stageWidth: rect.width, stageHeight: rect.height, rightSide: x < rect.width * .6, hudRects, placed });
-    if (!position) { label.hidden = true; continue; }
-    const [left, top] = position; label.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-    placed.push({ left, top, right: left + width, bottom: top + height });
-  }
+// Equipment actions are docked beside the panel, never projected over model geometry.
+function positionHotspots() {}
+function updateVirtualDoorControls(){
+ const dock=$('.cw-virtual-door-controls');
+ if(!dock)return;
+ dock.hidden=!scultaModel;
+ if(!scultaModel)return;
+ const state=scultaModel.doorState();
+ const outer=$('#cw-virtual-door');
+ outer.textContent=state.opened?'Close freezer':'Open freezer';outer.setAttribute('aria-expanded',String(state.opened));
+ $('#cw-virtual-inner-wrap').hidden=!state.opened;$('#cw-virtual-inner').value=String(state.slot);
+ const rack=$('#cw-virtual-rack');rack.hidden=!state.opened||state.slot!==1;rack.textContent=state.pulled?'Return rack':'Slide rack';
+ root.dataset.virtualDoor=state.opened?'open':'closed';root.dataset.virtualInner=String(state.slot);root.dataset.virtualRack=state.pulled?'out':'in';
 }
-
+function refitVirtualAppliance(){
+ if(!scultaModel||!freezer||!renderer||disposed)return;
+ freezer.updateMatrixWorld(true);
+ equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(o=>new THREE.Box3().setFromObject(o));
+ renderer.shadowMap.needsUpdate=quality.shadows;onResize();invalidate();
+}
 function showHotspot(id) {
   const spec = hotspotSpecs.find(item => item.id === id); if (!spec) return;
   // Camera selection exposes evidence directly, without orbiting away from the selected object.
@@ -748,6 +751,10 @@ function use2d() { renderMetrics.pause();if(animation){animation.kill();animatio
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
+  root.querySelectorAll('.cw-equipment-dock [data-hotspot]').forEach(b=>b.addEventListener('click',()=>showHotspot(b.dataset.hotspot)));
+  $('#cw-virtual-door').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.toggleDoor(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
+  $('#cw-virtual-inner').addEventListener('change',e=>{if(!scultaModel)return;scultaModel.selectInner(Number(e.currentTarget.value),reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
+  $('#cw-virtual-rack').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.slideRack(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
   $('#cw-refresh').addEventListener('click',()=>document.getElementById('refresh')?.click());
   $('#cw-2d').addEventListener('click', () => document.body.classList.contains('cw-2d-mode') ? returnSpatial() : use2d());

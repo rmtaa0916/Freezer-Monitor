@@ -143,8 +143,8 @@ function decorateSculta(f,refresh){
  const fixedwire=new T.CatmullRomCurve3([[.375,.105,-.50],[.24,.05,-.50],[.11,.08,-.50],[.04,.33,-.50],[.055,.65,-.50],[.13,.86,-.50],[.19,1.17,-.50],[.175,1.30,-.50],[.122,1.28,-.50],[.139,1.19,-.50],[.21,.95,-.50],[.20,.76,-.50],[.135,.385,-.50]].map(v=>new T.Vector3(...v)))
  const wire=new T.Mesh(new T.TubeGeometry(fixedwire,42,.004,6,false),wiremat);wire.name='rear_photo_cord';f.add(wire)
  record('haier.rear_detail',{source:'J-61653-007 2021 sibling photo',slots:198,serialSpecific:false})
- const cable=new T.Mesh(new T.BufferGeometry(),wiremat);f.add(cable)
- function doorCable(){const end=f.worldToLocal(joints[0].localToWorld(new T.Vector3(-.025,.445,-.085)));const start=new T.Vector3(.46,.44,.33);const mid=start.clone().lerp(end,.5);mid.y-=.037;const curve=new T.CatmullRomCurve3([start,mid,end]);cable.geometry.dispose();cable.geometry=new T.TubeGeometry(curve,8,.004,5,false)}
+ const cable=new T.Mesh(new T.BufferGeometry(),wiremat);cable.name='virtual door harness';f.add(cable)
+ function doorCable(){f.updateMatrixWorld(true);const end=f.worldToLocal(joints[0].localToWorld(new T.Vector3(-.025,.445,-.085)));const start=new T.Vector3(.46,.44,.33);const mid=start.clone().lerp(end,.5);mid.y-=.037;const curve=new T.CatmullRomCurve3([start,mid,end]);cable.geometry.dispose();cable.geometry=new T.TubeGeometry(curve,8,.004,5,false)}
  doorCable()
 
  let last=null
@@ -153,16 +153,44 @@ function decorateSculta(f,refresh){
    if(value!==last){last=value;segScreen(761,60,113,52,value);tex.needsUpdate=true;refresh()}
    return value
  }
- return {group:f,setAdvisory}
+ let opened=false,slot=-1,pulled=false,anim=0;
+ function doorState(){return {opened,slot,pulled}}
+ function animateDoors(snap=false,onDone=()=>{}){
+  cancelAnimationFrame(anim);
+  const from=joints.map(o=>o.rotation.y),start=rack.position.z,ts=performance.now();
+  const dest=[opened?2.04:0,...[0,1,2,3].map(i=>i===slot?1.52:0)];
+  function tick(t){
+   const u=snap?1:Math.min(1,(t-ts)/475),v=u*u*(3-2*u);
+   joints.forEach((o,i)=>o.rotation.y=u===1?dest[i]:from[i]+(dest[i]-from[i])*v);
+   const rackTarget=pulled?.42:-.032;rack.position.z=u===1?rackTarget:start+(rackTarget-start)*v;
+   doorCable();refresh();
+   if(u<1)anim=requestAnimationFrame(tick);else{anim=0;onDone()}
+  }
+  tick(ts);
+ }
+ function toggleDoor(snap,onDone){
+  if(slot!==-1){slot=-1;pulled=false;animateDoors(true)}
+  opened=!opened;animateDoors(snap,onDone);return doorState();
+ }
+ function selectInner(next,snap,onDone){
+  if(!opened||!Number.isInteger(next)||next< -1||next>3)return doorState();
+  pulled=false;rack.position.z=-.032;slot=next;animateDoors(snap,onDone);return doorState();
+ }
+ function slideRack(snap,onDone){
+  if(opened&&slot===1){pulled=!pulled;animateDoors(snap,onDone)}return doorState();
+ }
+ function resetDoors(snap,onDone){opened=false;slot=-1;pulled=false;animateDoors(snap,onDone);return doorState()}
+ return {group:f,setAdvisory,movableRoots:[...joints,rack],doorState,toggleDoor,selectInner,slideRack,resetDoors,stopDoors:()=>cancelAnimationFrame(anim)}
 }
 // Static closed-door webapp model: batch opaque surfaces without changing geometry,
 // source textures, transforms, or independent click targets.
-function batchOpaqueSurfaces(root){
+function batchOpaqueSurfaces(root,movableRoots){
  root.updateMatrixWorld(true);
- const inv=root.matrixWorld.clone().invert(),buckets=new Map(),candidates=[];
+ const movable=new Set(movableRoots),buckets=new Map(),candidates=[];
+ const dynamicRoot=o=>{for(let q=o.parent;q&&q!==root;q=q.parent)if(movable.has(q))return q;return root};
  root.traverse(o=>{if(o.isMesh)candidates.push(o)});
  const isVisible=o=>{for(let p=o;p&&p!==root;p=p.parent)if(!p.visible)return false;return true};
- const protectedNames=new Set(['controller face — advisory reading only','recessed controller bezel','runtime_haier_photo_badge']);
+ const protectedNames=new Set(['controller face — advisory reading only','recessed controller bezel','runtime_haier_photo_badge','virtual door harness']);
  let before=0,hidden=0,merged=0;
  for(const o of candidates){
    if(!isVisible(o)){o.removeFromParent();hidden++;continue}
@@ -171,16 +199,17 @@ function batchOpaqueSurfaces(root){
    const g=o.geometry;
    if(!g?.attributes?.position||g.morphAttributes?.position?.length)continue;
    const sig=Object.keys(g.attributes).sort().map(k=>{const a=g.attributes[k];return k+':'+a.itemSize+':'+a.array?.constructor.name+':'+a.normalized}).join('|');
-   const key=o.material.uuid+'|'+!!g.index+'|'+sig;
+   const owner=dynamicRoot(o);const key=owner.uuid+'|'+o.material.uuid+'|'+!!g.index+'|'+sig;
    if(!buckets.has(key))buckets.set(key,[]);
    buckets.get(key).push(o);
  }
  for(const list of buckets.values()){
    if(list.length<2)continue;
+   const owner=dynamicRoot(list[0]),inv=owner.matrixWorld.clone().invert();
    const clones=list.map(o=>o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)));
    const geometry=mergeGeometries(clones,false);clones.forEach(g=>g.dispose());
    if(!geometry)continue;
-   const mesh=new T.Mesh(geometry,list[0].material);mesh.name='batched static appliance surfaces';root.add(mesh);
+   const mesh=new T.Mesh(geometry,list[0].material);mesh.name='batched static appliance surfaces';owner.add(mesh);
    list.forEach(o=>o.removeFromParent());merged+=list.length-1;
  }
  return {before,after:before-merged,hidden};
@@ -193,6 +222,6 @@ export async function loadScultaAppliance(refresh) {
   if(data.byteLength!==1673704)throw new Error('Embedded model size mismatch');
   const result=await new GLTFLoader().parseAsync(data,'');
   const group=new T.Group();group.name='Sculta V17 photo-referenced appliance';group.add(result.scene);
-  const model=decorateSculta(group,refresh);model.stats=batchOpaqueSurfaces(model.group);model.group.position.y=.055;
+  const model=decorateSculta(group,refresh);model.stats=batchOpaqueSurfaces(model.group,model.movableRoots);model.group.position.y=.055;
   return model;
 }
