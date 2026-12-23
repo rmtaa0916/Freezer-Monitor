@@ -407,13 +407,16 @@ def watch(config):
     if os.getenv("FREEZER_HLS_REUSE") == "1":
         import signal
         from ha_hls_reuse import WorkingLinkLease
-        lease = WorkingLinkLease(fresh_hls_url, capture_hls_jpeg, stop_hls_stream)
+        lease = WorkingLinkLease(fresh_hls_url, capture_hls_jpeg, stop_hls_stream,
+                                 cold_policy=os.getenv("FREEZER_HLS_COLD_POLICY","baseline"),
+                                 cancelled=lambda:stop_requested)
         def request_shutdown(*_):
             nonlocal stop_requested
             stop_requested = True
         signal.signal(signal.SIGTERM, request_shutdown)
         signal.signal(signal.SIGINT, request_shutdown)
         print(f"HA_HLS_REUSE_ENABLED max_age_seconds={lease.max_age} max_reuses={lease.max_reuses}",flush=True)
+        print(f"HA_HLS_COLD_POLICY={lease.cold_policy} max_gets={lease.cold_gets} cooldown_seconds={lease.cooldown}",flush=True)
     try:
         while not stop_requested:
             with trace.cycle():

@@ -13,13 +13,32 @@ MAX_AGE_SECONDS=240
 # 240-second bound. This is not an extension of Xiaomi's link lifetime.
 MAX_REUSES=4
 
+# Explicit isolated trial policies. Default retains the measured four-reuse
+# policy. Each experimental mode changes an identifiable cold-start variable.
+COLD_POLICIES={
+    "baseline": (2,0),
+    "one_get": (1,0),
+    "cooldown10": (2,10),
+    "one_get_cooldown5": (1,5),
+}
+
 
 class WorkingLinkLease:
     def __init__(self, refresh, capture, stop, *, pause=time.sleep, monotonic=time.monotonic,
-                 max_age=MAX_AGE_SECONDS, max_reuses=MAX_REUSES):
+                 max_age=MAX_AGE_SECONDS, max_reuses=MAX_REUSES,
+                 cold_policy="baseline", cancelled=lambda:False):
         self.refresh,self.get_frame,self.stop=refresh,capture,stop
         self.pause,self.monotonic=pause,monotonic
         self.max_age,self.max_reuses=max_age,max_reuses
+        if cold_policy not in COLD_POLICIES:
+            raise ValueError("HA_HLS_COLD_POLICY_INVALID")
+        self.cold_policy=cold_policy
+        self.cold_gets,self.cooldown=COLD_POLICIES[cold_policy]
+        self.cancelled=cancelled
+        self.last_stop_at=None
+        # A trial launched after a confirmed external shutdown waits its
+        # initial cooldown conservatively, without assuming STOP timing.
+        self.first_ready_at=self.monotonic()+self.cooldown
         self.url=None
         self.issued=None
         self.fingerprint=None
@@ -32,9 +51,26 @@ class WorkingLinkLease:
         self.stop_pending=True
         # Failure retains the pending state; later cycles cannot request START.
         self.stop()
+        self.last_stop_at=self.monotonic()
         self.url=self.issued=self.fingerprint=None
         self.reuses=0
         self.stop_pending=False
+
+    def _check_cancelled(self):
+        if self.cancelled():
+            raise InterruptedError("HA_HLS_TRIAL_STOP_REQUESTED")
+
+    def _before_cold_start(self):
+        self._check_cancelled()
+        deadline=self.first_ready_at
+        if self.last_stop_at is not None:
+            deadline=max(deadline,self.last_stop_at+self.cooldown)
+        if self.monotonic()<deadline:
+            with trace.span("cold_wait"):
+                while self.monotonic()<deadline:
+                    self._check_cancelled()
+                    self.pause(min(.5,deadline-self.monotonic()))
+        self._check_cancelled()
 
     def _fingerprint(self,result):
         return hashlib.sha256(result[1]).digest()
@@ -44,6 +80,7 @@ class WorkingLinkLease:
         return result
 
     def capture(self, *, now=None):
+        self._check_cancelled()
         if self.stop_pending:
             self.close()
         if self.url is not None:
@@ -71,18 +108,25 @@ class WorkingLinkLease:
                     if self.reuses>=self.max_reuses or self.monotonic()-self.issued>=self.max_age:
                         self.close()
                     return result
-        # No viable warm link: preserve the existing two-session, two-GET
-        # cold-start retry policy and its waits.
+        # Still at most two distinct cold STARTs per cycle. Apply a fixed
+        # optional cooldown or GET-count trial, not a response-driven change.
         for session_attempt in range(2):
+            self._before_cold_start()
             trace.note("session",session_attempt=session_attempt+1)
-            self.url=self.refresh()
-            self.issued=self.monotonic()
-            self.reuses=0
-            trace.link_issued(self.issued)
             keep=False
+            # START may have taken effect even if the helper times out. Mark
+            # potential ownership before refresh so a failed helper also
+            # requires confirmed STOP before another START.
+            self.stop_pending=True
             try:
+                self.url=self.refresh()
+                self.issued=self.monotonic()
+                self.reuses=0
+                self.stop_pending=False  # the returned URL now tracks ownership
+                trace.link_issued(self.issued)
                 self.pause(5)
-                for stream_attempt in range(2):
+                self._check_cancelled()
+                for stream_attempt in range(self.cold_gets):
                     try:
                         with trace.span("attempt",session_attempt=session_attempt+1,stream_attempt=stream_attempt+1,link_age_ms=trace.link_age_ms()):
                             result=self.get_frame(self.url,now=now)
@@ -92,9 +136,10 @@ class WorkingLinkLease:
                     except ValueError as exc:
                         if str(exc)!="HA_HLS_UPSTREAM_404":
                             raise
-                        if stream_attempt:
+                        if stream_attempt+1>=self.cold_gets:
                             break
                         self.pause(5)
+                        self._check_cancelled()
             finally:
                 if not keep:
                     self.close()

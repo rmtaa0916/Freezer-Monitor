@@ -19,7 +19,7 @@ MAX_EVENTS = 64
 _ACTIVE = contextvars.ContextVar("capture_trace", default=None)
 STAGES = {"cycle", "retry_pending", "link_issue", "hls_get", "hls_body",
           "decode", "jpeg_ready", "stop", "session", "attempt",
-          "upload", "event", "local_processing", "submit", "reuse"}
+          "upload", "event", "local_processing", "submit", "reuse", "cold_wait"}
 KINDS = {"initial_playlist", "variant_playlist", "media_segment", "nested_unknown",
          "master", "media", "playlist_unknown", "transport_stream", "invalid"}
 ERROR_TYPES = {"HTTPError", "URLError", "TimeoutError", "TimeoutExpired",

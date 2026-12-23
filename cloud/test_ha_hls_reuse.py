@@ -96,4 +96,49 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'HA_HLS_STOP_FAILED'):self.get()
         self.assertEqual(len(self.starts),1)
         self.assertTrue(self.lease.stop_pending)
+    def test_one_get_preserves_second_distinct_start(self):
+        self.lease=WorkingLinkLease(self.refresh,self.cap,self.stop,pause=lambda _:None,
+                                    monotonic=lambda:self.t,cold_policy="one_get")
+        self.results=[ValueError('HA_HLS_UPSTREAM_404'), b'a']
+        self.assertEqual(self.get(),b'a')
+        self.assertEqual(self.requests,['signed-secret-1','signed-secret-2'])
+        self.assertEqual(len(self.stops),1)
+
+    def test_cooldown_measured_from_confirmed_stop(self):
+        starts=[];stops=[]
+        def refresh():
+            starts.append(self.t);return self.refresh()
+        def stop():
+            self.advance(3);stops.append(self.t);self.stop()
+        self.lease=WorkingLinkLease(refresh,self.cap,stop,pause=self.advance,
+                                    monotonic=lambda:self.t,cold_policy="cooldown10")
+        self.results=[ValueError('HA_HLS_UPSTREAM_404')]*2+[b'a',b'b']
+        self.assertEqual(self.get(),b'a')
+        self.assertEqual(starts[1]-stops[0],10)
+        last_time=self.t;self.advance(1);self.assertEqual(self.get(),b'b')
+        self.assertEqual(self.t,last_time+1) # no extra warm wait
+
+    def test_shutdown_during_cooldown_never_starts_camera(self):
+        self.lease=WorkingLinkLease(self.refresh,self.cap,self.stop,pause=self.advance,
+                                    monotonic=lambda:self.t,cold_policy="cooldown10",
+                                    cancelled=lambda:self.t>=1003)
+        with self.assertRaises(InterruptedError):self.get()
+        self.assertFalse(self.starts)
+
+    def test_ambiguous_refresh_requires_stop_before_retry(self):
+        def refresh():
+            self.starts.append('ambiguous')
+            raise TimeoutError()
+        self.lease=WorkingLinkLease(refresh,self.cap,self.stop,pause=lambda _:None,
+                                    monotonic=lambda:self.t)
+        self.stop.side_effect=ValueError('HA_HLS_STOP_FAILED')
+        with self.assertRaisesRegex(ValueError,'HA_HLS_STOP_FAILED'):self.get()
+        self.assertTrue(self.lease.stop_pending)
+        with self.assertRaisesRegex(ValueError,'HA_HLS_STOP_FAILED'):self.get()
+        self.assertEqual(len(self.starts),1)
+
+    def test_unrecognized_cold_policy_fails_closed(self):
+        with self.assertRaisesRegex(ValueError,"HA_HLS_COLD_POLICY_INVALID"):
+            WorkingLinkLease(self.refresh,self.cap,self.stop,cold_policy="unknown")
+
 if __name__=='__main__':unittest.main()
