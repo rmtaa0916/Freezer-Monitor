@@ -87,7 +87,7 @@ function triageInstall(){
  const date=t=>Number.isFinite(t)?fmt.format(new Date(t))+' PHT':'Not recorded';
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const key=r=>JSON.stringify([r.time,r.fingerprint??null,r.capture??null,r.visibility??null,r.value??null,r.reason??null,r.clock??null,r.events||[]]);
- const freezerTemperature=v=>Number.isInteger(v)&&v>=0&&v<=99?String(v):'—';
+ const freezerTemperature=v=>Number.isInteger(v)&&v>=0&&v<=99?(v===0?'0':'−'+v)+'°C':'—';
  const readable=r=>r&&r.visibility==='AVAILABLE_ADVISORY'&&Number.isInteger(r.value)&&r.value>=0&&r.value<=99;
  function getState(){try{return window.__coldwatchSpatialGetState?.()||state}catch(e){return state}}
  function action(text,index,cls){const b=node('button',text,cls);b.type='button';b.dataset.cwEvidence=String(index);const r=state.data?.rows?.[index];if(r)buttonRows.set(b,r);return b}
@@ -101,9 +101,9 @@ function triageInstall(){
   const focused=target.contains(document.activeElement)?document.activeElement.dataset.cwEvidence:null;
   target.replaceChildren();
   const header=node('div',undefined,'cw-triage-heading');header.append(node('span','ALERT TRIAGE'),node('strong',model.health,'cw-triage-status'));header.dataset.tone=model.tone;target.append(header);
-  const main=node('div',undefined,'cw-triage-main');const digits=node('div',model.current?freezerTemperature(model.latest.value):'—','cw-triage-digits');digits.setAttribute('aria-label',model.current?'Latest recorded display digits '+freezerTemperature(model.latest.value):'No current reading');main.append(digits);
-  const sub=node('div',undefined,'cw-triage-context');sub.append(node('strong',model.current?'Recorded display digits':'No current reading'),node('span',model.latest?date(model.latest.time):'No check recorded'),node('span',age,'cw-triage-age'),node('span',model.detail|| (model.current?'Sign and unit are not independently verified.':'Waiting for an available reading.')));main.append(sub);target.append(main);
-  const facts=node('div',undefined,'cw-triage-facts');facts.append(line('Configured alert setting',model.threshold===null?'Not available':freezerTemperature(model.threshold)+' or lower'),line('Threshold state',model.thresholdState==='Above alert setting'?'Within configured limit':model.thresholdState));target.append(facts);
+  const main=node('div',undefined,'cw-triage-main');const digits=node('div',model.current?freezerTemperature(model.latest.value):'—','cw-triage-digits');digits.setAttribute('aria-label',model.current?'Latest freezer temperature '+freezerTemperature(model.latest.value):'No current reading');main.append(digits);
+  const sub=node('div',undefined,'cw-triage-context');sub.append(node('strong',model.current?'Freezer temperature':'No current reading'),node('span',model.latest?date(model.latest.time):'No check recorded'),node('span',age,'cw-triage-age'),node('span',model.detail|| (model.current?'Temperature sign inferred; camera OCR reads digits only.':'Waiting for an available reading.')));main.append(sub);target.append(main);
+  const facts=node('div',undefined,'cw-triage-facts');facts.append(line('Configured alert setting',model.threshold===null?'Not available':freezerTemperature(model.threshold)+' or warmer'),line('Threshold state',model.thresholdState==='Above alert setting'?'Within configured limit':model.thresholdState));target.append(facts);
   if(model.latest)target.append(action('Open latest check evidence',model.latestIndex,'cw-triage-action'));
   const relevant=model.relevant;const event=node('div',undefined,'cw-triage-event');event.append(node('span','MOST RELEVANT EVENT / CHECK'));
   if(relevant){const row=model.rows[relevant.index];const b=action(relevant.label,relevant.index,'cw-triage-event-button');b.append(node('small',date(row.time)+(relevant.kind==='recorded'?' · Recorded event':' · Current check')));event.append(b);}
@@ -176,7 +176,7 @@ function triageInstall(){
   const panel=root?.querySelector('#cw-panel-content');
   if(panel){let incidentBox=root.querySelector('#cw-spatial-incidents');if(!incidentBox&&root.dataset.workspace==='alerts'){incidentBox=node('section',undefined,'cw-incidents cw-spatial-incidents');incidentBox.id='cw-spatial-incidents';panel.before(incidentBox);}if(incidentBox){incidentBox.hidden=root.dataset.workspace!=='alerts';if(!incidentBox.hidden)renderIncidents(incidentBox,model);}}
   const isOverview=panel&&(!root.dataset.workspace||root.dataset.workspace==='overview');
-  if(panel&&isOverview){let box=root.querySelector('#cw-spatial-triage');if(!box){box=node('div',undefined,'cw-triage cw-spatial-triage');box.id='cw-spatial-triage';panel.before(box);}box.hidden=false;render(box,model);panel.hidden=true;}
+  if(panel&&isOverview){let box=root.querySelector('#cw-spatial-triage');if(!box){box=node('div',undefined,'cw-triage cw-spatial-triage');box.id='cw-spatial-triage';panel.before(box);}box.hidden=false;render(box,model);panel.hidden=false;}
   else if(panel){const box=root.querySelector('#cw-spatial-triage');if(box)box.hidden=true;panel.hidden=false;}
   const eventRows=model.rows.flatMap((r,index)=>(r.events||[]).map(()=>index)).reverse().slice(0,24);
   [...document.querySelectorAll('#events .event')].forEach((item,i)=>{if(item.dataset.cwTriageBound==='1'||eventRows[i]===undefined)return;item.dataset.cwTriageBound='1';item.append(action('Evidence',eventRows[i],'cw-triage-small'));});
