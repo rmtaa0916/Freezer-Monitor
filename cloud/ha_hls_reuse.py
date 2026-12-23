@@ -18,6 +18,7 @@ MAX_REUSES=4
 COLD_POLICIES={
     "baseline": (2,0),
     "one_get": (1,0),
+    "initial404_cooldown10": (1,0),
     "cooldown10": (2,10),
     "one_get_cooldown5": (1,5),
 }
@@ -36,6 +37,8 @@ class WorkingLinkLease:
         self.cold_gets,self.cooldown=COLD_POLICIES[cold_policy]
         self.cancelled=cancelled
         self.last_stop_at=None
+        self.pending_retry_ready_at=None
+        self.initial_retry_pending=False
         # A trial launched after a confirmed external shutdown waits its
         # initial cooldown conservatively, without assuming STOP timing.
         self.first_ready_at=self.monotonic()+self.cooldown
@@ -52,6 +55,9 @@ class WorkingLinkLease:
         # Failure retains the pending state; later cycles cannot request START.
         self.stop()
         self.last_stop_at=self.monotonic()
+        if self.initial_retry_pending:
+            self.pending_retry_ready_at=self.last_stop_at+10
+            self.initial_retry_pending=False
         self.url=self.issued=self.fingerprint=None
         self.reuses=0
         self.stop_pending=False
@@ -60,17 +66,25 @@ class WorkingLinkLease:
         if self.cancelled():
             raise InterruptedError("HA_HLS_TRIAL_STOP_REQUESTED")
 
-    def _before_cold_start(self):
+    def _before_cold_start(self, *, cycle_deadline=None):
         self._check_cancelled()
         deadline=self.first_ready_at
         if self.last_stop_at is not None:
             deadline=max(deadline,self.last_stop_at+self.cooldown)
+        if self.pending_retry_ready_at is not None:
+            deadline=max(deadline,self.pending_retry_ready_at)
+            # Admission reserve, not a hard timeout: existing I/O timeouts
+            # can exceed a minute. Only the new policy defers its retry.
+            if cycle_deadline is None or max(self.monotonic(),deadline)+25>cycle_deadline:
+                trace.note("cold_wait",outcome="error")
+                raise ValueError("HA_HLS_RETRY_DEFERRED")
         if self.monotonic()<deadline:
             with trace.span("cold_wait"):
                 while self.monotonic()<deadline:
                     self._check_cancelled()
                     self.pause(min(.5,deadline-self.monotonic()))
         self._check_cancelled()
+        self.pending_retry_ready_at=None
 
     def _fingerprint(self,result):
         return hashlib.sha256(result[1]).digest()
@@ -79,7 +93,7 @@ class WorkingLinkLease:
         self.fingerprint=self._fingerprint(result)
         return result
 
-    def capture(self, *, now=None):
+    def capture(self, *, now=None, cycle_deadline=None):
         self._check_cancelled()
         if self.stop_pending:
             self.close()
@@ -111,7 +125,7 @@ class WorkingLinkLease:
         # Still at most two distinct cold STARTs per cycle. Apply a fixed
         # optional cooldown or GET-count trial, not a response-driven change.
         for session_attempt in range(2):
-            self._before_cold_start()
+            self._before_cold_start(cycle_deadline=cycle_deadline)
             trace.note("session",session_attempt=session_attempt+1)
             keep=False
             # START may have taken effect even if the helper times out. Mark
@@ -137,6 +151,9 @@ class WorkingLinkLease:
                         if str(exc)!="HA_HLS_UPSTREAM_404":
                             raise
                         if stream_attempt+1>=self.cold_gets:
+                            if (self.cold_policy=="initial404_cooldown10" and
+                                    getattr(exc,"hls_kind",None)=="initial_playlist"):
+                                self.initial_retry_pending=True
                             break
                         self.pause(5)
                         self._check_cancelled()
