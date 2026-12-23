@@ -49,7 +49,7 @@ def _load():
 
 def choose(image, panel, sessions):
     from segment_reader import read_panel, agree
-    from segment_reflected import reflected_votes
+    from segment_reflected import reflected_votes, leading_digit_structure
     votes = read_panel(panel, sessions)
     direct = agree(votes)
     if direct is not None:
@@ -60,6 +60,12 @@ def choose(image, panel, sessions):
     digits = agree(reflected)
     if any(v is not None and v != digits for v in votes):
         return "conflict", reflected, None
+    # Preserve original model votes in diagnostics. A separate physical
+    # segment check can only veto a reading; it never substitutes a digit.
+    if digits and digits[0] in ("8","9"):
+        structure = leading_digit_structure(image, digits[0])
+        if structure != "consistent":
+            return "structure_" + structure, reflected, None
     return "reflection", reflected, digits
 
 
