@@ -48,6 +48,8 @@ class HlsOpener:
     def open(self, request, timeout):
         self.urls.append(request.full_url)
         body = next(self.responses)
+        if isinstance(body,BaseException):
+            raise body
         return Response(body, "application/vnd.apple.mpegurl" if body.startswith(b"#EXTM3U") else "video/mp2t")
 
 
@@ -60,6 +62,21 @@ class HomeAssistantShadowWorkerTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_hls_404_preserves_request_kind_without_url(self):
+        from urllib.error import HTTPError
+        url="https://sg16.livestreaming.io.mi.com/hlstranscoder/live.m3u8"
+        cases=[
+            ("initial_playlist",[]),
+            ("variant_playlist",[b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nvariant.m3u8\n"]),
+            ("media_segment",[b"#EXTM3U\n#EXTINF:1,\nsegment.ts\n"]),
+        ]
+        for kind, prefix in cases:
+            with self.subTest(kind=kind):
+                opener=HlsOpener(prefix+[HTTPError(url,404,"Not Found",{},None)])
+                with self.assertRaisesRegex(ValueError,"^HA_HLS_UPSTREAM_404$") as caught:
+                    fetch_hls_transport_stream(url,opener=opener)
+                self.assertEqual(caught.exception.hls_kind,kind)
 
     def test_config_is_saved_private_and_read_back(self):
         save_config(self.config, self.path)
