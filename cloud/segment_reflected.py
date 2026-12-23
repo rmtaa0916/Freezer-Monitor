@@ -17,56 +17,6 @@ def orient_patch(patch):
     raise ValueError("REFLECTION_ORIENTATION_INVALID")
 
 
-
-def _narrow_unit_patch(zone, original, lower):
-    """Normalize excess spacing around a narrow, shorter reflected component.
-
-    The two crops retain original pixels and a shared vertical axis. No digit
-    identity is assumed and no OCR vote is used to select the transform.
-    """
-    if os.getenv(ORIENTATION_ENV, "horizontal") != "rot180":
-        return None
-    if len(original) != 3 or len(lower) != 3:
-        return None
-    (x0,y0,w0,h0,_), (u0,v0,s0,t0,_), _ = original
-    if not (30 <= h0 <= 73 and 45 <= t0 <= 73
-            and .16 <= w0/h0 <= .45 and .65 <= h0/t0 <= .85
-            and .50 <= s0/t0 <= 1 and .25*t0 <= u0-x0-w0 <= .65*t0):
-        return None
-
-    # Confirm that lowering the red-excess threshold has expanded the same
-    # three objects rather than changing their identities or joining them.
-    def inside(inner, outer):
-        x,y,w,h,_ = inner
-        u,v,s,t,_ = outer
-        return u <= x and v <= y and x+w <= u+s and y+h <= v+t
-    if not all(inside(a,b) for a,b in zip(original,lower)):
-        return None
-    (x,y,w,h,_), (u,v,s,t,_), (i,j,m,n,_) = lower
-    if not (30 <= h <= 73 and 45 <= t <= 73 and .70 <= h/t <= 1.35
-            and .16 <= w/h <= .45 and .50 <= s/t <= 1
-            and abs((y+h/2)-(v+t/2)) <= .23*max(h,t)
-            and 18 <= u-x-w <= .65*t and 0 <= i-u-s <= .65*t
-            and 10 <= m <= 43 and 4 <= n <= .5*t and m > 1.1*n
-            and abs(j+n/2-v-t/2) < .23*t and i+m < zone.shape[1]):
-        return None
-
-    pad = 9
-    top,bottom = min(y,v)-pad,max(y+h,v+t)+pad
-    if x-pad < 0 or top < 0 or bottom > zone.shape[0]:
-        return None
-    # Keep two nonoverlapping raw-pixel crops; never include the locator dash.
-    tens = zone[top:bottom,u-pad:min(u+s+pad,i)][::-1,::-1].copy()
-    units = zone[top:bottom,x-pad:x+w+pad][::-1,::-1].copy()
-    if tens.size == 0 or units.size == 0:
-        return None
-    background = np.median(zone[:15,:15],axis=(0,1)).astype(np.uint8)
-    out = np.tile(background,(tens.shape[0],tens.shape[1]+3+units.shape[1],1))
-    out[:,:tens.shape[1]] = tens
-    out[:,-units.shape[1]:] = units
-    return out
-
-
 def reflected_crop(image):
     if not isinstance(image, np.ndarray) or image.shape != (360, 640, 3):
         return None
@@ -81,12 +31,6 @@ def reflected_crop(image):
         return sorted(tuple(map(int, row)) for row in stats if row[4] >= 90)
 
     blobs = components(.40)
-    # Select the spacing normalization solely from enrolled geometry, before
-    # inference. All other reflected displays keep the existing crop path.
-    if len(blobs) == 3 and os.getenv(ORIENTATION_ENV, "horizontal") == "rot180":
-        narrow = _narrow_unit_patch(zone, blobs, components(.35))
-        if narrow is not None:
-            return narrow
     if len(blobs) == 2 and blobs[1][3] >= .25 * blobs[0][3]:
         # A low-threshold bridge of LED glare can join the two digits.
         # Require a broad separate dash as independent evidence of optical
@@ -106,18 +50,11 @@ def reflected_crop(image):
         return None
     (x,y,w,h,a), (u,v,s,t,b), (i,j,m,n,c) = blobs
     # In camera order the units are on the left, followed by tens and a dash.
-    # Bounding boxes have integer pixel edges.  A bloomed dash measured
-    # 23x21 misses the 1.1 aspect threshold by just 0.1 pixel.  Allow at most
-    # one pixel of quantization in the enrolled dash size band, retaining
-    # all the independent component, alignment and centerline checks.
-    dash_aspect = (m > 1.1*n or
-                   (20 <= m <= 30 and 18 <= n <= 24
-                    and m >= n and m + 1 > 1.1*n))
     if not (30 <= h <= 73 and 30 <= t <= 73 and .70 <= h/t <= 1.35
             and .16 <= w/h <= 1 and .16 <= s/t <= 1
             and abs((y+h/2)-(v+t/2)) <= .23*max(h,t)
             and -.15*t <= u-x-w <= .65*t and 0 <= i-u-s <= .65*t
-            and 10 <= m <= 43 and 4 <= n <= .5*t and dash_aspect
+            and 10 <= m <= 43 and 4 <= n <= .5*t and m > 1.1*n
             and abs(j+n/2-v-t/2) < .23*t and i+m < zone.shape[1]):
         return None
     pad = round(max(h,t)*.13)
