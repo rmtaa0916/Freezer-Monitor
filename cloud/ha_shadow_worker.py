@@ -189,7 +189,9 @@ def fetch_hls_transport_stream(url, *, opener=HLS_OPENER, max_depth=5):
                            link_age_ms=trace.link_age_ms())
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
-                raise ValueError("HA_HLS_UPSTREAM_404") from None
+                err=ValueError("HA_HLS_UPSTREAM_404")
+                err.hls_kind=requested_kind
+                raise err from None
             raise ValueError("HA_HLS_HTTP_ERROR") from None
         if len(body) > MAX_HLS_BODY:
             raise ValueError("HA_HLS_BODY_TOO_LARGE")
@@ -332,11 +334,12 @@ def inspect_reflection(jpeg):
 
 
 @trace.timed("submit")
-def submit(config, opener=OPENER, now=None, *, lease=None):
+def submit(config, opener=OPENER, now=None, *, lease=None, cycle_deadline=None):
     if lease is None:
         captured, jpeg = fetch_jpeg(now=now, stop=stop_hls_stream)
     else:
-        captured, jpeg = lease.capture(now=now)
+        captured, jpeg = (lease.capture(now=now) if cycle_deadline is None else
+                          lease.capture(now=now,cycle_deadline=cycle_deadline))
     fingerprint = hashlib.sha256(jpeg).hexdigest()[:16]
     if fingerprint == last_success_fingerprint():
         raise ValueError("HA_FRAME_UNCHANGED")
@@ -420,6 +423,7 @@ def watch(config):
         print(f"HA_HLS_COLD_POLICY={lease.cold_policy} max_gets={lease.cold_gets} cooldown_seconds={lease.cooldown}",flush=True)
     try:
         while not stop_requested:
+            cycle_deadline=time.monotonic()+(INTERVAL-time.time()%INTERVAL)
             with trace.cycle():
                 try:
                     from ha_event_notify import retry_pending
@@ -428,7 +432,12 @@ def watch(config):
                 except Exception as exc:
                     print("CW_UPLOAD_EVENT retry_unavailable code="+type(exc).__name__,flush=True)
                 try:
-                    submit(config) if lease is None else submit(config,lease=lease)
+                    if lease is None:
+                        submit(config)
+                    elif lease.cold_policy=="initial404_cooldown10":
+                        submit(config,lease=lease,cycle_deadline=cycle_deadline)
+                    else:
+                        submit(config,lease=lease)
                 except (OSError, ValueError, urllib.error.URLError, TimeoutError) as exc:
                     label = "HTTP_" + str(exc.code) if isinstance(exc, urllib.error.HTTPError) else str(exc) if str(exc) in {
                         "HA_SNAPSHOT_RESPONSE_INVALID", "HA_SNAPSHOT_JPEG_INVALID", "HA_SHADOW_RESPONSE_INVALID",
@@ -436,7 +445,7 @@ def watch(config):
                         "HA_HLS_REFRESH_TIMEOUT", "HA_HLS_REFRESH_FAILED", "HA_HLS_CONFIG_INVALID",
                         "HA_HLS_URL_REJECTED", "HA_HLS_CAPTURE_TIMEOUT", "HA_HLS_CAPTURE_FAILED",
                         "HA_HLS_UPSTREAM_404", "HA_HLS_STOP_FAILED", "HA_HLS_CONFIG_PERMISSIONS_INVALID", "FFMPEG_UNAVAILABLE",
-                        "HA_FRAME_UNCHANGED",
+                        "HA_FRAME_UNCHANGED", "HA_HLS_RETRY_DEFERRED",
                         "CONFIG_DIRECTORY_PERMISSIONS_INVALID",
                         "CONFIG_FILE_PERMISSIONS_INVALID", "HA_SHADOW_FRAME_STALE", "HA_SHADOW_FRAME_READ_FAILED"} else type(exc).__name__
                     print("HA_SHADOW_SAMPLE_FAILED reason=" + label, flush=True)
