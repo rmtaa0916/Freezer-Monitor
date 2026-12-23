@@ -412,6 +412,7 @@ def watch(config):
         lease = WorkingLinkLease(fresh_hls_url, capture_hls_jpeg, stop_hls_stream,
                                  cold_policy=os.getenv("FREEZER_HLS_COLD_POLICY","baseline"),
                                  warm_policy=os.getenv("FREEZER_HLS_WARM_POLICY","baseline"),
+                                 first_get_policy=os.getenv("FREEZER_HLS_FIRST_GET_POLICY","baseline"),
                                  cancelled=lambda:stop_requested)
         def request_shutdown(*_):
             nonlocal stop_requested
@@ -420,6 +421,8 @@ def watch(config):
         signal.signal(signal.SIGINT, request_shutdown)
         print(f"HA_HLS_REUSE_ENABLED max_age_seconds={lease.max_age} max_reuses={lease.max_reuses}",flush=True)
         print(f"HA_HLS_COLD_POLICY={lease.cold_policy} max_gets={lease.cold_gets} cooldown_seconds={lease.cooldown}",flush=True)
+        if lease.first_get_policy!="baseline":
+            print(f"HA_HLS_FIRST_GET_POLICY={lease.first_get_policy}",flush=True)
         if lease.warm_policy!="baseline":
             print(f"HA_HLS_WARM_POLICY={lease.warm_policy} max_age_seconds={lease.max_age} max_reuses={lease.max_reuses}",flush=True)
     try:

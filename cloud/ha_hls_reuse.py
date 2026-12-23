@@ -5,6 +5,7 @@ succeed before any replacement link is requested. Never persist signed URLs.
 """
 import hashlib
 import math
+import secrets
 from dataclasses import dataclass, field
 import time
 import ha_capture_trace as trace
@@ -17,6 +18,7 @@ MAX_REUSES=4
 BOUNDED_FIFTH_MAX_AGE_SECONDS=285
 VENDOR_EXPIRY_MARGIN_SECONDS=10
 WARM_POLICIES={"baseline","bounded_fifth"}
+FIRST_GET_POLICIES={"baseline","paired_5_15"}
 
 
 @dataclass(frozen=True)
@@ -43,7 +45,7 @@ COLD_POLICIES={
 class WorkingLinkLease:
     def __init__(self, refresh, capture, stop, *, pause=time.sleep, monotonic=time.monotonic,
                  max_age=None, max_reuses=None,
-                 cold_policy="baseline", warm_policy="baseline", cancelled=lambda:False):
+                 cold_policy="baseline", warm_policy="baseline", first_get_policy="baseline", cancelled=lambda:False):
         self.refresh,self.get_frame,self.stop=refresh,capture,stop
         self.pause,self.monotonic=pause,monotonic
         if warm_policy not in WARM_POLICIES:
@@ -61,6 +63,12 @@ class WorkingLinkLease:
             raise ValueError("HA_HLS_COLD_POLICY_INVALID")
         self.cold_policy=cold_policy
         self.cold_gets,self.cooldown=COLD_POLICIES[cold_policy]
+        if first_get_policy not in FIRST_GET_POLICIES:
+            raise ValueError("HA_HLS_FIRST_GET_POLICY_INVALID")
+        if first_get_policy != "baseline" and cold_policy != "initial404_cooldown10":
+            raise ValueError("HA_HLS_FIRST_GET_POLICY_REQUIRES_CONTROLLED_COLD")
+        self.first_get_policy=first_get_policy
+        self._next_first_delay=(5+10*secrets.randbelow(2)) if first_get_policy=="paired_5_15" else 5
         self.cancelled=cancelled
         self.last_stop_at=None
         self.pending_retry_ready_at=None
@@ -102,7 +110,8 @@ class WorkingLinkLease:
             deadline=max(deadline,self.pending_retry_ready_at)
             # Admission reserve, not a hard timeout: existing I/O timeouts
             # can exceed a minute. Only the new policy defers its retry.
-            if cycle_deadline is None or max(self.monotonic(),deadline)+25>cycle_deadline:
+            reserve=35 if self.first_get_policy=="paired_5_15" else 25
+            if cycle_deadline is None or max(self.monotonic(),deadline)+reserve>cycle_deadline:
                 trace.note("cold_wait",outcome="error")
                 raise ValueError("HA_HLS_RETRY_DEFERRED")
         if self.monotonic()<deadline:
@@ -175,6 +184,7 @@ class WorkingLinkLease:
                     return result
         # Still at most two distinct cold STARTs per cycle. Apply a fixed
         # optional cooldown or GET-count trial, not a response-driven change.
+        first_delay=None
         for session_attempt in range(2):
             self._before_cold_start(cycle_deadline=cycle_deadline)
             trace.note("session",session_attempt=session_attempt+1)
@@ -197,7 +207,19 @@ class WorkingLinkLease:
                 self.stop_pending=False  # the returned URL now tracks ownership
                 self._trace_issued()
                 self._check_trial_expiry()
-                self.pause(5)
+                if self.first_get_policy=="paired_5_15":
+                    if first_delay is None:
+                        first_delay=self._next_first_delay
+                        self._next_first_delay=20-first_delay
+                    trace.note("cold_ready",session_attempt=session_attempt+1,
+                               ready_delay_ms=first_delay*1000)
+                    ready_at=self.monotonic()+first_delay
+                    while self.monotonic()<ready_at:
+                        self._check_cancelled()
+                        self._check_trial_expiry()
+                        self.pause(min(.5,ready_at-self.monotonic()))
+                else:
+                    self.pause(5)
                 self._check_cancelled()
                 self._check_trial_expiry()
                 for stream_attempt in range(self.cold_gets):

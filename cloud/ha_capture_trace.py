@@ -33,7 +33,7 @@ MAX_READ_RECORDS = 100_000
 _ACTIVE = contextvars.ContextVar("capture_trace", default=None)
 STAGES = {"cycle", "retry_pending", "link_issue", "hls_get", "hls_body",
           "decode", "jpeg_ready", "stop", "session", "attempt",
-          "upload", "event", "local_processing", "submit", "reuse", "cold_wait", "vendor_action"}
+          "upload", "event", "local_processing", "submit", "reuse", "cold_wait", "vendor_action", "cold_ready"}
 KINDS = {"initial_playlist", "variant_playlist", "media_segment", "nested_unknown",
          "master", "media", "playlist_unknown", "transport_stream", "invalid"}
 ERROR_TYPES = {"HTTPError", "URLError", "TimeoutError", "TimeoutExpired",
@@ -114,6 +114,8 @@ def note(stage, **fields):
             elif key in {"error","network_error"} and val in ERROR_TYPES | {"other"}:
                 event[key] = val
             elif key=="outcome" and val in {"start","ok","error"}:
+                event[key]=val
+            elif stage=="cold_ready" and key=="ready_delay_ms" and type(val) is int and val in {5000,15000}:
                 event[key]=val
             elif stage=="vendor_action":
                 if key=="vendor_action" and val in {"start","stop"}:event[key]=val
@@ -211,6 +213,8 @@ def _sanitize_record(record):
             elif key=="vendor_expiry" and _safe_enum(value,{"available","not_exposed"}):
                 item[key]=value
             elif key=="vendor_readiness" and value=="not_exposed":
+                item[key]=value
+            elif e["stage"]=="cold_ready" and key=="ready_delay_ms" and type(value) is int and value in {5000,15000}:
                 item[key]=value
             elif e["stage"]=="vendor_action":
                 if key=="vendor_action" and _safe_enum(value,{"start","stop"}):item[key]=value
