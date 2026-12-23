@@ -67,26 +67,80 @@ def _narrow_unit_patch(zone, original, lower):
     return out
 
 
-def reflected_crop(image):
-    if not isinstance(image, np.ndarray) or image.shape != (360, 640, 3):
+def _leading_probe(red, base, peak, box):
+    """Read-only normalized segment E evidence; never classify an OCR digit.
+
+    The selected leading bounding box is in camera order. Rotate raw R-G
+    pixels by 180 degrees exactly as the enrolled reflection path does.
+    E is lower-left, F upper-left, C lower-right, and B upper-right.
+    """
+    if os.getenv(ORIENTATION_ENV, "horizontal") != "rot180":
+        return {"reason": "ORIENTATION"}
+    x,y,w,h,_ = box
+    span = float(peak-base)
+    if not (span>=36 and 30<=h<=73 and .35<=w/h<=1):
+        return {"reason": "GEOMETRY"}
+    q = np.maximum(red[y:y+h,x:x+w][::-1,::-1].astype(float)-base,0)
+    if q.shape != (h,w):
+        return {"reason": "GEOMETRY"}
+    rx,ry = max(2,round(w*.10)),max(2,round(h*.08))
+    def mean(cx,cy):
+        i,j = round(cx*(w-1)),round(cy*(h-1))
+        return float(q[max(0,j-ry):min(h,j+ry+1),
+                       max(0,i-rx):min(w,i+rx+1)].mean())
+    e,f,c,b = [mean(*pt) for pt in ((.28,.70),(.28,.30),(.86,.70),(.86,.30))]
+    def ratio(num,den):
+        return round(num/den,4) if den>=.25*span else None
+    return {"reason":"MEASURED", "bbox":[x,y,w,h],
+            "e_span":round(e/span,4), "f_span":round(f/span,4),
+            "c_span":round(c/span,4), "b_span":round(b/span,4),
+            "e_over_f":ratio(e,f), "e_over_c":ratio(e,c)}
+
+
+def reflected_crop(image, *, diagnostics=None):
+    def reject(reason):
+        if diagnostics is not None:
+            diagnostics["reason"] = reason
         return None
+    def accepted(patch, leading, crop_path):
+        if diagnostics is not None:
+            diagnostics.update(reason="ALIGNED", crop_path=crop_path)
+            # Diagnostics must never turn a valid crop into a rejection.
+            try:
+                diagnostics["leading_segments"] = _leading_probe(red,base,peak,leading)
+            except Exception:
+                diagnostics["leading_segments"] = {"reason":"PROBE_UNAVAILABLE"}
+        return patch
+    if not isinstance(image, np.ndarray) or image.shape != (360, 640, 3):
+        return reject("GEOMETRY")
     zone = image[230:350, 35:260]
     red = zone[:, :, 2].astype(np.int16) - zone[:, :, 1]
     base, peak = np.percentile(red, [50, 99.8])
+    if diagnostics is not None:
+        diagnostics["red_span"] = round(float(peak-base),2)
     if peak - base < 36:
-        return None
+        return reject("LOW_RED_SPAN")
     def components(fraction):
         mask = (red > base + fraction * (peak - base)).astype(np.uint8)
         stats = cv2.connectedComponentsWithStats(mask, connectivity=8)[2][1:]
-        return sorted(tuple(map(int, row)) for row in stats if row[4] >= 90)
+        found = sorted(tuple(map(int, row)) for row in stats if row[4] >= 90)
+        if diagnostics is not None:
+            key = "components_%d" % round(fraction*100)
+            # Bounded metadata only; no image bytes or arbitrary strings.
+            diagnostics[key] = {"count":len(found), "boxes":[list(q) for q in found[:8]]}
+        return found
 
     blobs = components(.40)
     # Select the spacing normalization solely from enrolled geometry, before
     # inference. All other reflected displays keep the existing crop path.
     if len(blobs) == 3 and os.getenv(ORIENTATION_ENV, "horizontal") == "rot180":
-        narrow = _narrow_unit_patch(zone, blobs, components(.35))
+        lower = components(.35)
+        narrow = _narrow_unit_patch(zone, blobs, lower)
+        if diagnostics is not None:
+            diagnostics["narrow_used"] = narrow is not None
         if narrow is not None:
-            return narrow
+            return accepted(narrow,lower[1],"NARROW_35")
+    crop_path = "DEFAULT_40"
     if len(blobs) == 2 and blobs[1][3] >= .25 * blobs[0][3]:
         # A low-threshold bridge of LED glare can join the two digits.
         # Require a broad separate dash as independent evidence of optical
@@ -102,8 +156,9 @@ def reflected_crop(image):
                 and inside(raised[1], blobs[0])
                 and inside(raised[2], blobs[1])):
             blobs = raised
+            crop_path = "SPLIT_50"
     if len(blobs) != 3:
-        return None
+        return reject("COMPONENT_COUNT")
     (x,y,w,h,a), (u,v,s,t,b), (i,j,m,n,c) = blobs
     # In camera order the units are on the left, followed by tens and a dash.
     # Bounding boxes have integer pixel edges.  A bloomed dash measured
@@ -113,22 +168,37 @@ def reflected_crop(image):
     dash_aspect = (m > 1.1*n or
                    (20 <= m <= 30 and 18 <= n <= 24
                     and m >= n and m + 1 > 1.1*n))
-    if not (30 <= h <= 73 and 30 <= t <= 73 and .70 <= h/t <= 1.35
-            and .16 <= w/h <= 1 and .16 <= s/t <= 1
-            and abs((y+h/2)-(v+t/2)) <= .23*max(h,t)
-            and -.15*t <= u-x-w <= .65*t and 0 <= i-u-s <= .65*t
-            and 10 <= m <= 43 and 4 <= n <= .5*t and dash_aspect
-            and abs(j+n/2-v-t/2) < .23*t and i+m < zone.shape[1]):
-        return None
+    # The original conjunction is unchanged; materialize failed predicates
+    # only for diagnostics. All component dimensions are strictly positive.
+    checks = (
+        ("UNIT_HEIGHT", 30 <= h <= 73),
+        ("TENS_HEIGHT", 30 <= t <= 73),
+        ("HEIGHT_RATIO", .70 <= h/t <= 1.35),
+        ("UNIT_ASPECT", .16 <= w/h <= 1),
+        ("TENS_ASPECT", .16 <= s/t <= 1),
+        ("CENTERLINE", abs((y+h/2)-(v+t/2)) <= .23*max(h,t)),
+        ("DIGIT_GAP", -.15*t <= u-x-w <= .65*t),
+        ("DASH_GAP", 0 <= i-u-s <= .65*t),
+        ("DASH_WIDTH", 10 <= m <= 43),
+        ("DASH_HEIGHT", 4 <= n <= .5*t),
+        ("DASH_ASPECT", dash_aspect),
+        ("DASH_CENTER", abs(j+n/2-v-t/2) < .23*t),
+        ("DASH_RIGHT_BOUNDARY", i+m < zone.shape[1]),
+    )
+    if not all(ok for _,ok in checks):
+        if diagnostics is not None:
+            diagnostics["failed_checks"] = [name for name,ok in checks if not ok]
+        return reject("GEOMETRY_CHECKS")
     pad = round(max(h,t)*.13)
     l, r = x-pad, min(u+s+pad, i)
     top, bottom = min(y,v)-pad, max(y+h,v+t)+pad
     if l < 0 or top < 0 or bottom > zone.shape[0]:
-        return None
+        return reject("PADDING_OUT_OF_BOUNDS")
     try:
-        return orient_patch(zone[top:bottom, l:r])
+        patch = orient_patch(zone[top:bottom, l:r])
     except ValueError:
-        return None
+        return reject("ORIENTATION_INVALID")
+    return accepted(patch,blobs[1],crop_path)
 
 
 
@@ -207,19 +277,24 @@ def reflected_inputs(patch):
     return inputs
 
 
-def reflected_votes(image, sessions):
+def reflected_votes(image, sessions, *, diagnostics=None):
     from segment_reader import infer
-    patch = reflected_crop(image)
+    patch = (reflected_crop(image) if diagnostics is None else
+             reflected_crop(image,diagnostics=diagnostics))
     if patch is None:
         return None
     inputs = reflected_inputs(patch)
     if inputs is None:
+        if diagnostics is not None:
+            diagnostics["inference_reason"] = "PREPROCESS_POLICY_INVALID"
         return None
     # Model order is fixed in segment_reader.load_sessions (CRNN, SVTR).
     # The calibrated 0-vs-8 red-input ambiguity is specific to CRNN.
     # Fix its input once, never select a transform based on agreement.
     if os.getenv(PREPROCESSING_ENV, "baseline") == "detail08_crnn_red_gamma12":
         if len(sessions) != 2:
+            if diagnostics is not None:
+                diagnostics["inference_reason"] = "SESSION_COUNT"
             return None
         gray, red = inputs
         crnn_red = np.clip((red.astype(np.float64) / 255.) ** 1.2 * 255.,

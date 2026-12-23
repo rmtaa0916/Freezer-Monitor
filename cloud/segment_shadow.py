@@ -1,7 +1,9 @@
 """Single-flight staging observer. Nothing is written back to the camera cache."""
 from pathlib import Path
 import hashlib
+import json
 import os
+import re
 import threading
 import time
 
@@ -16,6 +18,15 @@ def enabled():
     allowed=(service==SERVICE or
              (service=="srv-dcl2smafngtc739tu160" and os.getenv("FREEZER_ONNX_STAGING_ENABLED")=="1"))
     return allowed and os.getenv("FREEZER_ONNX_SHADOW","1")=="1"
+
+
+def geometry_diagnostics_enabled(fingerprint):
+    """Development staging only. The production service cannot opt in."""
+    return (os.getenv("RENDER_SERVICE_ID") == "srv-dcl2smafngtc739tu160"
+            and os.getenv("FREEZER_ONNX_STAGING_ENABLED") == "1"
+            and os.getenv("FREEZER_ONNX_GEOMETRY_DIAGNOSTICS") == "1"
+            and isinstance(fingerprint,str)
+            and re.fullmatch(r"[0-9a-f]{16}",fingerprint) is not None)
 
 
 def _decode(raw):
@@ -47,14 +58,20 @@ def _load():
 
 
 
-def choose(image, panel, sessions):
+def choose(image, panel, sessions, *, diagnostics=None):
     from segment_reader import read_panel, agree
     from segment_reflected import reflected_votes, leading_digit_structure
     votes = read_panel(panel, sessions)
     direct = agree(votes)
     if direct is not None:
+        if diagnostics is not None:
+            diagnostics["reflection"] = {"reason":"DIRECT_PRIORITY"}
         return "direct", votes, direct
-    reflected = reflected_votes(image, sessions)
+    if diagnostics is None:
+        reflected = reflected_votes(image, sessions)
+    else:
+        reflected = reflected_votes(image,sessions,
+                                    diagnostics=diagnostics.setdefault("reflection",{}))
     if reflected is None:
         return "direct", votes, None
     digits = agree(reflected)
@@ -84,16 +101,28 @@ def _observe(jpeg, fingerprint):
         phase = "decode"
         image = _decode(jpeg)
         phase = "align"
-        result = rectify(image, reference)
+        diagnostics = {"direct":{}} if geometry_diagnostics_enabled(fingerprint) else None
+        result = (rectify(image, reference) if diagnostics is None else
+                  rectify(image,reference,diagnostics=diagnostics["direct"]))
         panel = result[0] if isinstance(result, tuple) else result
         phase = "infer"
-        source, votes, digits = choose(image, panel, sessions)
+        source, votes, digits = (choose(image,panel,sessions) if diagnostics is None else
+                                 choose(image,panel,sessions,diagnostics=diagnostics))
         status = "candidate" if digits else "reject"
         if panel is None and source == "direct":
             status = "unaligned"
         print("ONNX_SHADOW status=%s source=%s votes=%s digits=%s fingerprint=%s ms=%d validated=false" %
               (status, source, "/".join(v or "?" for v in votes), digits or "?", fingerprint,
                (time.monotonic() - start) * 1000), flush=True)
+        if diagnostics is not None:
+            # Only our bounded, enumerated geometry metadata and validated
+            # short frame fingerprint. Never log pixels, URLs or tokens.
+            try:
+                print("ONNX_GEOMETRY " + json.dumps(
+                    {"fingerprint":fingerprint,**diagnostics},separators=(",",":"),
+                    allow_nan=False),flush=True)
+            except (TypeError,ValueError):
+                pass
     except Exception as exc:
         print("ONNX_SHADOW unavailable phase=%s code=%s" % (phase, type(exc).__name__), flush=True)
     finally:

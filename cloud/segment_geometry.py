@@ -7,11 +7,13 @@ QUAD=(SCREEN-[84,367])/[902,507]*[640,360]
 PATCH=(420,217,505,282)
 
 
-def rectify(frame, reference):
+def rectify(frame, reference, *, diagnostics=None):
     """Register the LCD bezel, then warp its display window to a fixed plane."""
     if (not isinstance(frame,np.ndarray) or not isinstance(reference,np.ndarray)
             or frame.shape!=(360,640,3) or reference.shape!=frame.shape
             or frame.dtype!=np.uint8 or reference.dtype!=np.uint8):
+        if diagnostics is not None:
+            diagnostics['reason'] = 'GEOMETRY'
         return None,'GEOMETRY'
     x,y,X,Y=PATCH
     ref=cv2.cvtColor(reference,cv2.COLOR_BGR2GRAY)[y:Y,x:X]
@@ -28,8 +30,14 @@ def rectify(frame, reference):
         _,score,_,origin=cv2.minMaxLoc(scores)
         if best is None or score>best[0]:best=(score,scale,origin,templ.shape[:2])
     score,scale,(ox,oy),(th,tw)=best
-    if (score<.94 or ox==0 or oy==0 or
-            ox>=neighborhood.shape[1]-tw or oy>=neighborhood.shape[0]-th):
+    boundary = (ox==0 or oy==0 or ox>=neighborhood.shape[1]-tw
+                or oy>=neighborhood.shape[0]-th)
+    if diagnostics is not None:
+        diagnostics.update(score=round(float(score),4), scale=float(scale),
+                           origin=[int(ox),int(oy)], boundary=bool(boundary),
+                           reason=('BEZEL_SCORE' if score<.94 else
+                                   'BEZEL_BOUNDARY' if boundary else 'ALIGNED'))
+    if score<.94 or boundary:
         return None,'BEZEL_UNCERTAIN'
     quad=((QUAD-[x,y])*scale+[x-32+ox,y-25+oy]).astype(np.float32)
     matrix=cv2.getPerspectiveTransform(quad,np.float32([[0,0],[139,0],[139,79],[0,79]]))
