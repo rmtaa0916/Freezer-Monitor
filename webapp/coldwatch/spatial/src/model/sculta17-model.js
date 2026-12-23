@@ -221,6 +221,17 @@ export async function loadScultaAppliance(refresh) {
   const data=await response.arrayBuffer();
   if(data.byteLength!==1673704)throw new Error('Embedded model size mismatch');
   const result=await new GLTFLoader().parseAsync(data,'');
+  // Reference geometry and phototextures remain immutable. Bring back the
+  // warmer enamel and satin blue material character of the prior dashboard.
+  const palette={white:{color:'#f1f2ed',roughness:.39,metalness:.04},
+    navy:{color:'#193c65',roughness:.36,metalness:.07},
+    navy_light:{color:'#24517b',roughness:.48,metalness:.05},
+    louver:{color:'#26466a',roughness:.53,metalness:.04}};
+  const tuned=new Set();
+  result.scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
+    const q=palette[m?.name];if(!q||m.map||!m.isMeshStandardMaterial||tuned.has(m))continue;
+    m.color.set(q.color);m.roughness=q.roughness;m.metalness=q.metalness;tuned.add(m);
+  }});
   const group=new T.Group();group.name='Sculta V17 photo-referenced appliance';group.add(result.scene);
   const model=decorateSculta(group,refresh);model.stats=batchOpaqueSurfaces(model.group,model.movableRoots);model.group.position.y=.055;
   return model;

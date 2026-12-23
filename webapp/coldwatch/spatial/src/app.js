@@ -250,7 +250,19 @@ function disposeSculta(model){
 function tryCommitSculta(){
  if(!pendingSculta||disposed||recoveryExhausted||root.dataset.renderer!=='ready'||!freezer)return;
  const model=pendingSculta;pendingSculta=null;const old=freezer;
- model.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=quality.shadows}});
+ // Cap the real shadow pass to the largest opaque surfaces, rather than
+ // shadowing hundreds of detail meshes. Geometry and motion remain unchanged.
+ const shadowCandidates=[];
+ model.group.updateMatrixWorld(true);
+ model.group.traverse(o=>{if(!o.isMesh)return;
+  o.castShadow=false;o.receiveShadow=quality.shadows;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  if(mats.some(m=>!m||m.transparent||m.map))return;
+  const v=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  const area=v.x*v.y+v.y*v.z+v.x*v.z;
+  if(area>.12)shadowCandidates.push({o,area});
+ });
+ shadowCandidates.sort((a,b)=>b.area-a.area).slice(0,12).forEach(({o})=>{o.userData.scultaShadowCaster=true;o.castShadow=quality.shadows});
  scene.add(model.group);scene.remove(old);
  try {
    const actions=registerEquipmentActions(scene);
@@ -397,6 +409,16 @@ function createLabEnvironment(){
  const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;
  const shadow=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});
  plane('freezer floor contact',[1.5,1.35],[0,.057,0],[-Math.PI/2,0,0],shadow);
+ // A single restrained soft directional floor shade grounds the unit on
+ // low-power devices where hardware shadows remain disabled.
+ const shadeCanvas=document.createElement('canvas');shadeCanvas.width=shadeCanvas.height=128;
+ const sh=shadeCanvas.getContext('2d'),sg=sh.createRadialGradient(64,64,6,64,64,64);
+ sg.addColorStop(0,'rgba(28,39,42,.34)');sg.addColorStop(.48,'rgba(28,39,42,.18)');sg.addColorStop(1,'rgba(28,39,42,0)');
+ sh.fillStyle=sg;sh.fillRect(0,0,128,128);
+ const shadeTexture=new THREE.CanvasTexture(shadeCanvas);shadeTexture.colorSpace=THREE.SRGBColorSpace;
+ const shade=plane('Sculta soft directional floor shade',[1.85,1.48],[.37,.058,-.28],[-Math.PI/2,0,0],
+   new THREE.MeshBasicMaterial({map:shadeTexture,transparent:true,depthWrite:false}));
+ shade.visible=!quality.shadows;
  plane('camera floor contact',[.73,.73],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
  return room;
 }
@@ -411,7 +433,7 @@ function createScene() {
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.10;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
   const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 2.0); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; scene.add(key);
+  const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; key.shadow.normalBias = .018; scene.add(key);
   rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
   gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   createLabEnvironment();
@@ -440,7 +462,11 @@ function onResize() {
   const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
   camera.position.set(...pose.position); camera.fov = pose.fov; camera.updateProjectionMatrix();
   controls.target.set(...pose.target); controls.maxDistance = Math.max(10, pose.distance * 1.5); controls.update();
-  const next=chooseQuality({width:w,height:h});quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
+  const next=chooseQuality({width:w,height:h});quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;
+  const shade=scene.getObjectByName('Sculta soft directional floor shade');if(shade)shade.visible=!quality.shadows;
+  if(scultaModel)scultaModel.group.traverse(o=>{if(o.isMesh){o.castShadow=quality.shadows&&!!o.userData.scultaShadowCaster;o.receiveShadow=quality.shadows}});
+  scene.children.filter(o=>o.isDirectionalLight).forEach(o=>o.castShadow=quality.shadows);
+  renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
 }
 
 function renderFrame() {

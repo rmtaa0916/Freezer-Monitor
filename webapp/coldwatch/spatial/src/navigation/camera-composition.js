@@ -3,7 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 // Fit the equipment without changing the route's viewing direction or target.
 // Bounds are cached after scene construction; this runs only on navigation/resize.
 export function composeWorkspace(workspace, bounds, aspect, margin = .88) {
-  const fov = workspace.id === 'inspect' ? 33 : workspace.id === 'overview' ? 40 : 38;
+  const fov = workspace.id === 'inspect' ? 33 : workspace.id === 'overview' ? 39 : 38;
   const target = new Vector3(...workspace.target);
   const camera = new PerspectiveCamera(fov, Math.max(.1, aspect), .1, 60);
   camera.position.set(...workspace.position);
