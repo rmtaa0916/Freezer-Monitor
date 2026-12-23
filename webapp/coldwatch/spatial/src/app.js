@@ -32,6 +32,12 @@ equipmentStyle.textContent=`
 #cw-spatial[data-renderer=ready] .cw-scene-title,#cw-spatial[data-renderer=ready] .cw-instrument-label,#cw-spatial[data-renderer=ready] .cw-source-note,#cw-spatial[data-renderer=ready] .cw-orbit-hint{color:#183c48!important;text-shadow:0 1px 2px rgba(255,255,255,.9)}
 #cw-spatial[data-renderer=ready] .cw-scene-title h1,#cw-spatial[data-renderer=ready] .cw-scene-title p,#cw-spatial[data-renderer=ready] .cw-scene-title .cw-eyebrow,#cw-spatial[data-renderer=ready] .cw-instrument-label *{color:#183c48!important}
 #cw-spatial[data-renderer=ready] .cw-scene-title h1 em{color:#22616b!important}
+#cw-spatial #cw-panel-closeup{grid-column:1/-1;min-height:36px}
+#cw-spatial[data-panel-closeup=true] :is(.cw-scene-title,.cw-readout,.cw-instrument-label,.cw-panel-content,.cw-panel-top,.cw-virtual-door-controls,.cw-orbit-hint,.cw-source-note){display:none!important}
+#cw-spatial[data-panel-closeup=true] .cw-equipment-dock>[data-hotspot]{display:none!important}
+#cw-spatial[data-panel-closeup=true] .cw-panel{top:70px!important;bottom:auto!important;right:12px!important;left:auto!important;width:min(225px,calc(100% - 24px))!important;max-height:none!important;min-height:0!important;padding:6px!important;overflow:visible!important}
+#cw-spatial[data-panel-closeup=true] .cw-equipment-dock{display:block!important;padding:0!important}
+#cw-spatial[data-panel-closeup=true] #cw-panel-closeup{width:100%;min-height:44px}
 @media(max-width:760px){#cw-spatial .cw-equipment-dock,#cw-spatial .cw-virtual-door-controls{padding:6px 10px;gap:5px}#cw-spatial .cw-equipment-dock button,#cw-spatial .cw-virtual-door-controls button,#cw-spatial .cw-virtual-door-controls select{min-height:34px;font-size:11px!important}}
 `;document.head.append(equipmentStyle);
 
@@ -64,6 +70,7 @@ root.innerHTML = `
       <div class="cw-equipment-dock" aria-label="Equipment actions">
         <button type="button" class="cw-equipment-action" data-hotspot="display">Temperature history</button>
         <button type="button" class="cw-equipment-action" data-hotspot="camera">View camera</button>
+        <button type="button" class="cw-equipment-action" id="cw-panel-closeup" aria-pressed="false" disabled>Inspect control panel</button>
       </div>
       <div class="cw-virtual-door-controls" aria-label="Virtual freezer doors" hidden>
         <span class="cw-virtual-caption">Virtual model controls · not physical device controls</span>
@@ -93,7 +100,7 @@ const panel = $('.cw-panel-content');
 let dashboard = adaptDashboard();
 let activeWorkspace = 'overview';
 let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
-let scultaModel=null,pendingSculta=null;
+let scultaModel=null,pendingSculta=null,panelCloseup=false;
 let gridLight, rimLight, floorMaterial, platformMaterial;
 let equipmentBounds = [];
 let animation = null;
@@ -441,7 +448,7 @@ function createScene() {
   equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));
   const actions=registerEquipmentActions(scene);selectableObjects.push(...actions.surfaces);for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
   displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 2.8; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
+  controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 1.25; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
   controls.addEventListener('change', invalidate);
   window.addEventListener('resize', onResize, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
@@ -459,9 +466,12 @@ function onResize() {
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
   camera.aspect = Math.max(.1, w / h); camera.updateProjectionMatrix();
   if (animation) { animation.kill(); animation = null; }
-  const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
-  camera.position.set(...pose.position); camera.fov = pose.fov; camera.updateProjectionMatrix();
-  controls.target.set(...pose.target); controls.maxDistance = Math.max(10, pose.distance * 1.5); controls.update();
+  if(panelCloseup){applyPanelCloseupPose();}
+  else{
+   const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
+   camera.position.set(...pose.position); camera.fov = pose.fov; camera.updateProjectionMatrix();
+   controls.target.set(...pose.target); controls.maxDistance = Math.max(10, pose.distance * 1.5); controls.update();
+  }
   const next=chooseQuality({width:w,height:h});quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;
   const shade=scene.getObjectByName('Sculta soft directional floor shade');if(shade)shade.visible=!quality.shadows;
   if(scultaModel)scultaModel.group.traverse(o=>{if(o.isMesh){o.castShadow=quality.shadows&&!!o.userData.scultaShadowCaster;o.receiveShadow=quality.shadows}});
@@ -520,6 +530,7 @@ function onPointerUp(event) {
 function positionHotspots() {}
 function updateVirtualDoorControls(){
  const dock=$('.cw-virtual-door-controls');
+ const focusButton=$('#cw-panel-closeup');if(focusButton)focusButton.disabled=!scultaModel;
  if(!dock)return;
  dock.hidden=!scultaModel;
  if(!scultaModel)return;
@@ -536,6 +547,34 @@ function refitVirtualAppliance(){
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(o=>new THREE.Box3().setFromObject(o));
  renderer.shadowMap.needsUpdate=quality.shadows;onResize();invalidate();
 }
+function applyPanelCloseupPose(){
+ if(!scultaModel||!camera||!controls)return false;
+ const assembly=scultaModel.group.getObjectByName('Virtual controller and lock — presentation scaled 15 percent');
+ const face=scultaModel.group.getObjectByName('controller face — advisory reading only');
+ if(!assembly||!face)return false;
+ scultaModel.group.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(assembly),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+ const normal=new THREE.Vector3(0,0,1).applyQuaternion(face.getWorldQuaternion(new THREE.Quaternion())).normalize();
+ const fov=34,half=Math.tan(fov*Math.PI/360),width=Math.max(size.x,size.z);
+ const distance=Math.max(.52,width/(2*half*Math.max(.15,camera.aspect)*.84),size.y/(2*half*.84));
+ controls.minDistance=.28;controls.maxDistance=Math.max(4,distance*2.5);
+ camera.near=.025;camera.fov=fov;camera.position.copy(center).addScaledVector(normal,distance);
+ controls.target.copy(center);camera.updateProjectionMatrix();controls.update();invalidate();return true;
+}
+function setPanelCloseup(enabled,{reset=true}={}){
+ if(enabled){
+  if(!scultaModel||root.dataset.renderer!=='ready')return;
+  if(animation){animation.kill();animation=null;}
+  panelCloseup=true;root.dataset.panelCloseup='true';
+  if(!applyPanelCloseupPose()){panelCloseup=false;root.dataset.panelCloseup='false';return;}
+ }else{
+  panelCloseup=false;root.dataset.panelCloseup='false';
+  if(camera){camera.near=.1;camera.updateProjectionMatrix();}
+  if(controls){controls.minDistance=1.25;controls.maxDistance=10;}
+ }
+ const button=$('#cw-panel-closeup');if(button){button.textContent=panelCloseup?'Back to freezer view':'Inspect control panel';button.setAttribute('aria-pressed',String(panelCloseup))}
+ if(!enabled&&reset)navigate(activeWorkspace);
+}
 function showHotspot(id) {
   const spec = hotspotSpecs.find(item => item.id === id); if (!spec) return;
   // Camera selection exposes evidence directly, without orbiting away from the selected object.
@@ -546,6 +585,7 @@ function showHotspot(id) {
 
 function navigate(id, options = {}) {
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
+  if(panelCloseup){setPanelCloseup(false,{reset:false});options={...options,noCamera:false};}
   if (animation) animation.kill();
   renderMetrics.pause();
   navigationStartedAt = performance.now();
@@ -794,11 +834,12 @@ function compositionSnapshot() {
 }
 function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();renderer.render(scene,camera);positionHotspots();} }
 
-function use2d() { renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function use2d() { if(panelCloseup)setPanelCloseup(false,{reset:false});renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
   root.querySelectorAll('.cw-equipment-dock [data-hotspot]').forEach(b=>b.addEventListener('click',()=>showHotspot(b.dataset.hotspot)));
+  $('#cw-panel-closeup').addEventListener('click',()=>setPanelCloseup(!panelCloseup));
   $('#cw-virtual-door').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.toggleDoor(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   $('#cw-virtual-inner').addEventListener('change',e=>{if(!scultaModel)return;scultaModel.selectInner(Number(e.currentTarget.value),reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   $('#cw-virtual-rack').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.slideRack(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
@@ -813,8 +854,8 @@ function bindGlobal() {
     switch (button.dataset.cam) {
       case 'left': spherical.theta += .17; break; case 'right': spherical.theta -= .17; break;
       case 'up': spherical.phi = Math.max(.3, spherical.phi - .12); break; case 'down': spherical.phi = Math.min(Math.PI * .48, spherical.phi + .12); break;
-      case 'zoom-in': spherical.radius = Math.max(2.8, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(10, spherical.radius * 1.12); break;
-      case 'reset': navigate(activeWorkspace); return;
+      case 'zoom-in': spherical.radius = Math.max(controls.minDistance, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(controls.maxDistance, spherical.radius * 1.12); break;
+      case 'reset': if(panelCloseup)applyPanelCloseupPose();else navigate(activeWorkspace); return;
     } camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical)); controls.update(); invalidate();
   }));
   canvas.addEventListener('keydown', event => {
