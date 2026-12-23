@@ -9,6 +9,8 @@ import { createRenderMetrics } from './performance/render-metrics.js';
 import { contextRecoveryDecision } from './performance/context-recovery.js';
 import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import { EQUIPMENT_ACTIONS, registerEquipmentActions, pickEquipmentAction } from './hud/equipment-actions.js';
+import { createCryoboxExplorer } from './model/cryobox-explorer.js';
+import { mountSpecimenTemplate } from './inventory/specimen-template-ui.js';
 import { loadScultaAppliance } from './model/sculta17-model.js';
 import './styles.css';
 
@@ -33,6 +35,34 @@ equipmentStyle.textContent=`
 #cw-spatial[data-renderer=ready] .cw-scene-title h1,#cw-spatial[data-renderer=ready] .cw-scene-title p,#cw-spatial[data-renderer=ready] .cw-scene-title .cw-eyebrow,#cw-spatial[data-renderer=ready] .cw-instrument-label *{color:#183c48!important}
 #cw-spatial[data-renderer=ready] .cw-scene-title h1 em{color:#22616b!important}
 @media(max-width:760px){#cw-spatial .cw-equipment-dock,#cw-spatial .cw-virtual-door-controls{padding:6px 10px;gap:5px}#cw-spatial .cw-equipment-dock button,#cw-spatial .cw-virtual-door-controls button,#cw-spatial .cw-virtual-door-controls select{min-height:34px;font-size:11px!important}}
+
+#cw-spatial .cw-cryo-dock{display:flex;flex-wrap:wrap;gap:7px;padding:9px 13px;background:#0b161c;border-bottom:1px solid #52717a}
+#cw-spatial .cw-cryo-dock[hidden],#cw-spatial .cw-cryo-dock [hidden]{display:none!important}
+#cw-spatial .cw-cryo-dock button,#cw-spatial .cw-cryo-dock select,#cw-spatial .cw-cryo-dock input,#cw-spatial .cw-cryo-dock textarea{min-height:36px;border:1px solid #52717a!important;border-radius:6px;background:#17333d!important;color:#f0f7f7!important;font-size:12px!important;padding:7px 9px;max-width:100%;color-scheme:dark}
+#cw-spatial .cw-cryo-dock label{display:flex;flex:1 1 100%;flex-direction:column;gap:4px;color:#d3e6e7;font-size:11px}
+#cw-spatial .cw-cryo-dock #cw-cryo-status{flex-basis:100%;color:#c4dcde;font-size:11px}
+#cw-spatial .cw-cryo-dock #cw-specimen-template{flex-basis:100%;min-width:0}
+#cw-spatial[data-panel-collapsed=true] .cw-panel{display:none!important}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-cryo-dock{display:none!important}
+@media(max-width:760px){#cw-spatial .cw-cryo-dock{padding:6px 10px}.cw-top-meta{gap:6px!important}}
+
+#cw-spatial .cw-specimen-note,#cw-spatial .cw-specimen-status,#cw-spatial .cw-specimen-batch p{font-size:11px;color:#c7dbdd;line-height:1.4;margin:6px 0}
+#cw-spatial #cw-specimen-template h3{font-size:13px;color:#edf8f8;margin:8px 0}
+#cw-spatial .cw-vial-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+#cw-spatial .cw-vial-grid button{min-width:0;min-height:29px;padding:4px 0;border-radius:4px;font-size:10px!important;background:#1d353d!important}
+#cw-spatial .cw-vial-grid button[data-occupied=true]{background:#9a611c!important;color:#fff4d9!important}
+#cw-spatial .cw-vial-grid button[aria-pressed=true]{outline:2px solid #75e2d2;outline-offset:-2px}
+#cw-spatial .cw-specimen-fields{border:1px solid #52717a;border-radius:6px;margin:9px 0;padding:7px;display:grid;gap:6px;min-width:0}
+#cw-spatial .cw-specimen-fields legend{font-size:12px;color:#ecf5f5}
+#cw-spatial .cw-specimen-fields label,#cw-spatial .cw-specimen-batch label{display:flex;gap:3px;font-size:11px;color:#d3e6e7;min-width:0}
+#cw-spatial .cw-specimen-fields input,#cw-spatial .cw-specimen-fields select,#cw-spatial .cw-specimen-batch textarea{width:100%;box-sizing:border-box}
+#cw-spatial .cw-specimen-fields label:has(input[type=checkbox]),#cw-spatial .cw-specimen-batch label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+#cw-spatial .cw-specimen-fields input[type=checkbox],#cw-spatial .cw-specimen-batch input[type=checkbox]{width:auto;min-height:auto}
+#cw-spatial .cw-specimen-batch{border:1px solid #52717a;padding:8px;border-radius:6px;margin-top:8px}
+#cw-spatial .cw-specimen-batch summary{font-size:12px;color:#e9f5f4;cursor:pointer}
+#cw-spatial .cw-specimen-batch button{margin:5px 4px 3px 0}
+#cw-spatial .cw-batch-report li{font-size:10px;color:#c4dcde;overflow-wrap:anywhere}
+#cw-spatial .cw-specimen-fields [hidden]{display:none!important}
 `;document.head.append(equipmentStyle);
 
 
@@ -52,7 +82,7 @@ root.innerHTML = `
       <span class="cw-brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M8.7 3.9l3.3 1.9 3.3-1.9M8.7 20.1l3.3-1.9 3.3 1.9M3.2 10.8l3.3 1.2-1.2 3.3M18.7 8.7l1.2 3.3-3.3 1.2M3.2 13.2l3.3-1.2-1.2-3.3m13.4 6.6 3.3 1.2-1.2 3.3"/></svg></span>
       <span><b>COLDWATCH</b><small>SPATIAL MONITORING</small></span>
     </a>
-    <div class="cw-top-meta"><span class="cw-facility">LUNG CENTER OF THE PHILIPPINES <i></i> BIOREPOSITORY</span><span class="cw-clock" id="cw-clock">— PHT</span><button class="cw-mode-button" id="cw-refresh" type="button">Refresh</button><button class="cw-mode-button" id="cw-2d" type="button">2D MONITOR</button></div>
+    <div class="cw-top-meta"><span class="cw-facility">LUNG CENTER OF THE PHILIPPINES <i></i> BIOREPOSITORY</span><span class="cw-clock" id="cw-clock">— PHT</span><button class="cw-mode-button" id="cw-panel-toggle" type="button" aria-expanded="true">Hide panel</button><button class="cw-mode-button" id="cw-refresh" type="button">Refresh</button><button class="cw-mode-button" id="cw-2d" type="button">2D MONITOR</button></div>
   </header>
   <main class="cw-stage" id="spatial-main" aria-label="Spatial freezer monitoring">
     <canvas class="cw-canvas" aria-label="Interactive three-dimensional visualization of the freezer. Drag to rotate and use pinch or scroll to zoom." tabindex="0"></canvas>
@@ -72,6 +102,16 @@ root.innerHTML = `
           <select id="cw-virtual-inner"><option value="-1">All closed</option><option value="3">Compartment 1 (top)</option><option value="2">Compartment 2</option><option value="1">Compartment 3</option><option value="0">Compartment 4 (bottom)</option></select>
         </label>
         <button type="button" id="cw-virtual-rack" hidden>Slide rack</button>
+      </div>
+      <div class="cw-cryo-dock" hidden>
+        <span class="cw-virtual-caption">IMMUNE cryostorage · model layout illustrative</span>
+        <button type="button" id="cw-cryo-shelf">Explore second shelf</button>
+        <label id="cw-cryo-box-label" hidden>Virtual cryobox<select id="cw-cryo-box"><option value="">Select cryobox</option></select></label>
+        <button type="button" id="cw-cryo-lid" hidden>Lift lid</button>
+        <button type="button" id="cw-cryo-return" hidden>Return box</button>
+        <button type="button" id="cw-cryo-back" hidden>Whole freezer view</button>
+        <span id="cw-cryo-status" role="status"></span>
+        <div id="cw-specimen-template" hidden></div>
       </div>
       <div class="cw-panel-content" id="cw-panel-content"></div>
     </aside>
@@ -94,6 +134,7 @@ let dashboard = adaptDashboard();
 let activeWorkspace = 'overview';
 let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
 let scultaModel=null,pendingSculta=null;
+let cryoExplorer=null,inventoryFocus=null,selectedVirtualSlot=null,specimenTemplateUI=null;
 let gridLight, rimLight, floorMaterial, platformMaterial;
 let equipmentBounds = [];
 let animation = null;
@@ -252,6 +293,10 @@ function tryCommitSculta(){
  const model=pendingSculta;pendingSculta=null;const old=freezer;
  model.group.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=quality.shadows}});
  scene.add(model.group);scene.remove(old);
+ if(window.__SCULTA_IMMUNE_PROTOTYPE__===true){
+  try{cryoExplorer=createCryoboxExplorer(model.group,model.movableRoots[3],window.__SCULTA_IMMUNE_TEMPLATE_CONFIG__||{normal:2,activated:1});initCryoExplorer()}
+  catch(err){console.warn('Virtual cryobox explorer unavailable',err?.name||'Error')}
+ }
  try {
    const actions=registerEquipmentActions(scene);
    selectableObjects.splice(0,selectableObjects.length,...actions.surfaces);
@@ -437,9 +482,12 @@ function onResize() {
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
   camera.aspect = Math.max(.1, w / h); camera.updateProjectionMatrix();
   if (animation) { animation.kill(); animation = null; }
-  const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
-  camera.position.set(...pose.position); camera.fov = pose.fov; camera.updateProjectionMatrix();
-  controls.target.set(...pose.target); controls.maxDistance = Math.max(10, pose.distance * 1.5); controls.update();
+  if(inventoryFocus&&cryoExplorer){applyCryoFocus(inventoryFocus,true)}
+  else{
+    const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
+    camera.near=.1;camera.position.set(...pose.position); camera.fov = pose.fov; camera.updateProjectionMatrix();
+    controls.minDistance=2.8;controls.target.set(...pose.target); controls.maxDistance = Math.max(10, pose.distance * 1.5); controls.update();
+  }
   const next=chooseQuality({width:w,height:h});quality=recoveryQualityApplied?{...next,name:'recovery',pixelRatio:Math.min(next.pixelRatio,1),shadows:false}:next;renderer.setPixelRatio(quality.pixelRatio);renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.needsUpdate=quality.shadows;renderer.setSize(w,h,false);invalidate();
 }
 
@@ -486,6 +534,11 @@ function onPointerUp(event) {
   pointerStart = null; if (!camera || !selectableObjects.length) return; const rect = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
+  if(cryoExplorer&&scultaModel?.doorState().slot===2){
+   const hit=cryoExplorer.pick(raycaster,selectableObjects);
+   if(hit?.kind==='box'){selectCryoBox(hit.index);return}
+   if(hit?.kind==='slot'){selectVirtualSlot(hit.slot);return}
+  }
   const selected = pickEquipmentAction(raycaster,selectableObjects);
   if (selected) showHotspot(selected);
 }
@@ -502,7 +555,67 @@ function updateVirtualDoorControls(){
  outer.textContent=state.opened?'Close freezer':'Open freezer';outer.setAttribute('aria-expanded',String(state.opened));
  $('#cw-virtual-inner-wrap').hidden=!state.opened;$('#cw-virtual-inner').value=String(state.slot);
  const rack=$('#cw-virtual-rack');rack.hidden=!state.opened||state.slot!==1;rack.textContent=state.pulled?'Return rack':'Slide rack';
- root.dataset.virtualDoor=state.opened?'open':'closed';root.dataset.virtualInner=String(state.slot);root.dataset.virtualRack=state.pulled?'out':'in';
+ root.dataset.virtualDoor=state.opened?'open':'closed';root.dataset.virtualInner=String(state.slot);root.dataset.virtualRack=state.pulled?'out':'in';updateCryoControls();
+}
+// Session-local, visual-only shelf and box navigation; no camera/device/inventory writes.
+function initCryoExplorer(){
+ const dock=$('.cw-cryo-dock'),select=$('#cw-cryo-box');
+ if(!dock||!select||!cryoExplorer)return;
+ cryoExplorer.boxes.forEach((box,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=box.label;select.append(o)});
+ dock.hidden=false;
+ specimenTemplateUI=mountSpecimenTemplate($('#cw-specimen-template'),{onSelect:slot=>{selectedVirtualSlot=slot;updateCryoControls()},onChange:entries=>{cryoExplorer?.setOccupancy(entries);invalidate()}});
+ updateCryoControls();
+}
+function updateCryoControls(){
+ if(!cryoExplorer)return;
+ const ready=scultaModel?.doorState().opened&&scultaModel.doorState().slot===2;
+ const selected=cryoExplorer.selectedIndex>=0;
+ $('#cw-cryo-shelf').textContent=ready?'Zoom to second shelf':'Open and zoom to second shelf';
+ $('#cw-cryo-box-label').hidden=!ready;$('#cw-cryo-lid').hidden=!selected;$('#cw-cryo-return').hidden=!selected;
+ $('#cw-cryo-back').hidden=!inventoryFocus;
+ $('#cw-cryo-box').value=selected?String(cryoExplorer.selectedIndex):'';
+ $('#cw-cryo-lid').textContent=cryoExplorer.lidOpen?'Replace lid':'Lift lid';
+ $('#cw-cryo-status').textContent=selected?(cryoExplorer.boxes[cryoExplorer.selectedIndex].label+(selectedVirtualSlot?' • slot '+selectedVirtualSlot:' • 81 virtual slots')):ready?'Select a cryobox (positions illustrative)':'Open for the 3D shelf view';
+ $('#cw-specimen-template').hidden=!selected||!cryoExplorer.lidOpen;
+ if(specimenTemplateUI){
+  specimenTemplateUI.setBox(selected?cryoExplorer.boxes[cryoExplorer.selectedIndex].id:null);
+  if(selected&&cryoExplorer.lidOpen&&selectedVirtualSlot&&specimenTemplateUI.selectedSlot()!==selectedVirtualSlot)specimenTemplateUI.select(selectedVirtualSlot);
+  if(selected)cryoExplorer.setOccupancy(specimenTemplateUI.entries());
+ }
+}
+function applyCryoFocus(kind,snap=false){
+ if(!camera||!controls||!cryoExplorer)return;
+ const target=cryoExplorer.focusPoint(kind),offset=kind==='box'?new THREE.Vector3(-.15,.27,.32):new THREE.Vector3(-.12,.20,1.05);
+ if(animation){animation.kill();animation=null}
+ inventoryFocus=kind;root.dataset.inventoryFocus=kind;
+ camera.near=.02;camera.fov=kind==='box'?40:44;camera.updateProjectionMatrix();
+ controls.minDistance=kind==='box'?.15:.32;controls.maxDistance=4;controls.maxPolarAngle=Math.PI*.52;
+ const pos=target.clone().add(offset);
+ if(snap||reducedMotion.matches){camera.position.copy(pos);controls.target.copy(target);controls.update();invalidate()}
+ else{animation=gsap.timeline({onUpdate:invalidate,onComplete:()=>{animation=null;controls.update();invalidate()}});animation.to(camera.position,{x:pos.x,y:pos.y,z:pos.z,duration:.65,ease:'power2.inOut'},0);animation.to(controls.target,{x:target.x,y:target.y,z:target.z,duration:.65,ease:'power2.inOut'},0)}
+ updateCryoControls();
+}
+function resetCryoFocus(refit=true){
+ if(!cryoExplorer)return;
+ cryoExplorer.returnBox();selectedVirtualSlot=null;inventoryFocus=null;delete root.dataset.inventoryFocus;updateCryoControls();
+ if(controls){controls.minDistance=2.8;controls.maxPolarAngle=Math.PI*.48}
+ if(refit&&renderer)onResize();invalidate();
+}
+function exploreCryoShelf(){
+ if(!scultaModel||!cryoExplorer)return;
+ cryoExplorer.returnBox();selectedVirtualSlot=null;
+ const ready=()=>{updateVirtualDoorControls();applyCryoFocus('shelf')};
+ const select=()=>{scultaModel.selectInner(2,reducedMotion.matches,ready);updateVirtualDoorControls()};
+ if(!scultaModel.doorState().opened){scultaModel.toggleDoor(reducedMotion.matches,select);updateVirtualDoorControls()}
+ else if(scultaModel.doorState().slot!==2)select();else ready();
+}
+function selectCryoBox(index){
+ if(!cryoExplorer||!scultaModel?.doorState().opened||scultaModel.doorState().slot!==2)return;
+ if(!cryoExplorer.openBox(index))return;selectedVirtualSlot=null;applyCryoFocus('box');updateCryoControls();invalidate();
+}
+function selectVirtualSlot(slot){
+ if(!cryoExplorer?.lidOpen)return;selectedVirtualSlot=slot;updateCryoControls();
+ root.dispatchEvent(new CustomEvent('cw:virtual-slot-selected',{detail:{slot}}));
 }
 function refitVirtualAppliance(){
  if(!scultaModel||!freezer||!renderer||disposed)return;
@@ -519,6 +632,7 @@ function showHotspot(id) {
 }
 
 function navigate(id, options = {}) {
+  if(inventoryFocus)resetCryoFocus(false);
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if (animation) animation.kill();
   renderMetrics.pause();
@@ -772,9 +886,15 @@ function use2d() { renderMetrics.pause();if(animation){animation.kill();animatio
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
+  $('#cw-panel-toggle').addEventListener('click',e=>{const collapsed=root.dataset.panelCollapsed!=='true';root.dataset.panelCollapsed=String(collapsed);e.currentTarget.textContent=collapsed?'Show panel':'Hide panel';e.currentTarget.setAttribute('aria-expanded',String(!collapsed));invalidate()});
+  $('#cw-cryo-shelf').addEventListener('click',exploreCryoShelf);
+  $('#cw-cryo-box').addEventListener('change',e=>{if(e.currentTarget.value===''){cryoExplorer?.returnBox();applyCryoFocus('shelf');return}selectCryoBox(Number(e.currentTarget.value))});
+  $('#cw-cryo-lid').addEventListener('click',()=>{if(cryoExplorer){cryoExplorer.setLid(!cryoExplorer.lidOpen);selectedVirtualSlot=null;updateCryoControls();invalidate()}});
+  $('#cw-cryo-return').addEventListener('click',()=>{cryoExplorer?.returnBox();selectedVirtualSlot=null;applyCryoFocus('shelf');updateCryoControls()});
+  $('#cw-cryo-back').addEventListener('click',()=>resetCryoFocus(true));
   root.querySelectorAll('.cw-equipment-dock [data-hotspot]').forEach(b=>b.addEventListener('click',()=>showHotspot(b.dataset.hotspot)));
-  $('#cw-virtual-door').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.toggleDoor(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
-  $('#cw-virtual-inner').addEventListener('change',e=>{if(!scultaModel)return;scultaModel.selectInner(Number(e.currentTarget.value),reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
+  $('#cw-virtual-door').addEventListener('click',()=>{if(!scultaModel)return;resetCryoFocus(false);scultaModel.toggleDoor(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
+  $('#cw-virtual-inner').addEventListener('change',e=>{if(!scultaModel)return;resetCryoFocus(false);scultaModel.selectInner(Number(e.currentTarget.value),reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   $('#cw-virtual-rack').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.slideRack(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   workspaceNav.addEventListener('click', event => { const button = event.target.closest('[data-workspace]'); if (button) navigate(button.dataset.workspace); });
   $('#cw-refresh').addEventListener('click',()=>document.getElementById('refresh')?.click());
@@ -787,7 +907,7 @@ function bindGlobal() {
     switch (button.dataset.cam) {
       case 'left': spherical.theta += .17; break; case 'right': spherical.theta -= .17; break;
       case 'up': spherical.phi = Math.max(.3, spherical.phi - .12); break; case 'down': spherical.phi = Math.min(Math.PI * .48, spherical.phi + .12); break;
-      case 'zoom-in': spherical.radius = Math.max(2.8, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(10, spherical.radius * 1.12); break;
+      case 'zoom-in': spherical.radius = Math.max(inventoryFocus?.15:2.8, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(10, spherical.radius * 1.12); break;
       case 'reset': navigate(activeWorkspace); return;
     } camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical)); controls.update(); invalidate();
   }));
