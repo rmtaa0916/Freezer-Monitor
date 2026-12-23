@@ -131,6 +131,57 @@ def reflected_crop(image):
         return None
 
 
+
+def leading_digit_structure(image, digit):
+    """Independent veto for expected lit segments of a leading eight or nine.
+
+    Use the original red-excess pixels, not OCR-preprocessed images or a
+    guessed temperature. The calibrated ratio separates a strongly missing
+    upper-right segment (six-like) from the measured eight anchors.
+    """
+    if (os.getenv(ORIENTATION_ENV, "horizontal") != "rot180"
+            or not isinstance(image,np.ndarray) or image.shape != (360,640,3)):
+        return "unavailable"
+    zone = image[230:350,35:260]
+    excess = zone[:,:,2].astype(np.int16)-zone[:,:,1]
+    base,peak = np.percentile(excess,[50,99.8])
+    if peak-base < 36:
+        return "unavailable"
+    blobs = []
+    for fraction in (.40,.50):
+        mask = (excess>base+fraction*(peak-base)).astype(np.uint8)
+        blobs = sorted(tuple(map(int,row)) for row in
+                       cv2.connectedComponentsWithStats(mask,connectivity=8)[2][1:]
+                       if row[4]>=90)
+        if len(blobs)==3:
+            break
+    if len(blobs)!=3:
+        return "unavailable"
+    x,y,w,h,_ = blobs[1]
+    if not (30<=h<=73 and .35<=w/h<=1):
+        return "unavailable"
+    q = np.maximum(excess[y:y+h,x:x+w][::-1,::-1].astype(float)-base,0)
+    rx,ry = max(2,round(w*.10)),max(2,round(h*.08))
+    def intensity(cx,cy):
+        i,j = round(cx*(w-1)),round(cy*(h-1))
+        return float(q[max(0,j-ry):min(h,j+ry+1),max(0,i-rx):min(w,i+rx+1)].mean())
+    if digit == "8":
+        left,right = intensity(.28,.30),intensity(.86,.30)
+        if left < .25*(peak-base):
+            return "unavailable"
+        return "consistent" if right/left >= .55 else "weak_upper_right"
+    if digit == "9":
+        top,mid,bottom = intensity(.50,.15),intensity(.50,.50),intensity(.50,.87)
+        if top < .25*(peak-base):
+            return "unavailable"
+        # A seven can have strong upper/right segments but lacks both the
+        # middle and bottom bars of a nine. Require both absences for a veto.
+        if mid/top < .45 and bottom/top < .55:
+            return "weak_middle_bottom"
+        return "consistent"
+    return "unavailable"
+
+
 PREPROCESSING_ENV = "FREEZER_REFLECTION_PREPROCESSING"
 
 

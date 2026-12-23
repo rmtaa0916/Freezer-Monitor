@@ -92,9 +92,10 @@ class ReflectionTests(unittest.TestCase):
         for a in (self.scene()//10, self.scene()[:200], None):
             self.assertIsNone(reflected_crop(a))
 
+    @patch("segment_reflected.leading_digit_structure",return_value="consistent")
     @patch("segment_reflected.reflected_votes")
     @patch("segment_reader.read_panel")
-    def test_priority_and_conflict(self, direct, reflected):
+    def test_priority_and_conflict(self, direct, reflected, structure):
         direct.return_value = ("83", None, "83", None)
         self.assertEqual(choose(None, None, [])[2], "83")
         reflected.assert_not_called()
@@ -106,3 +107,23 @@ class ReflectionTests(unittest.TestCase):
         self.assertEqual(choose(None, None, [])[2], "80")
         reflected.return_value = ("80", "80", "88", None)
         self.assertIsNone(choose(None, None, [])[2])
+
+
+    @patch("segment_reflected.leading_digit_structure",return_value="weak_upper_right")
+    @patch("segment_reflected.reflected_votes",return_value=("81",)*4)
+    @patch("segment_reader.read_panel",return_value=(None,)*4)
+    def test_structural_veto_preserves_model_votes(self,direct,reflected,structure):
+        self.assertEqual(choose(None,None,[]),("structure_weak_upper_right",("81",)*4,None))
+
+    @patch("segment_reflected.leading_digit_structure",return_value="unavailable")
+    @patch("segment_reflected.reflected_votes",return_value=("82",)*4)
+    @patch("segment_reader.read_panel",return_value=(None,)*4)
+    def test_structural_veto_fails_closed_if_no_evidence(self,direct,reflected,structure):
+        self.assertEqual(choose(None,None,[]),("structure_unavailable",("82",)*4,None))
+
+
+    @patch("segment_reflected.leading_digit_structure",return_value="weak_middle_bottom")
+    @patch("segment_reflected.reflected_votes",return_value=("97",)*4)
+    @patch("segment_reader.read_panel",return_value=(None,)*4)
+    def test_nine_structural_veto_preserves_votes(self,direct,reflected,structure):
+        self.assertEqual(choose(None,None,[]),("structure_weak_middle_bottom",("97",)*4,None))
