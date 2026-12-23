@@ -178,6 +178,21 @@ function decorateSculta(f,refresh){
   }
   tick(ts);
  }
+ function openShelf2(snap,onCamera=()=>{},onReveal=()=>{},onDone=()=>{}){
+  cancelAnimationFrame(anim);
+  const from=joints.map(o=>o.rotation.y),start=rack.position.z,ts=performance.now(),outerMoving=from[0]<1.7;
+  opened=true;slot=2;pulled=false;const dest=[2.04,0,0,1.52,0];
+  const delay=outerMoving?180:0,total=outerMoving?620:420;let cameraSent=false,revealSent=false;
+  const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+  function tick(t){const elapsed=snap?total:Math.max(0,t-ts),u=ease(elapsed/440),v=ease((elapsed-delay)/(total-delay));
+   joints.forEach((o,i)=>{let k=i===0?u:v;o.rotation.y=from[i]+(dest[i]-from[i])*k});
+   rack.position.z=start+(-.032-start)*v;doorCable();
+   if(!cameraSent&&(snap||elapsed>=delay)){cameraSent=true;onCamera()}
+   if(!revealSent&&(snap||joints[0].rotation.y>=1.05&&joints[3].rotation.y>=.38)){revealSent=true;onReveal()}
+   refresh();if(elapsed<total)anim=requestAnimationFrame(tick);else{anim=0;if(!revealSent)onReveal();onDone()}
+  }
+  tick(ts);
+ }
  function toggleDoor(snap,onDone){
   if(slot!==-1){slot=-1;pulled=false;animateDoors(true)}
   opened=!opened;animateDoors(snap,onDone);return doorState();
@@ -190,7 +205,7 @@ function decorateSculta(f,refresh){
   if(opened&&slot===1){pulled=!pulled;animateDoors(snap,onDone)}return doorState();
  }
  function resetDoors(snap,onDone){opened=false;slot=-1;pulled=false;animateDoors(snap,onDone);return doorState()}
- return {group:f,setAdvisory,movableRoots:[...joints,rack,panelAssembly],doorState,toggleDoor,selectInner,slideRack,resetDoors,stopDoors:()=>cancelAnimationFrame(anim)}
+ return {group:f,setAdvisory,movableRoots:[...joints,rack,panelAssembly],doorState,toggleDoor,selectInner,slideRack,resetDoors,openShelf2,stopDoors:()=>cancelAnimationFrame(anim)}
 }
 // Static closed-door webapp model: batch opaque surfaces without changing geometry,
 // source textures, transforms, or independent click targets.
