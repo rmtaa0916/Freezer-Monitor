@@ -237,8 +237,9 @@ def capture_hls_jpeg(url, *, ffmpeg=None, timeout=45, now=None):
         except subprocess.TimeoutExpired:
             raise ValueError("HA_HLS_CAPTURE_TIMEOUT") from None
         if result.returncode:
-            error = result.stderr.decode("utf-8", "replace")
-            raise ValueError("HA_HLS_UPSTREAM_404" if "404" in error else "HA_HLS_CAPTURE_FAILED")
+            # This decoder consumes an already downloaded MPEG-TS via pipe:0.
+            # Only an actual HTTPError in fetch_hls_transport_stream is upstream.
+            raise ValueError("HA_HLS_CAPTURE_FAILED")
         body = result.stdout
         if len(body) > MAX_JPEG:
             raise ValueError("HA_SNAPSHOT_RESPONSE_INVALID")
