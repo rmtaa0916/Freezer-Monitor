@@ -14,6 +14,27 @@ import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
 if (!root) throw new Error('Coldwatch spatial mount is missing');
+const equipmentStyle=document.createElement('style');equipmentStyle.id='cw-v17-equipment-style';
+equipmentStyle.textContent=`
+#cw-spatial .cw-equipment-dock,#cw-spatial .cw-virtual-door-controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px 13px;border-bottom:1px solid rgba(151,190,191,.22);background:#0b161c}
+#cw-spatial .cw-equipment-dock button,#cw-spatial .cw-virtual-door-controls button,#cw-spatial .cw-virtual-door-controls select{min-height:36px;border:1px solid #52717a!important;border-radius:6px;background:#17333d!important;color:#f0f7f7!important;font-size:12px!important;font-weight:550;padding:7px 9px;cursor:pointer}
+#cw-spatial .cw-equipment-dock button{flex:1 1 auto;white-space:nowrap}
+#cw-spatial .cw-equipment-dock button:hover,#cw-spatial .cw-virtual-door-controls button:hover{background:#2a4c58!important}
+#cw-spatial .cw-virtual-caption{flex-basis:100%;color:#c1d5d5;font-size:10px;line-height:1.4}
+#cw-spatial .cw-virtual-door-controls label{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;color:#d1e0e0;font-size:11px}
+#cw-spatial .cw-virtual-door-controls select{max-width:100%;width:100%;padding:4px;color-scheme:dark}
+#cw-spatial .cw-virtual-door-controls select option{background:#17333d;color:#f0f7f7}
+#cw-spatial .cw-virtual-door-controls[hidden],#cw-spatial .cw-virtual-door-controls [hidden],#cw-spatial .cw-hotspots{display:none!important}
+#cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-virtual-door-controls{display:none!important}
+#cw-spatial .cw-panel button:disabled{color:#a7bdbe!important;background:#20343b!important;opacity:1}
+#cw-spatial[data-renderer=ready] .cw-readout{background:rgba(10,27,35,.94)!important;border-radius:0 8px 8px 0;color:#f2f9f8;padding:12px 15px}
+#cw-spatial[data-renderer=ready] .cw-readout small,#cw-spatial[data-renderer=ready] .cw-readout>span,#cw-spatial[data-renderer=ready] .cw-live-facts *{color:#c8dfdf!important}
+#cw-spatial[data-renderer=ready] .cw-scene-title,#cw-spatial[data-renderer=ready] .cw-instrument-label,#cw-spatial[data-renderer=ready] .cw-source-note,#cw-spatial[data-renderer=ready] .cw-orbit-hint{color:#183c48!important;text-shadow:0 1px 2px rgba(255,255,255,.9)}
+#cw-spatial[data-renderer=ready] .cw-scene-title h1,#cw-spatial[data-renderer=ready] .cw-scene-title p,#cw-spatial[data-renderer=ready] .cw-scene-title .cw-eyebrow,#cw-spatial[data-renderer=ready] .cw-instrument-label *{color:#183c48!important}
+#cw-spatial[data-renderer=ready] .cw-scene-title h1 em{color:#22616b!important}
+@media(max-width:760px){#cw-spatial .cw-equipment-dock,#cw-spatial .cw-virtual-door-controls{padding:6px 10px;gap:5px}#cw-spatial .cw-equipment-dock button,#cw-spatial .cw-virtual-door-controls button,#cw-spatial .cw-virtual-door-controls select{min-height:34px;font-size:11px!important}}
+`;document.head.append(equipmentStyle);
+
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = name => ({
@@ -48,7 +69,7 @@ root.innerHTML = `
         <span class="cw-virtual-caption">Virtual model controls · not physical device controls</span>
         <button type="button" id="cw-virtual-door" aria-expanded="false">Open freezer</button>
         <label id="cw-virtual-inner-wrap" hidden>Inner compartment
-          <select id="cw-virtual-inner"><option value="-1">All closed</option><option value="0">Compartment 1 (top)</option><option value="1">Compartment 2</option><option value="2">Compartment 3</option><option value="3">Compartment 4 (bottom)</option></select>
+          <select id="cw-virtual-inner"><option value="-1">All closed</option><option value="3">Compartment 1 (top)</option><option value="2">Compartment 2</option><option value="1">Compartment 3</option><option value="0">Compartment 4 (bottom)</option></select>
         </label>
         <button type="button" id="cw-virtual-rack" hidden>Slide rack</button>
       </div>

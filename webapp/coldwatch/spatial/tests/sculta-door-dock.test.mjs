@@ -36,3 +36,5 @@ test('camera and temperature-history controls are docked outside the projected c
  assert.match(css,/\.cw-virtual-door-controls\[hidden\][\s\S]*?\.cw-hotspots\{display:none!important\}/);
  assert.match(app,/Virtual model controls · not physical device controls/);
 });
+
+test('physical compartments are numbered from top to bottom and dock contrast is embedded in the engine',()=>{assert.match(app,/<option value="3">Compartment 1 \(top\)<\/option>[\s\S]*?<option value="0">Compartment 4 \(bottom\)<\/option>/);assert.match(app,/equipmentStyle\.id='cw-v17-equipment-style'/);assert.match(app,/background:#17333d!important;color:#f0f7f7!important/);});
