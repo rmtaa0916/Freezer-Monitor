@@ -141,4 +141,91 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"HA_HLS_COLD_POLICY_INVALID"):
             WorkingLinkLease(self.refresh,self.cap,self.stop,cold_policy="unknown")
 
+    def _initial_error(self,kind="initial_playlist"):
+        err=ValueError("HA_HLS_UPSTREAM_404")
+        err.hls_kind=kind
+        return err
+
+    def _new_initial_policy(self,cancelled=lambda:False):
+        starts=[];stops=[]
+        def refresh():
+            starts.append(self.t);return self.refresh()
+        def stop():
+            self.advance(3);stops.append(self.t);self.stop()
+        self.lease=WorkingLinkLease(refresh,self.cap,stop,pause=self.advance,
+                                    monotonic=lambda:self.t,cold_policy="initial404_cooldown10",
+                                    cancelled=cancelled)
+        return starts,stops
+
+    def test_initial_policy_one_get_and_exact_confirmed_cooldown(self):
+        starts,stops=self._new_initial_policy()
+        self.results=[self._initial_error(),b'a',b'b']
+        self.assertEqual(self.lease.capture(cycle_deadline=1060)[1],b'a')
+        self.assertEqual(starts[1]-stops[0],10)
+        self.assertEqual(self.requests,['signed-secret-1','signed-secret-2'])
+        self.advance(10)
+        at=self.t
+        self.assertEqual(self.lease.capture(cycle_deadline=1060)[1],b'b')
+        self.assertEqual(self.t,at)
+
+    def test_initial_policy_noninitial_404_no_cooldown(self):
+        for kind in ("variant_playlist","media_segment","ffmpeg_unknown"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                starts,stops=self._new_initial_policy()
+                self.results=[self._initial_error(kind),b'a']
+                self.assertEqual(self.lease.capture(cycle_deadline=1060)[1],b'a')
+                self.assertEqual(starts[1]-stops[0],0)
+
+    def test_initial_policy_deferred_retry_preserves_deadline_next_cycle(self):
+        starts,stops=self._new_initial_policy()
+        self.results=[self._initial_error(),b'a']
+        with self.assertRaisesRegex(ValueError,"HA_HLS_RETRY_DEFERRED"):
+            self.lease.capture(cycle_deadline=1042)
+        self.assertEqual(len(starts),1)
+        self.assertEqual(len(stops),1)
+        self.assertIsNone(self.lease.url)
+        self.advance(5)
+        # Pending cooldown is retained, only five seconds remain.
+        self.assertEqual(self.lease.capture(cycle_deadline=1100)[1],b'a')
+        self.assertEqual(starts[1]-stops[0],10)
+
+    def test_initial_policy_exact_admission_boundary(self):
+        starts,stops=self._new_initial_policy()
+        self.results=[self._initial_error(),b'a']
+        self.assertEqual(self.lease.capture(cycle_deadline=1043)[1],b'a')
+        self.assertEqual(starts[1]-stops[0],10)
+
+    def test_initial_policy_cancel_during_pending_wait(self):
+        starts,stops=self._new_initial_policy(cancelled=lambda:self.t>=1011)
+        self.results=[self._initial_error(),b'a']
+        with self.assertRaises(InterruptedError):
+            self.lease.capture(cycle_deadline=1060)
+        self.assertEqual(len(starts),1)
+        self.assertEqual(len(stops),1)
+        self.assertIsNone(self.lease.url)
+
+    def test_initial_policy_stop_failure_prevents_retry(self):
+        starts,stops=self._new_initial_policy()
+        self.results=[self._initial_error(),b'a']
+        self.stop.side_effect=ValueError("HA_HLS_STOP_FAILED")
+        with self.assertRaisesRegex(ValueError,"HA_HLS_STOP_FAILED"):
+            self.lease.capture(cycle_deadline=1060)
+        self.assertEqual(len(starts),1)
+        self.assertTrue(self.lease.stop_pending)
+        self.stop.side_effect=lambda:self.stops.append(1)
+        self.assertEqual(self.lease.capture(cycle_deadline=1100)[1],b'a')
+        self.assertEqual(starts[1]-stops[-1],10)
+
+    def test_initial_policy_second_failure_cooldown_persists(self):
+        starts,stops=self._new_initial_policy()
+        self.results=[self._initial_error(),self._initial_error(),b'a']
+        with self.assertRaisesRegex(ValueError,"HA_HLS_UPSTREAM_404"):
+            self.lease.capture(cycle_deadline=1060)
+        self.assertEqual(len(starts),2)
+        self.assertEqual(len(stops),2)
+        self.advance(2)
+        self.assertEqual(self.lease.capture(cycle_deadline=1120)[1],b'a')
+        self.assertEqual(starts[2]-stops[1],10)
+
 if __name__=='__main__':unittest.main()
