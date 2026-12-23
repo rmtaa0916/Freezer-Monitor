@@ -52,6 +52,21 @@ class ReflectionTests(unittest.TestCase):
         a[285:292, 174:186, 2]=80
         self.assertIsNone(reflected_crop(a))
 
+    def test_dash_pixel_quantization_is_bounded(self):
+        # A bloomed dash at 23x21 misses the strict 1.1 ratio by 0.1 px.
+        # Keep the existing geometry and accept only the enrolled size band.
+        a = self.scene()
+        a[280:298,186:210,2] = 0
+        a[278:299,186:209,2] = 140
+        self.assertIsNotNone(reflected_crop(a))
+        a[278:299,186:209,2] = 0
+        a[278:299,186:208,2] = 140
+        self.assertIsNone(reflected_crop(a))
+        a[278:299,186:208,2] = 0
+        # Small near-square distractor is outside the calibrated dash band.
+        a[284:295,186:198,2] = 140
+        self.assertIsNone(reflected_crop(a))
+
     def test_weak_or_invalid(self):
         for a in (self.scene()//10, self.scene()[:200], None):
             self.assertIsNone(reflected_crop(a))

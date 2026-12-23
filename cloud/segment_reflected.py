@@ -50,11 +50,18 @@ def reflected_crop(image):
         return None
     (x,y,w,h,a), (u,v,s,t,b), (i,j,m,n,c) = blobs
     # In camera order the units are on the left, followed by tens and a dash.
+    # Bounding boxes have integer pixel edges.  A bloomed dash measured
+    # 23x21 misses the 1.1 aspect threshold by just 0.1 pixel.  Allow at most
+    # one pixel of quantization in the enrolled dash size band, retaining
+    # all the independent component, alignment and centerline checks.
+    dash_aspect = (m > 1.1*n or
+                   (20 <= m <= 30 and 18 <= n <= 24
+                    and m >= n and m + 1 > 1.1*n))
     if not (30 <= h <= 73 and 30 <= t <= 73 and .70 <= h/t <= 1.35
             and .16 <= w/h <= 1 and .16 <= s/t <= 1
             and abs((y+h/2)-(v+t/2)) <= .23*max(h,t)
             and -.15*t <= u-x-w <= .65*t and 0 <= i-u-s <= .65*t
-            and 10 <= m <= 43 and 4 <= n <= .5*t and m > 1.1*n
+            and 10 <= m <= 43 and 4 <= n <= .5*t and dash_aspect
             and abs(j+n/2-v-t/2) < .23*t and i+m < zone.shape[1]):
         return None
     pad = round(max(h,t)*.13)
