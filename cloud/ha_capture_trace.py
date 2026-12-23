@@ -79,12 +79,13 @@ def note(stage, **fields):
             # Do not associate a failed replacement START with the old relay.
             state["relay_node"] = None
             state["issued"] = None
+            state["vendor_expiry_available"] = False
         if stage in {"attempt", "reuse", "hls_get", "hls_body", "decode", "jpeg_ready"}:
             if state.get("relay_node") is not None:
                 event["relay_node"] = state["relay_node"]
                 # The currently installed helper returns URL only. Do not infer
                 # vendor expiry or ready status from a successful START.
-                event["vendor_expiry"] = "not_exposed"
+                event["vendor_expiry"] = "available" if state.get("vendor_expiry_available") else "not_exposed"
                 event["vendor_readiness"] = "not_exposed"
         for key, val in fields.items():
             if key in {"duration_ms","depth","session_attempt","stream_attempt","http_status","bytes","link_age_ms","response_age_seconds"} and type(val) is int and 0 <= val <= 100_000_000:
@@ -126,11 +127,12 @@ def timed(stage):
     return decorate
 
 
-def link_issued(issued=None, *, url=None):
+def link_issued(issued=None, *, url=None, vendor_expiry_available=False):
     state=_ACTIVE.get()
     if state is not None:
         state["issued"]=time.monotonic() if issued is None else issued
         state["relay_node"]=relay_node(url)
+        state["vendor_expiry_available"]=vendor_expiry_available is True
 
 
 def link_age_ms():
