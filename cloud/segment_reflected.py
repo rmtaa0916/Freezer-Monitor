@@ -25,9 +25,27 @@ def reflected_crop(image):
     base, peak = np.percentile(red, [50, 99.8])
     if peak - base < 36:
         return None
-    mask = (red > base + .40 * (peak - base)).astype(np.uint8)
-    stats = cv2.connectedComponentsWithStats(mask, connectivity=8)[2][1:]
-    blobs = sorted(tuple(map(int, row)) for row in stats if row[4] >= 90)
+    def components(fraction):
+        mask = (red > base + fraction * (peak - base)).astype(np.uint8)
+        stats = cv2.connectedComponentsWithStats(mask, connectivity=8)[2][1:]
+        return sorted(tuple(map(int, row)) for row in stats if row[4] >= 90)
+
+    blobs = components(.40)
+    if len(blobs) == 2 and blobs[1][3] >= .25 * blobs[0][3]:
+        # A low-threshold bridge of LED glare can join the two digits.
+        # Require a broad separate dash as independent evidence of optical
+        # blooming, rather than splitting any two-component scene.
+        # Only attempt the fixed higher threshold when it splits that
+        # original component into two and retains the separate dash.
+        raised = components(.50)
+        def inside(inner, outer):
+            x, y, w, h, _ = inner
+            u, v, s, t, _ = outer
+            return u <= x and v <= y and x+w <= u+s and y+h <= v+t
+        if (len(raised) == 3 and inside(raised[0], blobs[0])
+                and inside(raised[1], blobs[0])
+                and inside(raised[2], blobs[1])):
+            blobs = raised
     if len(blobs) != 3:
         return None
     (x,y,w,h,a), (u,v,s,t,b), (i,j,m,n,c) = blobs

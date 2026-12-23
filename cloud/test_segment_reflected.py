@@ -30,6 +30,28 @@ class ReflectionTests(unittest.TestCase):
         a[275:307,220:240,2] = 156
         self.assertIsNone(reflected_crop(a))
 
+    def test_glare_bridge_recovers_only_original_digit_pair(self):
+        a = self.scene()
+        a[285:295, 130:135, 2] = 80
+        recovered = reflected_crop(a)
+        self.assertIsNotNone(recovered)
+        self.assertEqual(recovered.shape, reflected_crop(self.scene()).shape)
+        # A bridge that survives the fixed second threshold still rejects.
+        a[285:295, 130:135, 2] = 130
+        self.assertIsNone(reflected_crop(a))
+
+    def test_narrow_dash_cannot_enable_glare_recovery(self):
+        a=self.scene()
+        a[285:295, 130:135, 2]=80
+        a[280:298, 186:210, 2]=0
+        a[285:292, 186:210, 2]=140
+        self.assertIsNone(reflected_crop(a))
+
+    def test_dash_merge_does_not_trigger_recovery(self):
+        a=self.scene()
+        a[285:292, 174:186, 2]=80
+        self.assertIsNone(reflected_crop(a))
+
     def test_weak_or_invalid(self):
         for a in (self.scene()//10, self.scene()[:200], None):
             self.assertIsNone(reflected_crop(a))
