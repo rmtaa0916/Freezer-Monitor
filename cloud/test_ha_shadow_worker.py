@@ -112,6 +112,32 @@ class HomeAssistantShadowWorkerTests(unittest.TestCase):
         self.assertEqual(captured, 1234)
         self.assertEqual(jpeg, self.jpeg)
 
+    def test_local_decoder_stderr_404_is_not_upstream(self):
+        from unittest.mock import patch
+        url = "https://sg16.livestreaming.io.mi.com/hlstranscoder/x"
+        with patch("ha_shadow_worker.fetch_hls_transport_stream", return_value=b"\x47" + b"x" * 187), patch(
+                "ha_shadow_worker.subprocess.run") as run:
+            run.return_value.returncode = 1
+            run.return_value.stderr = b"pipe:0: Invalid data at byte 404"
+            run.return_value.stdout = b""
+            with self.assertRaisesRegex(ValueError, "^HA_HLS_CAPTURE_FAILED$") as caught:
+                capture_hls_jpeg(url, ffmpeg="ffmpeg")
+            self.assertFalse(hasattr(caught.exception, "hls_kind"))
+            self.assertIn("pipe:0", run.call_args.args[0])
+
+    def test_initial_playlist_404_never_runs_local_decoder(self):
+        from urllib.error import HTTPError
+        from unittest.mock import patch
+        from ha_shadow_worker import fetch_hls_transport_stream as real_fetch
+        url = "https://sg16.livestreaming.io.mi.com/hlstranscoder/x"
+        opener = HlsOpener([HTTPError(url, 404, "Not Found", {}, None)])
+        with patch("ha_shadow_worker.fetch_hls_transport_stream", side_effect=lambda u: real_fetch(u, opener=opener)), patch(
+                "ha_shadow_worker.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "^HA_HLS_UPSTREAM_404$") as caught:
+                capture_hls_jpeg(url, ffmpeg="ffmpeg")
+            self.assertEqual(caught.exception.hls_kind, "initial_playlist")
+            run.assert_not_called()
+
     def test_hls_fetch_follows_nested_playlist_and_reads_ts(self):
         segment = bytes([0x47]) + b"x" * 187
         opener = HlsOpener([
