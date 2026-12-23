@@ -21,13 +21,40 @@ class LeaseTests(unittest.TestCase):
         self.lease=WorkingLinkLease(refresh,cap,self.stop,pause=lambda _:None,monotonic=lambda:self.t)
     def advance(self,s=60):self.t+=s
     def get(self):return self.lease.capture()[1]
-    def test_four_captures_same_session_then_stop(self):
+    def test_five_captures_same_session_then_stop_within_age_cap(self):
+        self.results=[b'a',b'b',b'c',b'd',b'e',b'f']
+        self.assertEqual(self.get(),b'a')
+        self.advance(58)
+        for expected in [b'b',b'c',b'd']:
+            self.assertEqual(self.get(),expected);self.advance(60)
+        self.assertEqual(len(self.starts),1);self.assertEqual(len(self.stops),0)
+        # Age 238s: the fourth reuse is within the existing 240s cap.
+        self.assertEqual(self.get(),b'e')
+        self.assertEqual(len(self.starts),1);self.assertEqual(len(self.stops),1)
+        self.assertEqual(self.requests,['signed-secret-1']*5)
+        self.assertEqual(self.get(),b'f');self.assertEqual(len(self.starts),2)
+
+    def test_fourth_reuse_at_exact_age_cap_starts_new_session(self):
         self.results=[b'a',b'b',b'c',b'd',b'e']
         for expected in [b'a',b'b',b'c',b'd']:
-            self.assertEqual(self.get(),expected);self.advance()
-        self.assertEqual(len(self.starts),1);self.assertEqual(len(self.stops),1)
-        self.assertEqual(self.requests,['signed-secret-1']*4)
-        self.assertEqual(self.get(),b'e');self.assertEqual(len(self.starts),2)
+            self.assertEqual(self.get(),expected);self.advance(60)
+        self.assertEqual(len(self.stops),0)
+        self.assertEqual(self.get(),b'e')
+        self.assertEqual(self.requests,['signed-secret-1']*4+['signed-secret-2'])
+        self.assertEqual(len(self.stops),1)
+
+    def test_fourth_reuse_404_requires_confirmed_stop_before_fallback(self):
+        self.results=[b'a',b'b',b'c',b'd',ValueError('HA_HLS_UPSTREAM_404'),b'e']
+        self.get();self.advance(58)
+        for _ in range(3):
+            self.get();self.advance(60)
+        self.stop.side_effect=ValueError('HA_HLS_STOP_FAILED')
+        with self.assertRaisesRegex(ValueError,'HA_HLS_STOP_FAILED'):self.get()
+        self.assertEqual(len(self.starts),1)
+        self.stop.side_effect=lambda:self.stops.append(1)
+        self.assertEqual(self.get(),b'e')
+        self.assertEqual(len(self.starts),2)
+
     def test_expired_age_stops_before_new_start(self):
         self.results=[b'a',b'b']
         self.get();self.advance(240);self.get()

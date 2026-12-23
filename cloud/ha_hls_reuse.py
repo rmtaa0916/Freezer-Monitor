@@ -8,7 +8,10 @@ import time
 import ha_capture_trace as trace
 
 MAX_AGE_SECONDS=240
-MAX_REUSES=3
+# The minute sampler normally reaches reuse #3 at 149–177 s.
+# Attempt one extra fresh capture only if it is still within the original
+# 240-second bound. This is not an extension of Xiaomi's link lifetime.
+MAX_REUSES=4
 
 
 class WorkingLinkLease:

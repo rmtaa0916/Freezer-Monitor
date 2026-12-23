@@ -413,7 +413,7 @@ def watch(config):
             stop_requested = True
         signal.signal(signal.SIGTERM, request_shutdown)
         signal.signal(signal.SIGINT, request_shutdown)
-        print("HA_HLS_REUSE_ENABLED max_age_seconds=240 max_reuses=3",flush=True)
+        print(f"HA_HLS_REUSE_ENABLED max_age_seconds={lease.max_age} max_reuses={lease.max_reuses}",flush=True)
     try:
         while not stop_requested:
             with trace.cycle():
