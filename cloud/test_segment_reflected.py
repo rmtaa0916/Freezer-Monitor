@@ -67,6 +67,27 @@ class ReflectionTests(unittest.TestCase):
         a[284:295,186:198,2] = 140
         self.assertIsNone(reflected_crop(a))
 
+    @patch.dict("os.environ", {"FREEZER_REFLECTION_ORIENTATION":"rot180"})
+    def test_narrow_unit_geometry_normalizes_spacing_without_rewriting_pixels(self):
+        from segment_reflected import _narrow_unit_patch
+        zone = np.full((120,225,3), 20, np.uint8)
+        # Narrow and tall components occupy real pixels in the source image.
+        zone[42:81,57:72,2] = 141
+        zone[30:85,99:142,2] = 201
+        zone[45:67,149:174,2] = 160
+        original = [(58,43,13,37,322),(99,31,42,53,1728),(150,46,23,21,390)]
+        lower = [(57,42,15,39,376),(99,30,43,55,1831),(149,45,25,22,444)]
+        crop = _narrow_unit_patch(zone,original,lower)
+        self.assertIsNotNone(crop)
+        self.assertLess(crop.shape[1], 103)
+        self.assertTrue((crop[:,:,2] == 141).any())
+        self.assertTrue((crop[:,:,2] == 201).any())
+        self.assertFalse((crop[:,:,2] == 160).any())
+        self.assertIsNone(_narrow_unit_patch(zone,original,lower[:2]))
+        self.assertIsNone(_narrow_unit_patch(zone,original,[(58,43,4,10,40),*lower[1:]]))
+        # Wide units or implausible height ratios don't enter the new path.
+        self.assertIsNone(_narrow_unit_patch(zone,[(58,35,38,50,900),*original[1:]],lower))
+
     def test_weak_or_invalid(self):
         for a in (self.scene()//10, self.scene()[:200], None):
             self.assertIsNone(reflected_crop(a))
