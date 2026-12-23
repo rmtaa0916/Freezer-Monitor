@@ -2,8 +2,10 @@ import { PerspectiveCamera, Vector3 } from 'three';
 
 // Fit the equipment without changing the route's viewing direction or target.
 // Bounds are cached after scene construction; this runs only on navigation/resize.
-export function composeWorkspace(workspace, bounds, aspect, margin = .88) {
-  const fov = workspace.id === 'inspect' ? 33 : workspace.id === 'overview' ? 39 : 38;
+export function composeWorkspace(workspace, bounds, aspect, margin = workspace.id === 'overview' && aspect >= 1.2 ? .94 : .88) {
+  // More prominent overview framing on landscape screens. The physical
+  // model is not rescaled; the same fitted bounds (incl. open doors) stay visible.
+  const fov = workspace.id === 'inspect' ? 33 : workspace.id === 'overview' ? (aspect >= 1.2 ? 36 : 39) : 38;
   const target = new Vector3(...workspace.target);
   const camera = new PerspectiveCamera(fov, Math.max(.1, aspect), .1, 60);
   camera.position.set(...workspace.position);
