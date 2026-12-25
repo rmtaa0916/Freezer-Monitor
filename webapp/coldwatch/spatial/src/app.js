@@ -10,6 +10,8 @@ import { contextRecoveryDecision } from './performance/context-recovery.js';
 import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import { EQUIPMENT_ACTIONS, registerEquipmentActions, pickEquipmentAction } from './hud/equipment-actions.js';
 import { loadScultaAppliance } from './model/sculta17-model.js';
+import { createRearWorkstation } from './model/rear-workstation.js';
+import { refineObservationRig, refineRoomArchitecture } from './model/surrounding-architecture.js';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -299,6 +301,7 @@ function createObservationCamera(){
  add(head,'camera housing joint',new THREE.CylinderGeometry(.10,.10,.009,20),dark,0,-.052,0);
  const lens=add(head,'CAMERA_LENS',new THREE.SphereGeometry(.069,20,12),dark,0,.03,.101);lens.scale.set(1,.94,.36);
  const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;
+ refineObservationRig(THREE,rig,makeSurface);
 }
 // Illustrative laboratory context only: no surveyed facility layout or live equipment state.
 function createBiobankPlaque(room){
@@ -394,15 +397,7 @@ function createLabEnvironment(){
   box('linear light housing',[1.30,.098,.12],[x,2.76,-1.383],trim);
   box('linear light diffuser',[1.23,.065,.025],[x,2.76,-1.309],diffuser);
  }
- box('illustrative stainless worktop',[1.32,.048,.61],[-2.12,.94,-.97],metal);
- box('worktop rear splashback',[1.29,.115,.035],[-2.12,1.013,-1.25],metal);
- box('under-counter cabinet',[1.16,.82,.49],[-2.12,.49,-.98],panel);
- box('cabinet toe kick',[1.04,.07,.43],[-2.12,.11,-.99],trim);
- box('cabinet door seam',[.012,.70,.012],[-2.12,.51,-.74],seam);
- box('cabinet pull left',[.19,.025,.025],[-2.36,.79,-.73],metal);
- box('cabinet pull right',[.19,.025,.025],[-1.88,.79,-.73],metal);
- box('worktop front stainless edge',[1.30,.038,.028],[-2.12,.934,-.652],metal);
- box('cabinet recessed lower trim',[1.12,.032,.018],[-2.12,.155,-.728],trim);
+ room.add(createRearWorkstation({metal,panel,trim,seam}));
  // Mat contact shadows with a small local procedural texture, no external files.
  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
  const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.55)');g.addColorStop(.43,'rgba(23,41,43,.34)');g.addColorStop(.75,'rgba(23,41,43,.09)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
@@ -420,6 +415,7 @@ function createLabEnvironment(){
    new THREE.MeshBasicMaterial({map:shadeTexture,transparent:true,depthWrite:false}));
  shade.visible=!quality.shadows;
  plane('camera floor contact',[.73,.73],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
+ refineRoomArchitecture(THREE,room);
  return room;
 }
 function createScene() {
