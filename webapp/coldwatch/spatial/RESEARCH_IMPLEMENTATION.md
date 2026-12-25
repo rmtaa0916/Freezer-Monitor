@@ -31,3 +31,17 @@ Primary sources:
 - Whether Apps Script's editor/deployment accepts this exact 760 KB inline HTML artifact in the connected project.
 - Whether every target Android Chrome version permits stable WebGL2 rendering under the deployed HTML Service iframe.
 - Real device startup, frame interval, input latency, GPU memory and battery impact.
+
+## Illustrative surrounding assets — Dec 25, 2026
+
+The surrounding room retains the earlier approved visual position, approximate dimensions, wall finishes, plaque, floor and existing equipment layout. The new mesh shapes are original, procedural reconstructions using the established Sculta workflow principles (editable features, real scale, grouped materials). No new measurements or physical inventory are asserted. The embedded Sculta freezer asset remains unchanged. The native Sculta CLI was unavailable in the verification environment; these two new modules are Three.js geometry, not a claimed new CLI export.
+
+| Dependency / component | Evidence and result |
+| --- | --- |
+| `src/app.js:createLabEnvironment` → `src/model/rear-workstation.js:createRearWorkstation` | Nine generic blocks replaced by four material-batched meshes; separate doors, tubular pulls, recessed base and rounded stainless worktop; original 1.32 × 0.61 m footprint and .055–1.0705 m Y envelope verified. 3,624 triangles. |
+| `src/app.js:createObservationCamera` → `src/model/surrounding-architecture.js:refineObservationRig` | Sculpted camera housing, lens retainers and pedestal details preserve original geometry identities and camera action. Targeted fixture: 9 → 16 meshes; 1,712 → 3,576 triangles. |
+| `src/app.js:createLabEnvironment` → `src/model/surrounding-architecture.js:refineRoomArchitecture` | Rounded room fixtures, hinges, hardware and lighting-housing geometry retain placements/material maps. Targeted fixture: 13 → 22 meshes; 156 → 1,408 triangles. No new lights, runtime fetches, telemetry, physical controls or scene animation. |
+| Existing `registerEquipmentActions`, freezer door and rack routines | Exact app-function integration test verifies camera raycast and existing display action; four existing freezer/dock regression tests retained. |
+| `tests/rear-workstation.test.mjs`, `tests/surrounding-architecture.test.mjs`, `tests/integrated-surroundings.test.mjs`, `tests/sculta-door-dock.test.mjs` | Actual Node run against lockfile-pinned Three.js 0.187.0 (archive integrity verified): 9 passed, 0 failed. App syntax check passed. No dependency or lockfile changes. Geometry/action tests do not prove Apps Script deployment or physical-device GPU performance. |
+
+Baseline app source: commit `f4cb53eec937f739be96a5a753ef60cda4d5ebab`; combined candidate source: `7c844efc511f566218011760447a4428db827322`. Native Graphify output is not present in this repository; these explicit module relationships are incremental knowledge evidence, not claims of a native Graphify refresh. Production remains unchanged.
