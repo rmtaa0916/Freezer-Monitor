@@ -14,6 +14,7 @@ import {createStockedShelf} from './model/stocked-shelf.js';
 import {prewarmShelf} from './model/shelf-prewarm.mjs';
 import {prepareRoomAssets,disposeRoomAssets} from './model/room-assets.mjs';
 import {createFloorFinish} from './model/room-floor-finish.mjs';
+import {fitRoomShadow} from './model/room-shadow-fit.mjs';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -289,7 +290,7 @@ function tryCommitSculta(){
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
  old.traverse(o=>{if(o.isMesh)o.geometry?.dispose()});root.dataset.model='sculta-v17';root.dataset.modelMeshes=String(model.stats.after);root.dataset.modelPreviousMeshes=String(model.stats.before);
  const label=$('.cw-instrument-label small');if(label)label.textContent='Photo-referenced appliance · camera advisory; sign inferred';
- if(renderer){renderer.shadowMap.needsUpdate=quality.shadows;onResize()}
+ if(renderer){fitRoomShadow(scene,freezer,renderer,quality);renderer.shadowMap.needsUpdate=quality.shadows;onResize()}
  const row=activeWorkspace==='replay'?(dashboard.rows[selectedRowIndex??dashboard.rows.length-1]):dashboard.latest;
  updateDisplay(row,activeWorkspace==='replay'?validObservation(row):dashboard.readingAvailable);invalidate();
 }
@@ -448,6 +449,7 @@ function queueDetailedRoom(room){
  prepareRoomAssets({room,renderer:requestRenderer,camera,scene:requestScene,canRun}).then(result=>{
   if(!canRun()){disposeRoomAssets(result.group);return}
   room.add(result.group);result.targets.forEach(o=>o.visible=false);
+  fitRoomShadow(requestScene,freezer,requestRenderer,quality);
   requestRenderer.shadowMap.needsUpdate=requestRenderer.shadowMap.enabled;
   root.dataset.roomAssets='ready';root.dataset.roomAssetCount=String(result.names.length);
   invalidate();
@@ -465,10 +467,10 @@ function createScene() {
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
   const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 2.0); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; key.shadow.normalBias = .018; scene.add(key);
-  rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
-  gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
+  rimLight = new THREE.PointLight('#dce7e5', 1.1, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
+  gridLight = new THREE.PointLight('#d9e1de', .65, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
   const labRoom=createLabEnvironment();
-  createFreezer();createObservationCamera();queueScultaModel();
+  createFreezer();createObservationCamera();fitRoomShadow(scene,freezer,renderer,quality);queueScultaModel();
   equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));
   const actions=registerEquipmentActions(scene);selectableObjects.push(...actions.surfaces);for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
   displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());

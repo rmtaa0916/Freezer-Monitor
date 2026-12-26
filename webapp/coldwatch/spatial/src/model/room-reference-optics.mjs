@@ -12,11 +12,12 @@ export function createOptics({roomMode=false}={}){
   if(!(copper||phenolic||steel))return;
   const cAmp=copper?.056:phenolic?.022:.032, rAmp=copper?.13:phenolic?.050:.08;
   const period=copper?.0625:phenolic?.091:.0833;
+  const copperMottle=copper?'\nfloat fm=texture2D(finishGrain,fgPos.xy/14.336).r; diffuseColor.rgb *= (1.0+(fm-.5)*.45);':'';
   m.onBeforeCompile=shader=>{
    shader.uniforms.finishGrain={value:grain};
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 fgPos; varying vec3 fgNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nfgPos=(modelMatrix*vec4(transformed,1.0)).xyz; fgNormal=normalize(mat3(modelMatrix)*objectNormal);');
-   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D finishGrain; varying vec3 fgPos; varying vec3 fgNormal;').replace('#include <color_fragment>',`#include <color_fragment>\nvec3 fw=pow(abs(normalize(fgNormal)),vec3(4.0));fw/=max(fw.x+fw.y+fw.z,.001);vec3 fp=fgPos/${period.toFixed(4)};float fg=texture2D(finishGrain,fp.yz).r*fw.x+texture2D(finishGrain,fp.xz).r*fw.y+texture2D(finishGrain,fp.xy).r*fw.z;diffuseColor.rgb *= (1.0+(fg-.5)*${cAmp.toFixed(4)});`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(fg-.5)*${rAmp.toFixed(4)},0.0,1.0);`);
-  };m.customProgramCacheKey=()=>`coldwatch-finish-v1-${m.name}`;m.needsUpdate=true;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D finishGrain; varying vec3 fgPos; varying vec3 fgNormal;').replace('#include <color_fragment>',`#include <color_fragment>\nvec3 fw=pow(abs(normalize(fgNormal)),vec3(4.0));fw/=max(fw.x+fw.y+fw.z,.001);vec3 fp=fgPos/${period.toFixed(4)};float fg=texture2D(finishGrain,fp.yz).r*fw.x+texture2D(finishGrain,fp.xz).r*fw.y+texture2D(finishGrain,fp.xy).r*fw.z;diffuseColor.rgb *= (1.0+(fg-.5)*${cAmp.toFixed(4)});${copperMottle}`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(fg-.5)*${rAmp.toFixed(4)},0.0,1.0);`);
+  };m.customProgramCacheKey=()=>`coldwatch-finish-v2-${m.name}`;m.needsUpdate=true;
  };
  const apply=model=>{const seen=new Set();model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(!seen.has(m)){seen.add(m);finish(m)}})};
  return{apply,dispose:()=>grain.dispose()};

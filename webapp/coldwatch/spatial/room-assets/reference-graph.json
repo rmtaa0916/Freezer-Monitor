@@ -893,6 +893,56 @@
         "preservation": "freezer, camera, plaque, stock/inventory code unchanged; one-line app shadow refresh",
         "renderContext": "bounded EGL geometry proof, prior bitmap textures not fully captured, no clinical/live data"
       }
+    },
+    {
+      "id": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
+      "type": "3d-implementation",
+      "label": "DAHLIA W_DHS-1200-BA full-span fascia and glide refinement",
+      "model": "W_DHS-1200-BA",
+      "dimensions_mm": [
+        1200,
+        750,
+        850
+      ],
+      "position": "illustrative room (-2.12,.055,-.98), unchanged",
+      "source": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.sculta",
+      "glb": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.glb",
+      "sha256": "3856f583df40e0ddde5f202e4c84f3d790e5a9cd3f0205e3a5a7d111cbff02e2",
+      "strict_pass": true,
+      "components": 24,
+      "triangles": 5792,
+      "limitations": [
+        "minor fabrication dimensions provisional; rear/underside not photographed",
+        "dielectric copper-like baked-coating finish is an estimate; procedural variation not scanned",
+        "candidate only; no claim of actual product installed at LCP or live validation"
+      ],
+      "previous_sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
+      "nominal_dimensions_mm": {
+        "width": 1200,
+        "height": 850,
+        "depth": 750
+      },
+      "boolean_approximate": false,
+      "warning_count": 0,
+      "fit": "nominal 1200×750×850 unchanged",
+      "opticalComparison": {
+        "referenceRGB": [
+          193,
+          94,
+          60
+        ],
+        "priorEGL": [
+          172,
+          80,
+          33
+        ],
+        "v6EGL": [
+          194,
+          95,
+          59
+        ],
+        "method": "catalog crop vs same camera studio EGL; not photometric calibration"
+      }
     }
   ],
   "links": [
@@ -1538,7 +1588,7 @@
     },
     {
       "source": "integration:catalog-sized-illustrative-room-20261226",
-      "target": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
       "relation": "uses exact nominal model without scaling"
     },
     {
@@ -1570,6 +1620,21 @@
       "source": "asset:room-floor-finish",
       "target": "workflow:labware-calibrated-optics",
       "relation": "reuses calibrated mipmapped grain method; dielectric floor-specific finish"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
+      "target": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "relation": "refines front fascia, seam, feet and copper finish; previous validated model retained"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
+      "target": "ref.dahlia.workbench.catalog-p5",
+      "relation": "matches photographed fascia across nearly full worktop width and front glide silhouette"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "dielectric powder finish and subtle low-frequency procedural variation"
     }
   ]
 }

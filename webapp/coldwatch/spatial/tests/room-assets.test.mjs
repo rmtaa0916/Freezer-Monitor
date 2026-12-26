@@ -18,7 +18,7 @@ test('four reference-backed assets and five placements load without hiding origi
  assert.equal(prepared.names.length,4);assert.equal(prepared.group.children.length,6);assert.equal(prepared.targets.length,26);assert.equal(f.compiled(),1);
  assert(prepared.targets.every(o=>o.visible));assert(!prepared.targets.includes(f.plaque));assert.equal(prepared.group.parent,null);
  let triangles=0,calls=0;prepared.group.traverse(o=>{if(o.isMesh){calls++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}});
- assert(triangles>=52892 && triangles<53500);assert(calls<=45);
+ assert(triangles>=54392 && triangles<55000);assert(calls<=45);
  const plan=roomPlan();assert.deepEqual(plan.door,{x:[1.35,2.37],y:[.055,2.218]});assert.deepEqual(plan.window,{z:[-.52,.98],y:[1.26,2.26]});assert.equal(MANUFACTURER_LAYOUT.workstation.size[2],.75);assert.equal(plan.ceiling.length,5);
  f.room.add(prepared.group);prepared.targets.forEach(o=>o.visible=false);
  assert(f.plaque.visible);assert(prepared.targets.every(o=>!o.visible));disposeRoomAssets(prepared.group);

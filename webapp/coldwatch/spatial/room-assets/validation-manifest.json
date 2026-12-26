@@ -29,11 +29,11 @@
         "cabinet recessed lower trim"
       ],
       "model": "dahlia-w-dhs-1200-ba",
-      "source_model_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba.sculta",
-      "glb_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba.glb",
-      "sculta_glb_sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
+      "source_model_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.sculta",
+      "glb_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.glb",
+      "sculta_glb_sha256": "3856f583df40e0ddde5f202e4c84f3d790e5a9cd3f0205e3a5a7d111cbff02e2",
       "sculta_strict_pass": true,
-      "sculta_validated_components": 23,
+      "sculta_validated_components": 24,
       "reference_nominal_dimensions_mm": {
         "width": 1200,
         "height": 850,
@@ -44,8 +44,8 @@
         "ref.dahlia.official-product-gallery",
         "ref.dahlia.family-manual-p17"
       ],
-      "triangles": 4292,
-      "vertices": 3160,
+      "triangles": 5792,
+      "vertices": 3768,
       "bounds_min_m": [
         -0.6000000238418579,
         0,
@@ -82,6 +82,7 @@
         "foot_tip_left",
         "foot_tip_right",
         "front_edge",
+        "front_reveal",
         "left_frame",
         "left_underlip",
         "rear_rail",
@@ -199,7 +200,9 @@
         "geometry_source": "sculta-native-room/workstation.sculta",
         "glb_path": "sculta-native-room/workstation.glb",
         "reference_limits": "Analogue product, not exact installed identity or field measurement"
-      }
+      },
+      "prior_catalog_glb_sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
+      "finishRefinement": "Full-span copper fascia, dark reveal, minor glides, powder-coated dielectric optical approximation"
     },
     {
       "name": "service-door",
@@ -824,11 +827,11 @@
     "placements": 5
   },
   "validation": {
-    "source": "34-module Vite build, targeted floor material unit test 1/1; previous Node GLTF proof retained",
-    "offlineHtmlBytes": 1698498,
-    "offlineHtmlSha256": "cd090f3608de0c7daaad6347e2faa60cb347016277ad20ac627ab5480d30f527",
-    "preservation": "freezer, camera, plaque, stock/inventory and architecture geometry unchanged; floor-only optical change",
-    "renderContext": "Prior bounded EGL geometry proof retained. Refined floor optics not yet visually verified in live WebGL."
+    "source": "35-module Vite build, five targeted tests pass (room integration, floor, shadow bounds), prior native proof retained",
+    "offlineHtmlBytes": 1703136,
+    "offlineHtmlSha256": "e034f431098936c0d296dbddfce03ed2cba448bcb650edec3ccbac6953254791",
+    "preservation": "camera, freezer, plaque, stock, layout and monitoring unchanged; DAHLIA geometry and finish plus low-intensity room accents and static shadow bounds only",
+    "renderContext": "Same-angle studio EGL DAHLIA comparison; not actual runtime WebGL optics. Prior contextual geometry proof retained."
   },
   "referenceScope": "Candidate only; no deployment",
   "floorFinish": {
@@ -842,5 +845,18 @@
     "noNewLights": true,
     "noNewDrawCalls": true,
     "limits": "Illustrative values; actual material and gloss not measured. No copied private image."
+  },
+  "shadowFit": {
+    "pointLightIntensity": [
+      1.1,
+      0.65
+    ],
+    "mapSize": [
+      1024,
+      1024
+    ],
+    "pad_m": 1.1,
+    "policy": "fit at scene creation and detailed commits; preserve prior projection when invalid/behind-light; unchanged caster cap",
+    "verified": "bounded matrix tests, not live device"
   }
 }

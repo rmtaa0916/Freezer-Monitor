@@ -1,0 +1,37 @@
+# Oriental Giken DAHLIA W_DHS-1200-BA. Catalogue July 2024, print p7, PDF page5.
+# Product W1200 D750 H850 mm exact; drawer/leg details proportional from pictured family.
+# Source: https://cosmosps.com.tw/wp-content/uploads/2024/10/Labfurniture.pdf#page=5
+# Rear and underside not photographed, hidden internal construction omitted; no installed LCP claim.
+# Front=-Y Z up. Distinct slim copper drawer fascia, integral steel C-frame and stepped foot.
+units("mm")
+worktop = box(1200,750,25,at=(0,0,837.5)) | bevel(all,2,segs=5) | mat("dark_phenolic",color=(.22,.235,.27),metallic=.04,roughness=.36)
+front_edge = box(1192,5,12,at=(0,-371,821)) | bevel(all,1,segs=3) | mat("phenolic_edge",color=(.045,.054,.071),metallic=.06,roughness=.4)
+left_underlip = box(5,737,12,at=(-593,0,821)) | bevel(all,1,segs=3) | mat("phenolic_edge",color=(.045,.054,.071),metallic=.06,roughness=.4)
+right_underlip = box(5,737,12,at=(593,0,821)) | bevel(all,1,segs=3) | mat("phenolic_edge",color=(.045,.054,.071),metallic=.06,roughness=.4)
+# Side profile derived from front/side catalogue drawing; estimated minor dimensions, outer envelope exact.
+# Profile uses (depth, height) coordinates before rotation to X-width extrusion.
+left_frame = extrude2d([(-298,16),(-298,53),(205,53),(205,719),(-352,719),(-352,825),(352,825),(352,16)],-25,25) | rot(90,0,90) | move(-561,0,0) | bevel(all,1.4,segs=3) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+right_frame = extrude2d([(-298,16),(-298,53),(205,53),(205,719),(-352,719),(-352,825),(352,825),(352,16)],-25,25) | rot(90,0,90) | move(561,0,0) | bevel(all,1.4,segs=3) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+# Visible inward angular knee brace, matching catalogue side profile silhouette.
+brace_left = extrude2d([(142,719),(205,719),(205,651)],-22,22) | rot(90,0,90) | move(-561,0,0) | bevel(all,.8,segs=2) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+brace_right = extrude2d([(142,719),(205,719),(205,651)],-22,22) | rot(90,0,90) | move(561,0,0) | bevel(all,.8,segs=2) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+foot_tip_left = box(49,18,34,at=(-561,-306,32)) | bevel(all,1.8,segs=3) | mat("black_molded_endcap",color=(.042,.045,.05),roughness=.76)
+foot_tip_right = box(49,18,34,at=(561,-306,32)) | bevel(all,1.8,segs=3) | mat("black_molded_endcap",color=(.042,.045,.05),roughness=.76)
+foot_pad_left_front = cyl(11,16,segs=32,axis=z,at=(-561,-297,8)) | bevel(outer_rim,1,segs=3) | mat("black_molded_endcap",color=(.042,.045,.05),roughness=.76)
+foot_pad_right_front = cyl(11,16,segs=32,axis=z,at=(561,-297,8)) | bevel(outer_rim,1,segs=3) | mat("black_molded_endcap",color=(.042,.045,.05),roughness=.76)
+foot_pad_left_rear = cyl(11,16,segs=32,axis=z,at=(-561,309,8)) | bevel(outer_rim,1,segs=3) | mat("black_molded_endcap",color=(.042,.045,.05),roughness=.76)
+foot_pad_right_rear = cyl(11,16,segs=32,axis=z,at=(561,309,8)) | bevel(outer_rim,1,segs=3) | mat("black_molded_endcap",color=(.042,.045,.05),roughness=.76)
+# Front photo shows uninterrupted fascia to approximately 98% of worktop width, not dark end blocks.
+# Exact fraction and individual minor dimensions remain illustrative estimates.
+bank_top=box(1070,650,14,at=(0,-5,818)) | bevel(all,.8,segs=2) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+bank_bottom=box(1070,635,10,at=(0,-8,729)) | bevel(all,.8,segs=2) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+bank_left=box(10,650,73,at=(-530,-5,767)) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+bank_right=box(10,650,73,at=(530,-5,767)) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+shadow_slot=box(1178,3,73,at=(0,-346.5,768)) | mat("drawer_shadow_line",color=(.045,.037,.035),metallic=0,roughness=.7)
+front_reveal=box(1178,15,13,at=(0,-351,810.75)) | bevel(all,.5,segs=2) | mat("drawer_shadow_line",color=(.045,.037,.035),metallic=0,roughness=.7)
+drawer_1=box(390,18,73,at=(-393,-357,768)) | bevel(all,1.4,segs=6) | mat("copper_orange_baked_coating",color=(.93,.46,.32),metallic=.04,roughness=.42)
+drawer_2=box(390,18,73,at=(0,-357,768)) | bevel(all,1.4,segs=6) | mat("copper_orange_baked_coating",color=(.93,.46,.32),metallic=.04,roughness=.42)
+drawer_3=box(390,18,73,at=(393,-357,768)) | bevel(all,1.4,segs=6) | mat("copper_orange_baked_coating",color=(.93,.46,.32),metallic=.04,roughness=.42)
+# Fine front underside no extra unsupported lock/logo. Long dark back rail visible under top.
+rear_rail=box(1068,38,80,at=(0,314,760)) | bevel(all,1,segs=4) | mat("baked_charcoal_steel",color=(.20,.21,.25),metallic=.19,roughness=.46)
+# Rear panel geometry omitted, unobstructed opening preserved.
