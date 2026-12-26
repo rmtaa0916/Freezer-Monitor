@@ -186,7 +186,7 @@
     {
       "id": "verified:room-browser-cloud-158",
       "type": "verification",
-      "label": "Desktop 1440×1000 and mobile 390×844 software WebGL browser preview passed",
+      "label": "Desktop 1440\u00d71000 and mobile 390\u00d7844 software WebGL browser preview passed",
       "status": "pass",
       "path": "room-assets/browser-preview-proof.json"
     },
@@ -315,7 +315,7 @@
       "evidence_class": "actual-site-photograph",
       "source_url": "withheld; owner-private source not redistributed",
       "limitation": "Surface material and seam spacing not measured",
-      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2–2.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
+      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2\u20132.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
     },
     {
       "id": "asset:room-floor-finish",
@@ -327,7 +327,7 @@
       "clearcoatRoughness": 0.16,
       "metalness": 0,
       "source": "src/model/room-floor-finish.mjs",
-      "status": "Candidate only: shared mipmapped 256² microrelief/roughness texture; existing seam and broad grounding preserved",
+      "status": "Candidate only: shared mipmapped 256\u00b2 microrelief/roughness texture; existing seam and broad grounding preserved",
       "limitations": "Optical material parameters and grain scale illustrative, not inferred measurements; no raw private image in repository"
     },
     {
@@ -924,7 +924,7 @@
       },
       "boolean_approximate": false,
       "warning_count": 0,
-      "fit": "nominal 1200×750×850 unchanged",
+      "fit": "nominal 1200\u00d7750\u00d7850 unchanged",
       "opticalComparison": {
         "referenceRGB": [
           193,
@@ -1031,7 +1031,7 @@
       "type": "manufacturer-reference",
       "label": "Metro 1836FS shelves with 54PS stainless stationary posts",
       "source": "https://metro.com/content/catalog/2022%20HC%20Catalog%20DIGITAL.pdf#page=74",
-      "details": "Catalog pp74–75, photograph and exact 914×457mm shelf and 1385mm stationary post, 3.2mm rim, Type 304/black epoxy-coated collars; model minor dimensions interpreted."
+      "details": "Catalog pp74\u201375, photograph and exact 914\u00d7457mm shelf and 1385mm stationary post, 3.2mm rim, Type 304/black epoxy-coated collars; model minor dimensions interpreted."
     },
     {
       "id": "implementation:metro-1836fs-54ps:sculta-native-v1",
@@ -1146,6 +1146,33 @@
       "label": "Selected box/rack and individual tube view through the same canvas and renderer",
       "source": "src/model/stock-inspection.mjs",
       "scope": "Uses original constructors and synthetic slot mapping; no stock or monitoring changes."
+    },
+    {
+      "id": "reference:optics:polyhaven-studio-small-03",
+      "type": "reference",
+      "label": "Photographed CC0 HDR light environment; not actual lab panorama",
+      "url": "https://polyhaven.com/a/studio_small_03",
+      "sha256": "30933d55e45f0795daf49f3cbefbe0e5ebcb821ee04fb0a2818c02ffc3938817"
+    },
+    {
+      "id": "reference:optics:ambientcg-metal028",
+      "type": "reference",
+      "label": "Actual scanned clean powder-coat roughness only",
+      "url": "https://ambientcg.com/view?id=Metal028",
+      "sha256": "05a769caba6241704d47597921a93d242af06ef643db2cd352af1ec27e6aa636"
+    },
+    {
+      "id": "implementation:realism-optical-pass-20261226",
+      "type": "3d-implementation",
+      "label": "Shared photographic HDR reflection, real coating roughness, 12 depth-gated ray-traced AO atlases and actual geometry contact shadows; 2 existing point lights replaced with fixture-size neutral area emitters. Original Sculta/GLB and freezer/labware constructors unchanged.",
+      "source": "src/model/room-reference-optics.mjs"
+    },
+    {
+      "id": "verification:realism-optical-webgl-20261226",
+      "type": "validation",
+      "label": "24 actual matched asset renders, two full viewer checks, zero WebGL errors, no monitored-system changes",
+      "source": "room-assets/realism-viewer-proof.json",
+      "sha256": "e3a4f4176a40a42942c52bc68e511089d96a19eaa6a1b0be70d40bc90991ac7f"
     }
   ],
   "links": [
@@ -2108,6 +2135,26 @@
       "source": "implementation:shelf-item-inspection-20261226",
       "target": "workflow:labware-calibrated-optics",
       "relation": "reuses original exact labware constructors"
+    },
+    {
+      "source": "implementation:realism-optical-pass-20261226",
+      "target": "reference:optics:polyhaven-studio-small-03",
+      "relation": "uses photographic reflection evidence"
+    },
+    {
+      "source": "implementation:realism-optical-pass-20261226",
+      "target": "reference:optics:ambientcg-metal028",
+      "relation": "uses measured material roughness"
+    },
+    {
+      "source": "implementation:realism-optical-pass-20261226",
+      "target": "integration:freezer-labware-quality-refinement-20261226",
+      "relation": "refines prior visual benchmark"
+    },
+    {
+      "source": "verification:realism-optical-webgl-20261226",
+      "target": "implementation:realism-optical-pass-20261226",
+      "relation": "validates actual viewer"
     }
   ]
 }

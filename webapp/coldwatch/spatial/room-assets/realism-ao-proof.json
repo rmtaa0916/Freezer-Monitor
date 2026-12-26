@@ -1,0 +1,126 @@
+{
+  "method": "six orthographic surface projections, deterministic cosine hemisphere raycast, exact source hashes, no mesh edits",
+  "samples": 24,
+  "stats": [
+    {
+      "name": "workstation",
+      "grid": 128,
+      "raysPerHit": 24,
+      "hits": 92498,
+      "occluded": 12760,
+      "meanAO": 0.9649459470054544,
+      "compressedBytes": 24802,
+      "sourceSha": "103ef7f6b8c86cd2644465ce7ae7409b3eaf1ab9c8e5ccbd51ae8c0f8c63d8a6"
+    },
+    {
+      "name": "service-door",
+      "grid": 128,
+      "raysPerHit": 24,
+      "hits": 55420,
+      "occluded": 4617,
+      "meanAO": 0.9770997327584736,
+      "compressedBytes": 12862,
+      "sourceSha": "18dc51f405d0678465a31e2ab115dd28f20d7b65b75b29cf6981a3c281efd17b"
+    },
+    {
+      "name": "observation-window",
+      "grid": 128,
+      "raysPerHit": 24,
+      "hits": 68544,
+      "occluded": 744,
+      "meanAO": 0.9956525222233713,
+      "compressedBytes": 2415,
+      "sourceSha": "45f3c9192f2758e394b465806cc6c1d95893db2812b4213f735c0729f94501a6"
+    },
+    {
+      "name": "linear-light",
+      "grid": 128,
+      "raysPerHit": 24,
+      "hits": 96384,
+      "occluded": 24359,
+      "meanAO": 0.9433867257544528,
+      "compressedBytes": 22250,
+      "sourceSha": "49f9e79cc0f94a654f54515ba22d30be3402b2a0e8ec130f9666273da6a61449"
+    },
+    {
+      "name": "wall-cupboard-wcg903560",
+      "grid": 128,
+      "raysPerHit": 24,
+      "hits": 93792,
+      "occluded": 6933,
+      "meanAO": 0.9841677788328436,
+      "compressedBytes": 10892,
+      "sourceSha": "879a24bbc9c443a91f0eeca161232750c11cfe5f61adec2c6665bd5dbd54759c"
+    },
+    {
+      "name": "stool-ch040",
+      "grid": 96,
+      "raysPerHit": 24,
+      "hits": 15828,
+      "occluded": 3453,
+      "meanAO": 0.9600289013344498,
+      "compressedBytes": 38743,
+      "sourceSha": "a044f9e8a2600a542a97e8c91837a106c4f63656afad4f9e8b965b5d6dcdb300"
+    },
+    {
+      "name": "medik-mk-s06a",
+      "grid": 96,
+      "raysPerHit": 24,
+      "hits": 23936,
+      "occluded": 5943,
+      "meanAO": 0.9582343771193154,
+      "compressedBytes": 18736,
+      "sourceSha": "5f078ccce8549f3f961a1523bec764a90e149143070cb35261f9f7c9e622b5f8"
+    },
+    {
+      "name": "metro-1836fs-54ps",
+      "grid": 128,
+      "raysPerHit": 24,
+      "hits": 42588,
+      "occluded": 5970,
+      "meanAO": 0.9701520525583456,
+      "compressedBytes": 16303,
+      "sourceSha": "306f48418ee38bd48ae46c2da7eb8ce46175e0b952ff773657b8ae551beefac4"
+    },
+    {
+      "name": "titus-350rl-2410",
+      "grid": 96,
+      "raysPerHit": 24,
+      "hits": 49008,
+      "occluded": 33805,
+      "meanAO": 0.7879951786795953,
+      "compressedBytes": 24032,
+      "sourceSha": "05a467d8a28617daba8821a39d4fd7420cccafb943cd3ac19dbed7ad56b927c2"
+    },
+    {
+      "name": "kwc-fg12l-2030066009",
+      "grid": 96,
+      "raysPerHit": 24,
+      "hits": 45918,
+      "occluded": 1486,
+      "meanAO": 0.9923430207473936,
+      "compressedBytes": 18225,
+      "sourceSha": "40d77d78ab04a92dd9ea33c74a39ec8e47a85fd1269cff5b0152b431ee41a859"
+    },
+    {
+      "name": "akromils-39085-blue",
+      "grid": 96,
+      "raysPerHit": 24,
+      "hits": 52920,
+      "occluded": 11265,
+      "meanAO": 0.9526265534986815,
+      "compressedBytes": 36378,
+      "sourceSha": "b864a9d8ec0e377452f2b65d55ad1640ba3fd61230f2974c12c82ff5f334193b"
+    },
+    {
+      "name": "belart-h18962-0006",
+      "grid": 96,
+      "raysPerHit": 24,
+      "hits": 37236,
+      "occluded": 4905,
+      "meanAO": 0.9703233225230157,
+      "compressedBytes": 11902,
+      "sourceSha": "076e23e084061e367defc7849d3f315ba3188580ed4068a128450ce55016d021"
+    }
+  ]
+}

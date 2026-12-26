@@ -1,0 +1,225 @@
+{
+  "scope": "Source-only candidate; actual Chromium software WebGL2 render and interactions, not physical tablet or production; no new geometry or survey claims. Actual model-comparison renders use matched camera and prior/new optical setups, final room additionally uses two fixture-size area emitters.",
+  "hdr": {
+    "source": "https://polyhaven.com/a/studio_small_03",
+    "author": "Greg Zaal",
+    "license": "CC0",
+    "sha256": "30933d55e45f0795daf49f3cbefbe0e5ebcb821ee04fb0a2818c02ffc3938817",
+    "map": "256x128 linear half float"
+  },
+  "powder_coat": {
+    "source": "https://ambientcg.com/view?id=Metal028",
+    "license": "CC0",
+    "roughness_sha256": "05a769caba6241704d47597921a93d242af06ef643db2cd352af1ec27e6aa636",
+    "treatment": "contrast-normalized roughness only; no copied black color or scratch displacement"
+  },
+  "validation": {
+    "asset_compare": [
+      {
+        "name": "workstation",
+        "mode": "old",
+        "calls": 7,
+        "triangles": 5838,
+        "error": 0
+      },
+      {
+        "name": "workstation",
+        "mode": "new",
+        "calls": 7,
+        "triangles": 5838,
+        "error": 0
+      },
+      {
+        "name": "service-door",
+        "mode": "old",
+        "calls": 10,
+        "triangles": 19934,
+        "error": 0
+      },
+      {
+        "name": "service-door",
+        "mode": "new",
+        "calls": 10,
+        "triangles": 19934,
+        "error": 0
+      },
+      {
+        "name": "observation-window",
+        "mode": "old",
+        "calls": 7,
+        "triangles": 6334,
+        "error": 0
+      },
+      {
+        "name": "observation-window",
+        "mode": "new",
+        "calls": 7,
+        "triangles": 6334,
+        "error": 0
+      },
+      {
+        "name": "linear-light",
+        "mode": "old",
+        "calls": 8,
+        "triangles": 14284,
+        "error": 0
+      },
+      {
+        "name": "linear-light",
+        "mode": "new",
+        "calls": 8,
+        "triangles": 14284,
+        "error": 0
+      },
+      {
+        "name": "wall-cupboard-wcg903560",
+        "mode": "old",
+        "calls": 9,
+        "triangles": 4378,
+        "error": 0
+      },
+      {
+        "name": "wall-cupboard-wcg903560",
+        "mode": "new",
+        "calls": 9,
+        "triangles": 4378,
+        "error": 0
+      },
+      {
+        "name": "stool-ch040",
+        "mode": "old",
+        "calls": 14,
+        "triangles": 19710,
+        "error": 0
+      },
+      {
+        "name": "stool-ch040",
+        "mode": "new",
+        "calls": 14,
+        "triangles": 19710,
+        "error": 0
+      },
+      {
+        "name": "medik-mk-s06a",
+        "mode": "old",
+        "calls": 7,
+        "triangles": 11026,
+        "error": 0
+      },
+      {
+        "name": "medik-mk-s06a",
+        "mode": "new",
+        "calls": 7,
+        "triangles": 11026,
+        "error": 0
+      },
+      {
+        "name": "metro-1836fs-54ps",
+        "mode": "old",
+        "calls": 6,
+        "triangles": 22318,
+        "error": 0
+      },
+      {
+        "name": "metro-1836fs-54ps",
+        "mode": "new",
+        "calls": 6,
+        "triangles": 22318,
+        "error": 0
+      },
+      {
+        "name": "titus-350rl-2410",
+        "mode": "old",
+        "calls": 5,
+        "triangles": 2938,
+        "error": 0
+      },
+      {
+        "name": "titus-350rl-2410",
+        "mode": "new",
+        "calls": 5,
+        "triangles": 2938,
+        "error": 0
+      },
+      {
+        "name": "kwc-fg12l-2030066009",
+        "mode": "old",
+        "calls": 5,
+        "triangles": 6398,
+        "error": 0
+      },
+      {
+        "name": "kwc-fg12l-2030066009",
+        "mode": "new",
+        "calls": 5,
+        "triangles": 6398,
+        "error": 0
+      },
+      {
+        "name": "akromils-39085-blue",
+        "mode": "old",
+        "calls": 5,
+        "triangles": 3262,
+        "error": 0
+      },
+      {
+        "name": "akromils-39085-blue",
+        "mode": "new",
+        "calls": 5,
+        "triangles": 3262,
+        "error": 0
+      },
+      {
+        "name": "belart-h18962-0006",
+        "mode": "old",
+        "calls": 3,
+        "triangles": 3646,
+        "error": 0
+      },
+      {
+        "name": "belart-h18962-0006",
+        "mode": "new",
+        "calls": 3,
+        "triangles": 3646,
+        "error": 0
+      }
+    ],
+    "viewer": [
+      {
+        "name": "desktop",
+        "result": "PASS",
+        "asset_count": 12,
+        "triangles": 120750,
+        "draw_calls": 146,
+        "textures": 40,
+        "gl_error": 0,
+        "lost": false,
+        "control_panel_round_trip": true
+      },
+      {
+        "name": "mobile",
+        "result": "PASS",
+        "asset_count": 12,
+        "triangles": 120746,
+        "draw_calls": 144,
+        "textures": 61,
+        "gl_error": 0,
+        "lost": false,
+        "control_panel_round_trip": true
+      }
+    ]
+  },
+  "protected_byte_identical_sha256": {
+    "src/model/sculta17-assets.js": "348c94695457bbc084341605986ad1d0c17ac8b7262db091d8a955b3e53229ed",
+    "src/model/sculta17-model.js": "db8d6621d784f6675b01f4e2728cf5a51ad74608af0081d486d4016629767e64",
+    "src/model/stock-labware.mjs": "017081e081d2d45deae3fa8b5393af90a3aabc9072e2939e98bb2460919cd8cd",
+    "src/model/stocked-shelf.js": "5c181b2949dad2b0bb000d807f9b3d77286b61190baf10c2ebc02110923c0b3f",
+    "src/model/stock-dummy-inventory.json": "a0eac681c0cdf05918559deab40bb7c0fa5b4bf422e1b1deaf284c3479c8420d",
+    "src/model/stock-inspection.mjs": "84f0c5389e9bbc3a1df478513a13819301bb6e9aac62af728d6debcb339b50f3",
+    "src/model/room-assets-data.js": "ee639039715e144137f145793770a91844964026c73d352815f7d6fb7587f645"
+  },
+  "all_original_room_sculta_glb_byte_identical": true,
+  "fixture_geometry_unchanged": true,
+  "actual_airflow_or_lighting_measurement": false,
+  "standalone_html_sha256": "6464b4915ac6f1d916ebddcacae4fc899411723ae0f76a8cb01dd1d9c255b9d1"
+}

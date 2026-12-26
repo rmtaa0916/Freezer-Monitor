@@ -1,4 +1,7 @@
+import {bakeFurnitureContact} from './model/room-contact-occlusion.mjs';
 import * as THREE from 'three';
+import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import {MANUFACTURER_LAYOUT} from './model/room-layout.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gsap } from 'gsap';
 import { adaptDashboard, validObservation, signedTemperature, snapshotState } from './data/adapter.js';
@@ -386,7 +389,7 @@ function createLabEnvironment(){
  ground(-2.12,-.98,27,.24);ground(0,0,25,.12);ground(1.30,1.13,15,.14);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
  let furnitureGrounded=false;
- room.userData.applyFurnitureGrounding=group=>{if(furnitureGrounded)return;for(const [name,f] of Object.entries(FURNITURE_LAYOUT))if(f.ground&&group.getObjectByName(name)){for(const [x,z] of f.ground.contacts||[[f.position[0],f.position[2]]])ground(x,z,f.ground.radius,f.ground.strength)}furnitureGrounded=true;finishTexture.needsUpdate=true};
+ room.userData.applyFurnitureGrounding=group=>{if(furnitureGrounded)return;room.userData.furnitureContact=bakeFurnitureContact(group,finish);furnitureGrounded=true;finishTexture.needsUpdate=true};
  add('reference-matched pale speckled laboratory floor',new THREE.PlaneGeometry(7,6.05),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
  // Fine, static material cues instead of reflection probes or extra lighting passes.
  const gradientMap=(stops,w=128,h=128,grain=false)=>{
@@ -491,12 +494,16 @@ function createScene() {
   quality=chooseQuality({width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)});
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'default' });
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.10;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.00;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
-  const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 2.0); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; key.shadow.normalBias = .018; scene.add(key);
-  rimLight = new THREE.PointLight('#dce7e5', 1.1, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
-  gridLight = new THREE.PointLight('#d9e1de', .65, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
+  const hemi = new THREE.HemisphereLight('#edf2f2', '#657079', 1.10); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#fffdf8', 1.60); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.00025; key.shadow.normalBias = .006;key.shadow.radius=3;key.shadow.intensity=.55; scene.add(key);
+  // Replace the two synthetic status-colored point lights with the
+  // actual catalog-size modeled ceiling emitters. Status remains in HUD.
+  RectAreaLightUniformsLib.init();
+  const luminaire=MANUFACTURER_LAYOUT['linear-light'];
+  const rect=pos=>{const l=new THREE.RectAreaLight('#f5f7ff',7.0,1.163,.551);l.position.set(pos[0],pos[1]-.065,pos[2]);l.rotation.x=-Math.PI/2;scene.add(l);return l};
+  [rimLight,gridLight]=luminaire.positions.map(rect);
   const labRoom=createLabEnvironment();
   createFreezer();createObservationCamera();fitRoomShadow(scene,freezer,renderer,quality);queueScultaModel();
   equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));
@@ -903,7 +910,7 @@ function applyState(state) {
   root.dataset.tone = h.tone || 'warn';
   const color = h.tone === 'bad' ? '#de716b' : h.tone === 'warn' ? '#d1aa61' : '#5dc2bc';
   if (scene) scene.userData.accent = color;
-  if (rimLight) rimLight.color.set(color); if (gridLight) gridLight.color.set(color);
+  // Health state does not recolor real-world furniture materials.
   const signalText = h.tone === 'bad' ? 'ALERT / CONNECTION EXCEPTION' : h.tone === 'warn' ? 'OBSERVATION / CHECK STATUS' : 'FEED / AVAILABLE';
   $('#cw-reading-state').textContent = dashboard.readingAvailable ? h.name : h.name;
   $('#cw-reading-time').textContent = dashboard.latest ? `RECORDED ${fmtTime(dashboard.latest.time)}` : 'NO OBSERVATION AVAILABLE';
