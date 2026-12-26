@@ -15,6 +15,7 @@ import {prewarmShelf} from './model/shelf-prewarm.mjs';
 import {prepareRoomAssets,disposeRoomAssets} from './model/room-assets.mjs';
 import {createFloorFinish} from './model/room-floor-finish.mjs';
 import {setFloorReflectionBounds} from './model/room-floor-reflection.mjs';
+import {FURNITURE_LAYOUT} from './model/room-furniture-layout.mjs';
 import {fitRoomShadow} from './model/room-shadow-fit.mjs';
 import './styles.css';
 
@@ -368,6 +369,8 @@ function createLabEnvironment(){
  };
  ground(-2.12,-.98,27,.24);ground(0,0,25,.12);ground(1.30,1.13,15,.14);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
+ let furnitureGrounded=false;
+ room.userData.applyFurnitureGrounding=group=>{if(furnitureGrounded)return;for(const [name,f] of Object.entries(FURNITURE_LAYOUT))if(f.ground&&group.getObjectByName(name))ground(f.position[0],f.position[2],f.ground.radius,f.ground.strength);furnitureGrounded=true;finishTexture.needsUpdate=true};
  add('reference-matched pale speckled laboratory floor',new THREE.PlaneGeometry(7,6.05),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
  // Fine, static material cues instead of reflection probes or extra lighting passes.
  const gradientMap=(stops,w=128,h=128,grain=false)=>{
@@ -456,6 +459,7 @@ function queueDetailedRoom(room){
  prepareRoomAssets({room,renderer:requestRenderer,camera,scene:requestScene,canRun}).then(result=>{
   if(!canRun()){disposeRoomAssets(result.group);return}
   room.add(result.group);result.targets.forEach(o=>o.visible=false);
+  room.userData.applyFurnitureGrounding?.(result.group);
   refreshRoomFloorReflection(room);
   fitRoomShadow(requestScene,freezer,requestRenderer,quality);
   requestRenderer.shadowMap.needsUpdate=requestRenderer.shadowMap.enabled;

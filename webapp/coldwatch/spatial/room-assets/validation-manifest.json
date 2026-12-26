@@ -891,6 +891,294 @@
         "glb_path": "sculta-native-room/linear-light.glb",
         "reference_limits": "Analogue product, not exact installed identity or field measurement"
       }
+    },
+    {
+      "name": "wall-cupboard-wcg903560",
+      "integrate": true,
+      "position": [
+        2.88,
+        1.64,
+        -1.273
+      ],
+      "source": "Machlab WCG-903560 exact 900 x 350 x 600 mm cabinet, 5 mm safety glass, concealed hinges, reinforced adjustable shelf. Blue powder finish is documented manufacturer custom option matched to LCP genomics photograph. Not verified present in monitored room.",
+      "reference_ids": [
+        "reference:machlab-wcg903560",
+        "reference:lcp-genomics-photo-2"
+      ],
+      "reference_dimension_m": [
+        0.9,
+        0.6,
+        0.35
+      ],
+      "native_source": "wall-cupboard-wcg903560.sculta",
+      "source_sha256": "d8b5ec7dd93fe8d7d1e3e339caf6eb5d8f8c13af91e4fc63f06798d0f1fed655",
+      "sculta_glb_sha256": "e3ef1e7a3f206d33a41fd60f62d234058dc443d4481f9f10ee9ec900cc37b1f5",
+      "native_bounds_mm": {
+        "min": [
+          -450,
+          -201,
+          0
+        ],
+        "max": [
+          450,
+          175.00000000000006,
+          600
+        ],
+        "size": [
+          900,
+          376.00000000000006,
+          600
+        ]
+      },
+      "triangles": 3116,
+      "parts": 19,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "render_resolution": 1536,
+      "render_sha256": "7165893301cb453bd18d920666b55f1723d7b1405fa58f5bf5d0ff97947527d8",
+      "materials": [
+        {
+          "name": "powdercoat_light_case",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "powdercoat_LCP_blue",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "tempered_glass_5mm",
+          "alpha_mode": "BLEND",
+          "transmission": true
+        },
+        {
+          "name": "hinge_steel",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "gasket",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "brushed_pull",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "shelf_folded_steel",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        }
+      ],
+      "prior_blender_authored_revision": {
+        "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
+        "sculta_glb_sha256": "ed49707c0eeff5f39ce812265ae7ff98b600abd4459f7a8c4ce7c49b477bab86",
+        "triangles": 4308
+      },
+      "rotationY": 0,
+      "placement_scope": "Illustrative addition only; actual installed inventory not confirmed",
+      "source_model_path": "optional-reference-assets/wall-cupboard-wcg903560.sculta",
+      "glb_path": "optional-reference-assets/wall-cupboard-wcg903560.glb",
+      "sculta_validated_components": 19,
+      "sculta_strict_pass": true,
+      "size_m": [
+        0.9,
+        0.6,
+        0.376
+      ],
+      "replace": [],
+      "furniture": true
+    },
+    {
+      "name": "stool-ch040",
+      "integrate": true,
+      "position": [
+        -2.12,
+        0.055,
+        -0.2
+      ],
+      "source": "ASIT CH040 option B black grooved 320 mm PU seat, 400 mm stainless footring and 440\u2013570 mm adjustable height; chosen 510 mm pose. Five-spoke metal base and black caster geometry interpreted from option B product photo; overall base span approximate.",
+      "reference_ids": [
+        "reference:asit-ch040"
+      ],
+      "reference_dimension_m": [
+        0.32,
+        0.51,
+        0.4
+      ],
+      "native_source": "stool-ch040.sculta",
+      "source_sha256": "ed186193412c38c615cb368d2978761066744faf15344da8e7d5ed4b8dfa2872",
+      "sculta_glb_sha256": "a044f9e8a2600a542a97e8c91837a106c4f63656afad4f9e8b965b5d6dcdb300",
+      "native_bounds_mm": {
+        "min": [
+          -223.2062836437608,
+          -256.665227823003,
+          0.1176886435917659
+        ],
+        "max": [
+          265,
+          256.665227823003,
+          510
+        ],
+        "size": [
+          488.2062836437608,
+          513.330455646006,
+          509.88231135640825
+        ]
+      },
+      "triangles": 19696,
+      "parts": 51,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "render_resolution": 1536,
+      "render_sha256": "cbc9230fe6d17dc393db64111e6a8415b3055aa1e5d2009169227b51fd433b32",
+      "materials": [
+        {
+          "name": "polished_chrome",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "caster_cap",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "black_caster",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "black_caster_housing",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "chrome_pivot",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "black_mechanism",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "black_mechanism",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "polished_chrome",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "yellow_unlettered_label",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "polished_chrome",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "black_mechanism",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        },
+        {
+          "name": "black_moulded_pu",
+          "alpha_mode": "OPAQUE",
+          "transmission": false
+        }
+      ],
+      "prior_blender_authored_revision": {
+        "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
+        "sculta_glb_sha256": "fa9d7bff68033fe3590753aed74276c29debaa833440d363da11a3f059ff22c0",
+        "triangles": 6260
+      },
+      "rotationY": 0,
+      "placement_scope": "Illustrative addition only; actual installed inventory not confirmed",
+      "source_model_path": "optional-reference-assets/stool-ch040.sculta",
+      "glb_path": "optional-reference-assets/stool-ch040.glb",
+      "sculta_validated_components": 51,
+      "sculta_strict_pass": true,
+      "size_m": [
+        0.4882062836,
+        0.5098823114,
+        0.5133304556
+      ],
+      "replace": [],
+      "furniture": true
+    },
+    {
+      "name": "medik-mk-s06a",
+      "integrate": true,
+      "position": [
+        3.08,
+        0.055,
+        0.1
+      ],
+      "rotationY": 0,
+      "source": "Official MEDIK MK-S06A 600\u00d7400\u00d7800 mm, two stainless shelves, three-sided rails, four 75mm casters and two brakes. Front and 3/4 photo inspected; minor dimensions estimated. Illustrative addition.",
+      "reference_ids": [
+        "reference:medik-mk-s06a-official"
+      ],
+      "reference_dimension_m": [
+        0.6,
+        0.8,
+        0.4
+      ],
+      "size_m": [
+        0.5999999791,
+        0.7998888266,
+        0.3999999911
+      ],
+      "native_source": "medik-mk-s06a-v1.sculta",
+      "source_sha256": "2fcb4d4b1f9dcaf7f845a526cbd35cf5305561974fbab4d200f90f91ef62d164",
+      "sculta_glb_sha256": "5f078ccce8549f3f961a1523bec764a90e149143070cb35261f9f7c9e622b5f8",
+      "glb": "medik-mk-s06a-v1.glb",
+      "triangles": 11012,
+      "vertices": 9728,
+      "parts": 65,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 5,
+      "material_names": [
+        "polished_stainless_tube",
+        "satin_stainless_tray",
+        "caster_metal",
+        "gray_caster_hub",
+        "blue_caster_tread"
+      ],
+      "bounds_min_m": [
+        -0.3000000119,
+        0.0001111853,
+        -0.1999999881
+      ],
+      "bounds_max_m": [
+        0.2999999672,
+        0.8000000119,
+        0.200000003
+      ],
+      "placement_scope": "Illustrative only; no assertion of installed LCP equipment",
+      "source_model_path": "optional-reference-assets/medik-mk-s06a-v1.sculta",
+      "glb_path": "optional-reference-assets/medik-mk-s06a-v1.glb",
+      "sculta_validated_components": 65,
+      "sculta_strict_pass": true,
+      "replace": [],
+      "furniture": true
     }
   ],
   "architecture": {
@@ -927,16 +1215,18 @@
       "ceilingY": 3.0105
     },
     "fallbackTargets": 26,
-    "materialGroupMeshes": 44,
-    "placements": 5,
-    "roomAssetTriangles": 54472
+    "materialGroupMeshes": 68,
+    "placements": 8,
+    "roomAssetTriangles": 88296
   },
   "validation": {
-    "source": "Seven targeted integration/material/shadow/reflection tests passed; Vite compiled 36 modules. EGL GLES 3.2 compiled exact analytic reflection functions and rendered same perspective with reflection toggle. Cabinet strict Sculta 32 watertight parts, no approximate Boolean; source and GLB hashes pinned.",
-    "offlineHtmlBytes": 1696813,
-    "offlineHtmlSha256": "8c8cefd9e6e65a1d5406e1d4bb266df429018880d9662cfc76e0b1713b1d581d",
-    "preservation": "Only workstation continuity and floor optical response changed; no monitoring, inventory, camera, freezer, plaque, other room GLBs, light or draw-call changes.",
-    "renderContext": "Actual exported scene geometry 81,890 triangles/114 meshes (closed-state contextual subset; bitmap textures omitted/reconstructed as before). Compared same camera and geometry; reflection alone toggled. Live device WebGL not established."
+    "source": "Nine targeted tests passed. Vite 38 modules compiled. Three additional models strict Sculta 0.4.7, watertight; actual GLTFLoader exact bbox and material batch tests; both EGL contextual models rendered.",
+    "offlineHtmlBytes": 1910468,
+    "offlineHtmlSha256": "9bfdcce6aeb20c599f61cd310acc53449e1dbb5203e23d9871383adca0a53fa9",
+    "roomAssetTriangles": 88296,
+    "roomAssetMaterialMeshes": 68,
+    "renderContext": "Contextual actual geometry 115714 triangles/138 meshes; partial original textures and cutaway ceiling omitted/reconstructed as existing proof; no live WebGL test.",
+    "preservation": "Existing blue-and-white bench, freezer, camera, plaque, door, window, lights, inventory and monitor unchanged; no production deployment."
   },
   "referenceScope": "Candidate only; no deployment",
   "floorFinish": {
@@ -968,5 +1258,10 @@
     "pad_m": 1.1,
     "policy": "fit at scene creation and detailed commits; preserve prior projection when invalid/behind-light; unchanged caster cap",
     "verified": "bounded matrix tests, not live device"
+  },
+  "furnitureAddition": {
+    "placement_scope": "All three new furnishings are illustrative catalog additions; no measured LCP installation is asserted. Existing protected freezer/camera/plaque/door/window/stock maintained.",
+    "metalOptics": "Shared low-resolution neutral procedural environment only for new furniture metal and cabinet glass; one prefilter, no dynamic reflection pass. Cabinet glazing uses alpha approximation in room mode, transmission disabled to avoid scene pass. All actual model geometry retained.",
+    "floorContact": "One existing floor texture is updated once after models commit; no new draw calls for grounding."
   }
 }

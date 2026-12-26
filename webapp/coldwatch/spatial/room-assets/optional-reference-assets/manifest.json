@@ -9,8 +9,12 @@
   "assets": [
     {
       "name": "wall-cupboard-wcg903560",
-      "integrate": false,
-      "position": null,
+      "integrate": true,
+      "position": [
+        2.88,
+        1.64,
+        -1.273
+      ],
       "source": "Machlab WCG-903560 exact 900 x 350 x 600 mm cabinet, 5 mm safety glass, concealed hinges, reinforced adjustable shelf. Blue powder finish is documented manufacturer custom option matched to LCP genomics photograph. Not verified present in monitored room.",
       "reference_ids": [
         "reference:machlab-wcg903560",
@@ -90,12 +94,18 @@
         "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
         "sculta_glb_sha256": "ed49707c0eeff5f39ce812265ae7ff98b600abd4459f7a8c4ce7c49b477bab86",
         "triangles": 4308
-      }
+      },
+      "rotationY": 0,
+      "placement_scope": "Illustrative addition only; actual installed inventory not confirmed"
     },
     {
       "name": "stool-ch040",
-      "integrate": false,
-      "position": null,
+      "integrate": true,
+      "position": [
+        -2.12,
+        0.055,
+        -0.2
+      ],
       "source": "ASIT CH040 option B black grooved 320 mm PU seat, 400 mm stainless footring and 440\u2013570 mm adjustable height; chosen 510 mm pose. Five-spoke metal base and black caster geometry interpreted from option B product photo; overall base span approximate.",
       "reference_ids": [
         "reference:asit-ch040"
@@ -199,7 +209,63 @@
         "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
         "sculta_glb_sha256": "fa9d7bff68033fe3590753aed74276c29debaa833440d363da11a3f059ff22c0",
         "triangles": 6260
-      }
+      },
+      "rotationY": 0,
+      "placement_scope": "Illustrative addition only; actual installed inventory not confirmed"
+    },
+    {
+      "name": "medik-mk-s06a",
+      "integrate": true,
+      "position": [
+        3.08,
+        0.055,
+        0.1
+      ],
+      "rotationY": 0,
+      "source": "Official MEDIK MK-S06A 600\u00d7400\u00d7800 mm, two stainless shelves, three-sided rails, four 75mm casters and two brakes. Front and 3/4 photo inspected; minor dimensions estimated. Illustrative addition.",
+      "reference_ids": [
+        "reference:medik-mk-s06a-official"
+      ],
+      "reference_dimension_m": [
+        0.6,
+        0.8,
+        0.4
+      ],
+      "size_m": [
+        0.5999999791,
+        0.7998888266,
+        0.3999999911
+      ],
+      "native_source": "medik-mk-s06a-v1.sculta",
+      "source_sha256": "2fcb4d4b1f9dcaf7f845a526cbd35cf5305561974fbab4d200f90f91ef62d164",
+      "sculta_glb_sha256": "5f078ccce8549f3f961a1523bec764a90e149143070cb35261f9f7c9e622b5f8",
+      "glb": "medik-mk-s06a-v1.glb",
+      "triangles": 11012,
+      "vertices": 9728,
+      "parts": 65,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 5,
+      "material_names": [
+        "polished_stainless_tube",
+        "satin_stainless_tray",
+        "caster_metal",
+        "gray_caster_hub",
+        "blue_caster_tread"
+      ],
+      "bounds_min_m": [
+        -0.3000000119,
+        0.0001111853,
+        -0.1999999881
+      ],
+      "bounds_max_m": [
+        0.2999999672,
+        0.8000000119,
+        0.200000003
+      ],
+      "placement_scope": "Illustrative only; no assertion of installed LCP equipment"
     }
   ]
 }

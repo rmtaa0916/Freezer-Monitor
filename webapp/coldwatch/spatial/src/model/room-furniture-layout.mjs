@@ -1,0 +1,22 @@
+// Catalog-based illustrative additions, not a surveyed installed inventory.
+// Positions in metres; existing architecture, freezer, plaque, camera and
+// equipment interaction coordinates are unchanged. Closed-state clearances
+// are checked for the illustrative room only, not certified clinical egress.
+export const FURNITURE_LAYOUT=Object.freeze({
+ 'wall-cupboard-wcg903560':{position:[2.88,1.64,-1.273],rotationY:0,size_m:[.9,.6,.376],bounds:{min:[2.43,1.64,-1.448],max:[3.33,2.24,-1.072]}},
+ 'stool-ch040':{position:[-2.12,.055,-.20],rotationY:0,size_m:[.4882062836,.5098823114,.5133304556],bounds:{min:[-2.343207,.055117,-.456666],max:[-1.855,.565,.056666]},ground:{radius:12,strength:.14}},
+ 'medik-mk-s06a':{position:[3.08,.055,.10],rotationY:0,size_m:[.5999999791,.7998888266,.3999999911],bounds:{min:[2.78,.055111,-.10],max:[3.38,.855,.30]},ground:{radius:12,strength:.16}},
+});
+export const ILLUSTRATIVE_ROOM=Object.freeze({rear:-1.45,left:-3.5,right:3.5,front:4.6,floor:.055,top:3.155,door:{x0:1.35,x1:2.37,hinge:[2.37,-1.45],inwardRadius:1.02}});
+export function overlaps(a,b,margin=0){return [0,1,2].every(i=>a.min[i]<b.max[i]+margin&&a.max[i]>b.min[i]-margin)}
+export function validPlacement(bounds,{room=ILLUSTRATIVE_ROOM,floorFurniture=false}={}){
+ if(!bounds||![...bounds.min,...bounds.max].every(Number.isFinite)||bounds.min.some((v,i)=>v>=bounds.max[i]))return false;
+ if(bounds.min[0]<room.left||bounds.max[0]>room.right||bounds.min[1]<room.floor-.001||bounds.max[1]>room.top||bounds.min[2]<room.rear-.002||bounds.max[2]>room.front)return false;
+ if(bounds.min[0]<room.door.x1&&bounds.max[0]>room.door.x0&&bounds.min[2]<room.rear+1.15&&bounds.min[1]<2.218)return false;
+ if(floorFurniture){
+  const [hx,hz]=room.door.hinge;
+  const x=Math.max(bounds.min[0],Math.min(hx,bounds.max[0])),z=Math.max(bounds.min[2],Math.min(hz,bounds.max[2]));
+  if(Math.hypot(x-hx,z-hz)<room.door.inwardRadius)return false;
+ }
+ return true;
+}

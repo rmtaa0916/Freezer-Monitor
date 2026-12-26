@@ -366,7 +366,7 @@
       "id": "asset:wall-cupboard-wcg903560",
       "type": "3d-asset",
       "label": "wall-cupboard-wcg903560",
-      "status": "Sculta-native validated standalone; no room placement",
+      "status": "Strict native Sculta validated, integrated as catalog-reference illustrative furniture; actual facility presence unverified",
       "triangle_count": 4308,
       "draw_call_bound": 4,
       "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
@@ -391,7 +391,7 @@
       "id": "asset:stool-ch040",
       "type": "3d-asset",
       "label": "stool-ch040",
-      "status": "Sculta-native validated standalone; no room placement",
+      "status": "Strict native Sculta validated, integrated as catalog-reference illustrative furniture; actual facility presence unverified",
       "triangle_count": 6260,
       "draw_call_bound": 3,
       "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
@@ -978,6 +978,45 @@
       "type": "integration",
       "label": "Blue-white cabinet hardware and reference-led reflective floor",
       "status": "candidate; device WebGL and physical site fit unverified"
+    },
+    {
+      "id": "reference:medik-mk-s06a-official",
+      "type": "manufacturer-reference",
+      "label": "MEDIK MK-S06A manufacturer page and two photographs",
+      "source": "https://www.mediksurgical.com/stainless-steel-trolley/stainless-steel-trolley.html",
+      "nominal_dimensions_mm": [
+        600,
+        400,
+        800
+      ],
+      "caster_diameter_mm": 75,
+      "shelves": 2,
+      "brakes": 2
+    },
+    {
+      "id": "implementation:utility-trolley:medik-mk-s06a:sculta-native-v1",
+      "type": "3d-implementation",
+      "label": "Reference-led two-tier stainless mobile utility trolley, candidate only",
+      "triangles": 11012,
+      "components": 65,
+      "material_batches": 5,
+      "strict_pass": true,
+      "glb_sha256": "5f078ccce8549f3f961a1523bec764a90e149143070cb35261f9f7c9e622b5f8"
+    },
+    {
+      "id": "integration:manufacturer-furniture-expansion-20261226",
+      "type": "integration",
+      "label": "Three manufacturer-reference furnishings integrated with protected room assets",
+      "scope": "Illustrative placement only; not installed facility inventory",
+      "triangles_added": 33824,
+      "material_batches_added": 24
+    },
+    {
+      "id": "implementation:furniture-neutral-metal-optics",
+      "type": "3d-implementation",
+      "label": "Shared low-resolution environment for new chrome and stainless steel",
+      "source": "src/model/room-metal-environment.mjs",
+      "scope": "Analytical neutral studio reflectance, not site panorama; one static prefilter; room glass alpha approximation avoids transmission pass."
     }
   ],
   "links": [
@@ -1725,6 +1764,46 @@
       "source": "integration:blue-white-hardware-and-reflective-floor-20261226",
       "target": "integration:blue-white-workstation-restoration-20261226",
       "relation": "preserves cabinet selection and current architecture"
+    },
+    {
+      "source": "implementation:utility-trolley:medik-mk-s06a:sculta-native-v1",
+      "target": "reference:medik-mk-s06a-official",
+      "relation": "nominal dimensions, rail arrangement, push handle and 75mm caster visual evidence"
+    },
+    {
+      "source": "implementation:utility-trolley:medik-mk-s06a:sculta-native-v1",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "native geometry and multi-view optical comparison; material coefficients approximate"
+    },
+    {
+      "source": "integration:manufacturer-furniture-expansion-20261226",
+      "target": "asset:wall-cupboard-wcg903560",
+      "relation": "places exact preexisting asset"
+    },
+    {
+      "source": "integration:manufacturer-furniture-expansion-20261226",
+      "target": "asset:stool-ch040",
+      "relation": "places exact preexisting asset"
+    },
+    {
+      "source": "integration:manufacturer-furniture-expansion-20261226",
+      "target": "implementation:utility-trolley:medik-mk-s06a:sculta-native-v1",
+      "relation": "places verified new asset"
+    },
+    {
+      "source": "integration:manufacturer-furniture-expansion-20261226",
+      "target": "integration:blue-white-hardware-and-reflective-floor-20261226",
+      "relation": "retains current room and cabinet"
+    },
+    {
+      "source": "integration:manufacturer-furniture-expansion-20261226",
+      "target": "implementation:furniture-neutral-metal-optics",
+      "relation": "uses shared material optics"
+    },
+    {
+      "source": "implementation:furniture-neutral-metal-optics",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses material-specific reflection and calibrated roughness approach"
     }
   ]
 }
