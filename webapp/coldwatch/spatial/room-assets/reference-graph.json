@@ -468,6 +468,162 @@
       "material_batches": 3,
       "strict_pass": true,
       "scope": "cloud CLI; physical room fit and tablet render unverified"
+    },
+    {
+      "id": "ref.dahlia.workbench.catalog-p5",
+      "type": "manufacturer-reference",
+      "label": "ref.dahlia.workbench.catalog-p5",
+      "source": "https://cosmosps.com.tw/wp-content/uploads/2024/10/Labfurniture.pdf#page=5",
+      "private_page_capture_sha256": "156f1ad25a1d7adcea6eae6c1a4ecc4a424c7bd5adc682d1bdbc84433650b38d",
+      "coverage": [
+        "manufacturer photo",
+        "front elevation",
+        "side elevation",
+        "product variant dimensions",
+        "mobile cabinet detail"
+      ],
+      "limitations": [
+        "rear/underside not shown directly",
+        "do not mix bench with reagent rack and bench-only SKU"
+      ]
+    },
+    {
+      "id": "ref.stahl.6413-e2.catalog-p5",
+      "type": "manufacturer-reference",
+      "label": "ref.stahl.6413-e2.catalog-p5",
+      "source": "https://r-stahl.com/fileadmin/tx_aimeos/Files/n_/gb/PO_PSS_2545708_en_GB/product-overview-cleanroom-light-fitting-6413-en-gb-rstahl.pdf#page=5",
+      "private_page_capture_sha256": "a49c1a7cd093c05ee99d2963c43a5ac78448f2e8c0e54f3bf8e400307697d27e",
+      "coverage": [
+        "front/light face",
+        "orthogonal side",
+        "mounting brackets",
+        "section",
+        "600x600 cutout",
+        "623.30 face, 121 depth"
+      ],
+      "limitations": [
+        "top rear details only as drawing",
+        "not measured LCP lamp"
+      ]
+    },
+    {
+      "id": "ref.kurtzon.el-r-tw.catalog-p2",
+      "type": "manufacturer-reference",
+      "label": "ref.kurtzon.el-r-tw.catalog-p2",
+      "source": "https://www.kurtzon.com/SPECS/CLEANROOM/L/KURTZON_SPEC_EL-R-LED-TW.pdf#page=2",
+      "private_page_capture_sha256": "b2f4c37bf56e47a7c29c14a76466c1e96f541242fef40e22f494b419e4a62df7",
+      "coverage": [
+        "orthogonal housing top",
+        "front frame",
+        "section",
+        "mounting/gasket/captive screw detail"
+      ],
+      "limitations": [
+        "choose one exact size row, not all",
+        "photo evidence separate"
+      ]
+    },
+    {
+      "id": "ref.signify.crg.catalog-p2",
+      "type": "manufacturer-reference",
+      "label": "ref.signify.crg.catalog-p2",
+      "source": "https://www.assets.signify.com/is/content/PhilipsLighting/64573e6b9b534f478dd9a87f011c66a6#page=2",
+      "private_page_capture_sha256": "b454c7ee4d424ecfde8578bbe59dc42f85cbf9aa99b306fca823f4fe3e3f93b0",
+      "coverage": [
+        "front elevation/cross-section",
+        "lamp housing",
+        "top knockout locations",
+        "size-specific dimensions"
+      ],
+      "limitations": [
+        "no exact LCP confirmation",
+        "separate fluorescent alternative"
+      ]
+    },
+    {
+      "id": "ref.flakt.crwr.catalog-p29",
+      "type": "manufacturer-reference",
+      "label": "ref.flakt.crwr.catalog-p29",
+      "source": "https://climatech-eng.com/wp-content/uploads/2024/03/Clean-rooms-doors-and-windows-technical-data.pdf#page=29",
+      "private_page_capture_sha256": "be291f271db51312c48fc85ac77f067e50ee77c3ffbd628aeabb0487339bb567",
+      "coverage": [
+        "front and side profiles",
+        "double glazing flush both faces",
+        "60mm CRWR/CRWM",
+        "vertical attachment sections",
+        "dimension grid"
+      ],
+      "limitations": [
+        "CRWD 62mm is a different model",
+        "room opening and exact finish unmeasured"
+      ]
+    },
+    {
+      "id": "ref.flakt.dh.catalog-p9",
+      "type": "manufacturer-reference",
+      "label": "ref.flakt.dh.catalog-p9",
+      "source": "https://climatech-eng.com/wp-content/uploads/2024/03/Clean-rooms-doors-and-windows-technical-data.pdf#page=9",
+      "private_page_capture_sha256": "45b5bdfadfdddb6788f252dcacf48494374eac3a606d381e45848acd4cd16da2",
+      "coverage": [
+        "door dimensional relationship",
+        "clear opening versus construction dimension"
+      ],
+      "limitations": [
+        "p7 front/cross-section currently unavailable as image",
+        "link retained for catalog text evidence"
+      ]
+    },
+    {
+      "id": "ref.dahlia.official-product-gallery",
+      "type": "manufacturer-reference",
+      "label": "Oriental Giken DAHLIA official gallery",
+      "source": "https://www.orientalgiken.co.jp/latest_products/labfurniture/dahlia/",
+      "coverage": [
+        "all-steel construction",
+        "copper orange accent",
+        "textured coating",
+        "three-stage drawer slides"
+      ],
+      "limitations": [
+        "exact rear/underside geometry not observed"
+      ]
+    },
+    {
+      "id": "ref.dahlia.family-manual-p17",
+      "type": "manufacturer-reference",
+      "label": "DAHLIA family operation manual",
+      "source": "https://www.orientalgiken.co.jp/pdf/lf_manual.pdf#page=17",
+      "coverage": [
+        "family manual indexed DAHLIA DH type p16 (PDF p17)"
+      ],
+      "limitations": [
+        "page screenshot not independently retrievable at review; no exact SKU underside assertion"
+      ]
+    },
+    {
+      "id": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "type": "3d-implementation",
+      "label": "Oriental Giken DAHLIA W_DHS-1200-BA no-rack analogue",
+      "model": "W_DHS-1200-BA",
+      "dimensions_mm": [
+        1200,
+        750,
+        850
+      ],
+      "position": "unassigned; exact nominal product dimensions",
+      "source": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba.sculta",
+      "glb": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba.glb",
+      "sha256": "cc306b7204c2962676a83f5bb835d33d8847bd2b34fc99b71227c04003a8282f",
+      "strict_pass": true,
+      "components": 23,
+      "triangles": 4292,
+      "limitations": [
+        "additional 150 mm depth versus current illustrative 600 mm",
+        "minor geometry inferred from brochure proportions",
+        "rear/underside not directly verified",
+        "not installed LCP identity",
+        "not integrated or deployed"
+      ]
     }
   ],
   "links": [
@@ -940,6 +1096,61 @@
       "source": "implementation:linear-light:sculta-native-v3",
       "target": "reference:le-lrst600-2l",
       "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "ref.dahlia.workbench.catalog-p5",
+      "target": "asset:workstation",
+      "relation": "technical alternative evidence; not installed identification"
+    },
+    {
+      "source": "ref.stahl.6413-e2.catalog-p5",
+      "target": "asset:linear-light",
+      "relation": "technical alternative evidence; not installed identification"
+    },
+    {
+      "source": "ref.kurtzon.el-r-tw.catalog-p2",
+      "target": "asset:linear-light",
+      "relation": "technical alternative evidence; not installed identification"
+    },
+    {
+      "source": "ref.signify.crg.catalog-p2",
+      "target": "asset:linear-light",
+      "relation": "technical alternative evidence; not installed identification"
+    },
+    {
+      "source": "ref.flakt.crwr.catalog-p29",
+      "target": "asset:observation-window",
+      "relation": "technical alternative evidence; not installed identification"
+    },
+    {
+      "source": "ref.flakt.dh.catalog-p9",
+      "target": "asset:service-door",
+      "relation": "technical alternative evidence; not installed identification"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "ref.dahlia.workbench.catalog-p5",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "ref.dahlia.official-product-gallery",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "ref.dahlia.family-manual-p17",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "asset:workstation",
+      "relation": "independent candidate alternative"
     }
   ]
 }
