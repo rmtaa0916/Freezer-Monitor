@@ -318,6 +318,60 @@
       "label": "Pale warm gray fine speckled polished appearance with narrow seam",
       "roughness": 0.34,
       "exact_material": "unknown"
+    },
+    {
+      "id": "reference:machlab-wcg903560",
+      "type": "online-reference",
+      "label": "Machlab WCG-903560 glass swing-door wall cupboard manufacturer datasheet",
+      "url": "https://machlab.com.my/wp-content/uploads/2022/01/Machlab-Wall-Cabinet-WCG-Glass-Swing-Door-Datasheet.pdf",
+      "dimensions_mm": [
+        900,
+        350,
+        600
+      ],
+      "glass_mm": 5,
+      "sample_photo": "https://machlab.com.my/wp-content/uploads/2021/09/WSG-75-G.png"
+    },
+    {
+      "id": "reference:asit-ch040",
+      "type": "online-reference",
+      "label": "ASIT CH040 lab stool option B manufacturer product photo and specifications",
+      "url": "https://esdfurniture.com/product/lab-stool-chair/",
+      "seat_diameter_mm": 320,
+      "footring_diameter_mm": 400,
+      "seat_height_mm": [
+        440,
+        570
+      ]
+    },
+    {
+      "id": "verified:optional-reference-models",
+      "type": "verification",
+      "label": "Two optional product-reference models; 59 strict Sculta components; Blender GLB exports",
+      "status": "pass",
+      "path": "room-assets/optional-reference-assets/manifest.json"
+    },
+    {
+      "id": "asset:wall-cupboard-wcg903560",
+      "type": "3d-asset",
+      "label": "wall-cupboard-wcg903560",
+      "status": "validated standalone; not placed",
+      "triangle_count": 4308,
+      "draw_call_bound": 4,
+      "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
+      "sculta_glb_sha256": "ed49707c0eeff5f39ce812265ae7ff98b600abd4459f7a8c4ce7c49b477bab86",
+      "path": "room-assets/optional-reference-assets/wall-cupboard-wcg903560.glb"
+    },
+    {
+      "id": "asset:stool-ch040",
+      "type": "3d-asset",
+      "label": "stool-ch040",
+      "status": "validated standalone; not placed",
+      "triangle_count": 6260,
+      "draw_call_bound": 3,
+      "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
+      "sculta_glb_sha256": "fa9d7bff68033fe3590753aed74276c29debaa833440d363da11a3f059ff22c0",
+      "path": "room-assets/optional-reference-assets/stool-ch040.glb"
     }
   ],
   "links": [
@@ -665,6 +719,41 @@
       "source": "asset:room-floor-finish",
       "target": "reference:owner-room-floor-private",
       "relation": "visual appearance matched from actual site evidence"
+    },
+    {
+      "source": "asset:wall-cupboard-wcg903560",
+      "target": "reference:machlab-wcg903560",
+      "relation": "manufacturer reference and comparable LCP style"
+    },
+    {
+      "source": "asset:wall-cupboard-wcg903560",
+      "target": "reference:lcp-genomics-photo-2",
+      "relation": "manufacturer reference and comparable LCP style"
+    },
+    {
+      "source": "asset:wall-cupboard-wcg903560",
+      "target": "gap:actual-room-photos",
+      "relation": "placement withheld until confirmed"
+    },
+    {
+      "source": "asset:wall-cupboard-wcg903560",
+      "target": "verified:optional-reference-models",
+      "relation": "strict verified"
+    },
+    {
+      "source": "asset:stool-ch040",
+      "target": "reference:asit-ch040",
+      "relation": "manufacturer reference and comparable LCP style"
+    },
+    {
+      "source": "asset:stool-ch040",
+      "target": "gap:actual-room-photos",
+      "relation": "placement withheld until confirmed"
+    },
+    {
+      "source": "asset:stool-ch040",
+      "target": "verified:optional-reference-models",
+      "relation": "strict verified"
     }
   ]
 }

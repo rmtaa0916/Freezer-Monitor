@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "up": "Y",
+  "layout": "standalone product-reference models, not placed in Coldwatch room",
+  "assets": [
+    {
+      "name": "wall-cupboard-wcg903560",
+      "position": null,
+      "rotationY": 0,
+      "integrate": false,
+      "source": "Machlab WCG-903560 exact 900 x 350 x 600 mm cabinet, 5 mm safety glass, concealed hinges, reinforced adjustable shelf. Blue powder finish is documented manufacturer custom option matched to LCP genomics photograph. Not verified present in monitored room.",
+      "reference_ids": [
+        "reference:machlab-wcg903560",
+        "reference:lcp-genomics-photo-2"
+      ],
+      "reference_dimension_m": [
+        0.9,
+        0.6,
+        0.35
+      ],
+      "replace": [],
+      "vertices": 2208,
+      "triangles": 4308,
+      "bounds_min_m": [
+        -0.44999998807907104,
+        0.0,
+        -0.17499999701976776
+      ],
+      "bounds_max_m": [
+        0.44999998807907104,
+        0.6000000238418579,
+        0.20799998939037323
+      ],
+      "size_m": [
+        0.8999999761581421,
+        0.6000000238418579,
+        0.382999986410141
+      ],
+      "material_names": [
+        "cabinet_blue",
+        "clear_glass",
+        "paint",
+        "steel"
+      ],
+      "parts": [
+        "powder coated side carcass",
+        "powder coated side carcass.001",
+        "powder coated top and bottom",
+        "powder coated top and bottom.001",
+        "electro-galvanised back panel",
+        "adjustable middle shelf",
+        "reinforced shelf U-channel front edge",
+        "glazed hinged door side rail",
+        "glazed hinged door side rail.001",
+        "glazed door top/bottom rail",
+        "glazed door top/bottom rail.001",
+        "5 mm framed tempered glass",
+        "upright pull",
+        "pull standoff",
+        "pull standoff.001",
+        "concealed inner hinge mounting plate",
+        "concealed inner hinge mounting plate.001",
+        "glazed hinged door side rail.002",
+        "glazed hinged door side rail.003",
+        "glazed door top/bottom rail.002",
+        "glazed door top/bottom rail.003",
+        "5 mm framed tempered glass.001",
+        "upright pull.001",
+        "pull standoff.002",
+        "pull standoff.003",
+        "concealed inner hinge mounting plate.002",
+        "concealed inner hinge mounting plate.003"
+      ],
+      "batched_drawcalls_upper_bound": 4,
+      "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
+      "sculta_strict_pass": true,
+      "sculta_validated_components": 27,
+      "sculta_glb_sha256": "ed49707c0eeff5f39ce812265ae7ff98b600abd4459f7a8c4ce7c49b477bab86"
+    },
+    {
+      "name": "stool-ch040",
+      "position": null,
+      "rotationY": 0,
+      "integrate": false,
+      "source": "ASIT CH040 option B black grooved 320 mm PU seat, 400 mm stainless footring and 440\u2013570 mm adjustable height; chosen 510 mm pose. Five-spoke metal base and black caster geometry interpreted from option B product photo; overall base span approximate.",
+      "reference_ids": [
+        "reference:asit-ch040"
+      ],
+      "reference_dimension_m": [
+        0.32,
+        0.51,
+        0.4
+      ],
+      "replace": [],
+      "vertices": 3192,
+      "triangles": 6260,
+      "bounds_min_m": [
+        -0.221954807639122,
+        -7.113996058905059e-10,
+        -0.2544301152229309
+      ],
+      "bounds_max_m": [
+        0.2619999945163727,
+        0.5059999823570251,
+        0.2544301152229309
+      ],
+      "size_m": [
+        0.4839548021554947,
+        0.5059999830684248,
+        0.5088602304458618
+      ],
+      "material_names": [
+        "rubber",
+        "shadow",
+        "steel"
+      ],
+      "parts": [
+        "moulded contoured concentric-groove PU seat",
+        "underseat gas-lift mount",
+        "chrome gas lift",
+        "lower telescopic sleeve",
+        "stool base hub",
+        "polished metal star-base spoke",
+        "caster swivel pivot",
+        "non-marking dual caster wheel",
+        "non-marking dual caster wheel.001",
+        "polished metal star-base spoke.001",
+        "caster swivel pivot.001",
+        "non-marking dual caster wheel.002",
+        "non-marking dual caster wheel.003",
+        "polished metal star-base spoke.002",
+        "caster swivel pivot.002",
+        "non-marking dual caster wheel.004",
+        "non-marking dual caster wheel.005",
+        "polished metal star-base spoke.003",
+        "caster swivel pivot.003",
+        "non-marking dual caster wheel.006",
+        "non-marking dual caster wheel.007",
+        "polished metal star-base spoke.004",
+        "caster swivel pivot.004",
+        "non-marking dual caster wheel.008",
+        "non-marking dual caster wheel.009",
+        "400 mm stainless foot ring",
+        "foot-ring adjustable central clamp",
+        "foot-ring radial support",
+        "foot-ring radial support.001",
+        "foot-ring radial support.002",
+        "height adjustment lever",
+        "black adjustment lever grip"
+      ],
+      "batched_drawcalls_upper_bound": 3,
+      "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
+      "sculta_strict_pass": true,
+      "sculta_validated_components": 32,
+      "sculta_glb_sha256": "fa9d7bff68033fe3590753aed74276c29debaa833440d363da11a3f059ff22c0"
+    }
+  ],
+  "blender_version": "4.3.2",
+  "sculta_version": "0.4.7",
+  "sculta_mode": "strict components"
+}

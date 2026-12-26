@@ -32,6 +32,8 @@ PALETTE={
  "door_blue":((0.008,0.125,0.43),0.47,0.06),
  "phenolic":((0.008,0.011,0.016),0.40,0.01),
  "mirror":((0.72,0.75,0.78),0.16,0.92),
+ "clear_glass":((0.60,0.74,0.76),0.11,0.03),
+ "rubber":((0.018,0.022,0.025),0.62,0.0),
 }
 M={}
 def material(name):
@@ -45,6 +47,9 @@ def material(name):
     if name=="diffuser":
         bs.inputs["Emission Color"].default_value=(*rgb,1)
         bs.inputs["Emission Strength"].default_value=0.42
+    if name=="clear_glass":
+        bs.inputs["Alpha"].default_value=.27
+        m.surface_render_method="DITHERED"
     m.diffuse_color=(*rgb,1)
     M[name]=m
     return m
@@ -202,7 +207,90 @@ def light_fixture():
       "reference_ids":["reference:lcp-genomics-photo-2","reference:le-lrst600-2l"],"reference_dimension_m":[1.195,.085,.595],
       "replace":["linear light housing","linear light diffuser"]}
 
-BUILDERS={"workstation":workstation,"service-door":service_door,"observation-window":observation_window,"linear-light":light_fixture}
+def wall_cupboard():
+    # Exact Machlab WCG-903560, 900 x 350 x 600; blue custom powder finish
+    # shown in analogous LCP cabinets. Catalog image front, one reinforced shelf.
+    w=.9;h=.6;d=.35;th=.014;z0=.165
+    for x in (-(w-th)/2,(w-th)/2):
+        box("powder coated side carcass",(th,h,d),(x,h/2,0),"paint",.002)
+    for y in (th/2,h-th/2):
+        box("powder coated top and bottom",(w-2*th,th,d),(0,y,0),"paint",.002)
+    box("electro-galvanised back panel",(w-2*th,h-2*th,.010),(0,h/2,-.17),"paint",.001)
+    box("adjustable middle shelf",(w-2*th,.014,.321),(0,h/2,-.012),"paint",.001)
+    box("reinforced shelf U-channel front edge",(w-2*th,.020,.014),(0,h/2-.006,.147),"steel",.001)
+    # Product front elevation from manufacturer: two equal glazed panel doors,
+    # dark narrow central gap, long upright pulls below glass region.
+    dw=.422;dh=.568;glassw=.245;glassh=.398;cy=.300
+    for side,x in enumerate((-.219,.219)):
+        frame_side=(dw-glassw)/2;frame_top=(dh-glassh)/2
+        for xx in (x-(dw-frame_side)/2,x+(dw-frame_side)/2):
+            box("glazed hinged door side rail",(frame_side,dh,.018),(xx,cy,z0),"cabinet_blue",.003)
+        for yy in (cy-(dh-frame_top)/2,cy+(dh-frame_top)/2):
+            box("glazed door top/bottom rail",(glassw,frame_top,.018),(x,yy,z0),"cabinet_blue",.003)
+        box("5 mm framed tempered glass",(glassw,glassh,.005),(x,cy,z0+.006),"clear_glass",.001)
+        # Vertical pull with visible two standoffs, per catalog photo.
+        hx=x+(.170 if side==0 else -.170);hy=.146
+        cyl("upright pull",.005,(hx,hy-.056,z0+.038),(hx,hy+.056,z0+.038),"steel",16)
+        for y in (hy-.051,hy+.051):
+            cyl("pull standoff",.005,(hx,y,z0+.012),(hx,y,z0+.038),"steel",16)
+        # Hinges on inner side are concealed when closed, as the datasheet notes.
+        for y in (.09,.51):
+            box("concealed inner hinge mounting plate",(.025,.028,.012),(x+(-1 if side==0 else 1)*.185,y,z0-.016),"steel",.001)
+    return {"position":None,"rotationY":0,"integrate":False,
+      "source":"Machlab WCG-903560 exact 900 x 350 x 600 mm cabinet, 5 mm safety glass, concealed hinges, reinforced adjustable shelf. Blue powder finish is documented manufacturer custom option matched to LCP genomics photograph. Not verified present in monitored room.",
+      "reference_ids":["reference:machlab-wcg903560","reference:lcp-genomics-photo-2"],"reference_dimension_m":[.9,.6,.35],"replace":[]}
+
+def lathe_seat(name,profile,mat):
+    n=64;verts=[];faces=[]
+    for r,y in profile:
+        for i in range(n):
+            a=2*math.pi*i/n;verts.append(bv((r*math.cos(a),y,r*math.sin(a))))
+    for j in range(len(profile)-1):
+        for i in range(n):faces.append((j*n+i,(j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n))
+    faces += [tuple(reversed(range(n))),tuple(range((len(profile)-1)*n,len(profile)*n))]
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
+    o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);finish(o,name,mat)
+    for f in o.data.polygons:f.use_smooth=True
+    # Fix consistent outward normals for the watertight circular profile.
+    select([o]);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT')
+    return o
+
+def stool():
+    # ASIT CH040 option B: 320-mm black PU seat, 400-mm stainless footring,
+    # metal five-star base and wheels. Documented adjustable height 440–570 mm.
+    # Selected height 510 mm; overall base span estimated from product photo
+    # because the 260-mm base spec does not define overall tip-to-tip span.
+    prof=[(.04,.468),(.105,.462),(.144,.470),(.158,.481),(.160,.492),(.156,.503),
+          (.143,.506),(.126,.506),(.117,.502),(.111,.506),(.094,.506),(.088,.502),
+          (.082,.506),(.065,.505),(.060,.502),(.054,.505),(.037,.505),(.007,.505)]
+    lathe_seat("moulded contoured concentric-groove PU seat",prof,"rubber")
+    cyl("underseat gas-lift mount",.055,(0,.439,0),(0,.469,0),"shadow",32)
+    cyl("chrome gas lift",.019,(0,.083,0),(0,.445,0),"steel",32)
+    cyl("lower telescopic sleeve",.026,(0,.060,0),(0,.270,0),"steel",24)
+    cyl("stool base hub",.050,(0,.047,0),(0,.088,0),"steel",24)
+    for i in range(5):
+        a=math.radians(72*i);x,z=.240*math.cos(a),.240*math.sin(a)
+        cyl("polished metal star-base spoke",.014,(.035*math.cos(a),.067,.035*math.sin(a)),(x,.043,z),"steel",20)
+        cyl("caster swivel pivot",.011,(x,.032,z),(x,.053,z),"steel",16)
+        tx,tz=-math.sin(a),math.cos(a)
+        for off in (-.010,.010):
+            cx=x+off*tx;cz=z+off*tz
+            cyl("non-marking dual caster wheel",.022,(cx-.007*tx,.022,cz-.007*tz),(cx+.007*tx,.022,cz+.007*tz),"rubber",24)
+    bpy.ops.mesh.primitive_torus_add(major_radius=.194,minor_radius=.006,major_segments=64,minor_segments=12,location=bv((0,.233,0)))
+    o=bpy.context.object;finish(o,"400 mm stainless foot ring","steel")
+    for f in o.data.polygons:f.use_smooth=True
+    cyl("foot-ring adjustable central clamp",.040,(0,.220,0),(0,.246,0),"shadow",24)
+    for i in range(3):
+        a=2*math.pi*i/3
+        cyl("foot-ring radial support",.007,(.033*math.cos(a),.233,.033*math.sin(a)),(.188*math.cos(a),.233,.188*math.sin(a)),"steel",16)
+    cyl("height adjustment lever",.007,(-.037,.446,0),(-.167,.437,0),"steel",16)
+    cyl("black adjustment lever grip",.012,(-.167,.437,0),(-.197,.434,0),"rubber",16)
+    return {"position":None,"rotationY":0,"integrate":False,
+      "source":"ASIT CH040 option B black grooved 320 mm PU seat, 400 mm stainless footring and 440–570 mm adjustable height; chosen 510 mm pose. Five-spoke metal base and black caster geometry interpreted from option B product photo; overall base span approximate.",
+      "reference_ids":["reference:asit-ch040"],"reference_dimension_m":[.32,.510,.4],"replace":[]}
+
+DEFAULT_ASSETS=["workstation","service-door","observation-window","linear-light"]
+BUILDERS={"workstation":workstation,"service-door":service_door,"observation-window":observation_window,"linear-light":light_fixture,"wall-cupboard-wcg903560":wall_cupboard,"stool-ch040":stool}
 
 def select(objects):
     bpy.ops.object.select_all(action='DESELECT')
@@ -258,7 +346,7 @@ def run_asset(name,builder):
     (folder/"validation.json").write_text(json.dumps(info,indent=2))
     print("ASSET_BUILT",name,info["triangles"],info["batched_drawcalls_upper_bound"],flush=True)
     return info
-selected=args[1].split(",") if len(args)==2 else list(BUILDERS)
+selected=args[1].split(",") if len(args)==2 else DEFAULT_ASSETS
 if not selected or len(set(selected))!=len(selected) or any(n not in BUILDERS for n in selected):
     raise SystemExit("Unknown or duplicate asset selection")
 all_info=[]
