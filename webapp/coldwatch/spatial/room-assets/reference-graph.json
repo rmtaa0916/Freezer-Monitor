@@ -141,8 +141,15 @@
     {
       "id": "pending:room-browser",
       "type": "evidence-gap",
-      "label": "Local Chromium and actual tablet WebGL qualification still pending",
+      "label": "Physical Android/iOS device and production qualification pending",
       "status": "not-tested"
+    },
+    {
+      "id": "verified:room-browser-cloud-158",
+      "type": "verification",
+      "label": "Desktop 1440\u00d71000 and mobile 390\u00d7844 software WebGL browser preview passed",
+      "status": "pass",
+      "path": "room-assets/browser-preview-proof.json"
     }
   ],
   "links": [
@@ -380,6 +387,16 @@
       "source": "pending:room-browser",
       "target": "constraint:mobile",
       "relation": "live device qualification required"
+    },
+    {
+      "source": "verified:room-browser-cloud-158",
+      "target": "verified:room-integration-node",
+      "relation": "compiled bundle rendered"
+    },
+    {
+      "source": "verified:room-browser-cloud-158",
+      "target": "constraint:protected",
+      "relation": "freezer camera 17 cryoboxes 1139 mapped slots 16 rack tubes preserved"
     }
   ]
 }

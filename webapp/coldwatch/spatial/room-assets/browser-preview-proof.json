@@ -1,0 +1,61 @@
+{
+  "runtime": "Chromium 158.0.8127.0, cloud headless software WebGL",
+  "physical_device": false,
+  "status": "PASS",
+  "views": [
+    {
+      "roomAssets": "ready",
+      "model": "sculta-v17",
+      "stock": {
+        "room": true,
+        "cameraRig": true,
+        "ready": true,
+        "visible": false,
+        "boxes": 17,
+        "vials": 1139,
+        "rack": 16,
+        "moving": false,
+        "prewarm": {
+          "ready": false,
+          "passes": 0,
+          "ms": []
+        },
+        "triangles": 40700,
+        "drawCalls": 109
+      },
+      "viewport": [
+        1440,
+        1000
+      ],
+      "name": "desktop",
+      "screenshot_sha256": "f857e15ad5a72249a6cab7e830e36cb6b2c72fa2597c1bbf04bb7e6b5b2ada92"
+    },
+    {
+      "roomAssets": "ready",
+      "model": "sculta-v17",
+      "stock": {
+        "room": true,
+        "cameraRig": true,
+        "ready": true,
+        "visible": false,
+        "boxes": 17,
+        "vials": 1139,
+        "rack": 16,
+        "moving": false,
+        "prewarm": {
+          "ready": false,
+          "passes": 0,
+          "ms": []
+        },
+        "triangles": 40700,
+        "drawCalls": 109
+      },
+      "viewport": [
+        390,
+        844
+      ],
+      "name": "mobile",
+      "screenshot_sha256": "cbc2284d696871e783456a2ccb4704c4e7a2cb629f9f1bc4bf350f8730c6c45a"
+    }
+  ]
+}
