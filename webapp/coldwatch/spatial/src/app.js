@@ -12,6 +12,7 @@ import { EQUIPMENT_ACTIONS, registerEquipmentActions, pickEquipmentAction } from
 import { loadScultaAppliance } from './model/sculta17-model.js';
 import {createStockedShelf} from './model/stocked-shelf.js';
 import {prewarmShelf} from './model/shelf-prewarm.mjs';
+import {prepareRoomAssets,disposeRoomAssets} from './model/room-assets.mjs';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -432,6 +433,17 @@ function createLabEnvironment(){
  plane('camera floor contact',[.73,.73],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
  return room;
 }
+function queueDetailedRoom(room){
+ const requestScene=scene,requestRenderer=renderer;
+ const canRun=()=>!disposed&&!recoveryExhausted&&scene===requestScene&&renderer===requestRenderer&&root.dataset.renderer==='ready';
+ root.dataset.roomAssets='loading';
+ prepareRoomAssets({room,renderer:requestRenderer,camera,scene:requestScene,canRun}).then(result=>{
+  if(!canRun()){disposeRoomAssets(result.group);return}
+  room.add(result.group);result.targets.forEach(o=>o.visible=false);
+  root.dataset.roomAssets='ready';root.dataset.roomAssetCount=String(result.names.length);
+  invalidate();
+ }).catch(error=>{root.dataset.roomAssets='fallback';console.warn('Detailed room assets unavailable',error?.message||'Error')});
+}
 function createScene() {
   scene = new THREE.Scene(); scene.background = new THREE.Color('#aab9c0');
   scene.fog = new THREE.FogExp2('#aab9c0', .012);
@@ -446,7 +458,7 @@ function createScene() {
   const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; key.shadow.normalBias = .018; scene.add(key);
   rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
   gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
-  createLabEnvironment();
+  const labRoom=createLabEnvironment();
   createFreezer();createObservationCamera();queueScultaModel();
   equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));
   const actions=registerEquipmentActions(scene);selectableObjects.push(...actions.surfaces);for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
@@ -462,6 +474,7 @@ function createScene() {
   canvas.addEventListener('pointerup', onPointerUp);
   scene.userData.accent = '#58c5c5';
   root.dataset.renderer = 'ready';controls.update();onResize();
+  queueDetailedRoom(labRoom);
 }
 
 function onResize() {

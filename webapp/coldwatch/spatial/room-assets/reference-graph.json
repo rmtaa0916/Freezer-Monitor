@@ -51,35 +51,55 @@
       "type": "3d-asset",
       "label": "Realistic cabinet and stainless worktop",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending"
+      "status": "editable source authored; build/render pending",
+      "triangle_count": 3132,
+      "draw_call_bound": 4,
+      "blender_glb_sha256": "8a3a30ddb08bad60dc60ca4f65c304655649c682ee0fd31d9df5a8ee9b9dbfe4",
+      "sculta_glb_sha256": "75984c7d40d6c6685edde11a19cdf7617b4618a8fbfbb887fe467bef0f8317b0"
     },
     {
       "id": "asset:service-door",
       "type": "3d-asset",
       "label": "Service door hardware and recessed glazing",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending"
+      "status": "editable source authored; build/render pending",
+      "triangle_count": 4204,
+      "draw_call_bound": 5,
+      "blender_glb_sha256": "98783ddbd93d8cd9695027931c7462735d1c64764bc10c6ae029a05c0c6b2549",
+      "sculta_glb_sha256": "adfba21540fb9da2f30fd7abad2b440d0cd5e954c4e005d61bb1d1a44cdfc671"
     },
     {
       "id": "asset:observation-window",
       "type": "3d-asset",
       "label": "Side observation window",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending"
+      "status": "editable source authored; build/render pending",
+      "triangle_count": 2068,
+      "draw_call_bound": 3,
+      "blender_glb_sha256": "407012116eb6bfa1b6ae2f92378bc6d14eb075a8d52bc5a2a7040c80f12cdee2",
+      "sculta_glb_sha256": "04703fdecd397308472003f592c9e5d35e98954bf26dae51b041ba2998a9b0af"
     },
     {
       "id": "asset:linear-light",
       "type": "3d-asset",
       "label": "Reusable opal linear fixture",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending"
+      "status": "editable source authored; build/render pending",
+      "triangle_count": 940,
+      "draw_call_bound": 4,
+      "blender_glb_sha256": "e1ef19d2818a4dd43d812cb53f7c43249cb9f52bab626f38807062241d6dc8cb",
+      "sculta_glb_sha256": "9dd2b11a0db4de11b9d350189c3fa21fbee62065a6070a16a7c48035f00939ab"
     },
     {
       "id": "asset:wall-outlet",
       "type": "3d-asset",
       "label": "Optional illustrative service outlet/raceway",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending"
+      "status": "editable source authored; build/render pending",
+      "triangle_count": 1968,
+      "draw_call_bound": 4,
+      "blender_glb_sha256": "a323cbfd530af3ca305e58720fcdd36e18d167e9137c40c096af68ab99e279e0",
+      "sculta_glb_sha256": "e8369dd49f2011ad269fc2a893379b376bb6a74e1f7065d2dd30b97a6f46519b"
     },
     {
       "id": "constraint:protected",
@@ -95,6 +115,34 @@
       "id": "gap:actual-room-photos",
       "type": "evidence-gap",
       "label": "Actual facility photos and measurements needed to claim physical accuracy"
+    },
+    {
+      "id": "verified:room-blender-4.3.2",
+      "type": "verification",
+      "label": "All five Blender assets exported in isolated cloud checkout",
+      "path": "room-assets/validation-manifest.json",
+      "status": "pass"
+    },
+    {
+      "id": "verified:room-sculta-0.4.7",
+      "type": "verification",
+      "label": "Strict Sculta component assembly verified in WASM 0.4.7",
+      "path": "room-assets/sculta-strict-proof.json",
+      "status": "pass",
+      "components": 74
+    },
+    {
+      "id": "verified:room-integration-node",
+      "type": "verification",
+      "label": "Two room-loading tests and twelve relevant existing tests passed; Vite bundle succeeded",
+      "status": "pass",
+      "path": "tests/room-assets.test.mjs"
+    },
+    {
+      "id": "pending:room-browser",
+      "type": "evidence-gap",
+      "label": "Local Chromium and actual tablet WebGL qualification still pending",
+      "status": "not-tested"
     }
   ],
   "links": [
@@ -272,6 +320,66 @@
       "source": "scene:stocked-836895a",
       "target": "constraint:protected",
       "relation": "requires"
+    },
+    {
+      "source": "asset:workstation",
+      "target": "verified:room-blender-4.3.2",
+      "relation": "export verified"
+    },
+    {
+      "source": "asset:workstation",
+      "target": "verified:room-sculta-0.4.7",
+      "relation": "strict components verified"
+    },
+    {
+      "source": "asset:service-door",
+      "target": "verified:room-blender-4.3.2",
+      "relation": "export verified"
+    },
+    {
+      "source": "asset:service-door",
+      "target": "verified:room-sculta-0.4.7",
+      "relation": "strict components verified"
+    },
+    {
+      "source": "asset:observation-window",
+      "target": "verified:room-blender-4.3.2",
+      "relation": "export verified"
+    },
+    {
+      "source": "asset:observation-window",
+      "target": "verified:room-sculta-0.4.7",
+      "relation": "strict components verified"
+    },
+    {
+      "source": "asset:linear-light",
+      "target": "verified:room-blender-4.3.2",
+      "relation": "export verified"
+    },
+    {
+      "source": "asset:linear-light",
+      "target": "verified:room-sculta-0.4.7",
+      "relation": "strict components verified"
+    },
+    {
+      "source": "asset:wall-outlet",
+      "target": "verified:room-blender-4.3.2",
+      "relation": "export verified"
+    },
+    {
+      "source": "asset:wall-outlet",
+      "target": "verified:room-sculta-0.4.7",
+      "relation": "strict components verified"
+    },
+    {
+      "source": "verified:room-integration-node",
+      "target": "constraint:protected",
+      "relation": "fallback and preserved room elements tested"
+    },
+    {
+      "source": "pending:room-browser",
+      "target": "constraint:mobile",
+      "relation": "live device qualification required"
     }
   ]
 }

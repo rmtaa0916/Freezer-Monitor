@@ -1,15 +1,13 @@
 # Coldwatch 3D spatial room assets — experimental
 
-Base: the verified stocked-room branch `836895a76e2b95890ac74fe07fb0e91cd8551a09`. These CAD-like room furnishings are illustrative representations based on the existing scene's coordinates, not surveyed facility dimensions. The freezer, camera, LCP plaque, Shelf 2 stock and existing monitoring backend are unaffected.
+Base: stocked-room branch `836895a76e2b95890ac74fe07fb0e91cd8551a09`. The furnishings use the existing scene coordinates, not surveyed facility dimensions. Existing freezer, camera, LCP plaque and stocked Shelf 2 are unchanged. This is a frontend-only candidate, not a production deployment.
 
 ## Rebuild
-
-Run Blender 4.3.2 (factory-startup, headless, dedicated empty output directory):
+Use Blender 4.3.2 in a dedicated empty output directory:
 ```
 blender -b --factory-startup --python generate_room_assets.py -- /owner-selected/output-directory
 ```
-Outputs: each asset has editable BLEND, material-separated metre/Y-up OBJ meshes, Sculta assembly, Blender GLB, validation measures, and the overall placement manifest. On the tablet, evaluate each generated `.sculta` using `sculta eval --strict --out <name>.sculta.glb --render <name>.png <name>.sculta` in its own asset directory. Check actual results before merging anything. Keep original photographs distinct from inferred hardware and dimension assumptions. Use the stable reference graph IDs to add evidence as the model advances.
+Each model produces an editable BLEND, independent Z-up OBJ components, strict Sculta assembly, a batched Y-up Blender GLB, and validation measures. Run Sculta 0.4.7 in each generated asset directory with `sculta eval --strict --scene --out <name>-sculta.glb --render <name>-sculta.png <name>.sculta`. For the WASM implementation use the documented rooted MCP import interface. The runtime uses compressed Blender GLB output to retain original PBR and emission materials while Sculta independently checks every physical component. The generated inline module contains the exact compressed GLBs; no separate network asset or new dynamic lights are needed.
 
-The optional outlet/raceway is visual context only, not a verified real facility feature. Preserve existing wall planes and skirting until their geometric replacement is measured; avoid adding fake instruments, new lights, or a separate tab. The Blender output batches static surfaces by material after saving the editable model. Runtime integration should use existing inline GLB loading and preserve the original procedural fallbacks until all replacement models successfully load and prewarm.
-
-No generated asset, live renderer timing, or deployment is claimed by this source checkpoint.
+## Evidence
+Five Blender GLBs, 74 individually validated Sculta components, six room placements. The exact metrics and hashes are in `validation-manifest.json`; full strict component evidence is in `sculta-strict-proof.json`. The referenced Graphify knowledge graph retains original evidence, dimensions and the caveat that the outlet/raceway is illustrative. Two room loader tests, twelve relevant existing tests and Vite build succeeded on the cloud computer. Tablet WebGL timing and actual production rendering remain unverified. The old geometry stays visible until the replacement asset group is ready and precompiled.

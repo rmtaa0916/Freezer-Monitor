@@ -15,10 +15,8 @@ OUT.mkdir(parents=True,exist_ok=True)
 # Three.js world is Y-up, front +Z; Blender's glTF export maps (x,-z,y) back to (x,y,z).
 def bv(v): return Vector((v[0],-v[2],v[1]))
 def clear():
-    bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.object.delete(use_global=False)
-    for m in list(bpy.data.materials):
-        if m.users==0: bpy.data.materials.remove(m)
+    # A fresh scene also clears orphaned datablocks, retaining exact material names.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 
 PALETTE={
  "paint":((0.67,0.72,0.70),0.52,0.04),
@@ -189,17 +187,17 @@ def run_asset(name,builder):
     for o in objects:o["evidence"]="illustrative scene proportions, not surveyed"
     info={"name":name,**placement,**metrics(),"material_names":sorted(M),"parts":[o.name for o in objects]}
     bpy.ops.wm.save_as_mainfile(filepath=str(folder/(name+".blend")))
-    # Export the material-separated OBJ meshes; Sculta uses these exact metre/Y-up meshes.
+    # Sculta treats a mesh as one manufactured component. Preserve separate shells
+    # even if they share a material, so touching cabinet panels do not weld together.
     sculta=[]
-    for i,mat_name in enumerate(sorted(M)):
-        group=[o for o in objects if o.data.materials and o.data.materials[0].name==mat_name]
-        if not group: continue
-        select(group)
-        obj_name=f"{name}-{mat_name}.obj"
-        bpy.ops.wm.obj_export(filepath=str(folder/obj_name),export_selected_objects=True,apply_modifiers=True,export_materials=False,forward_axis='NEGATIVE_Z',up_axis='Y')
+    for i,o in enumerate(objects):
+        mat_name=o.data.materials[0].name
+        select([o])
+        obj_name=f"{name}-part-{i:03d}.obj"
+        bpy.ops.wm.obj_export(filepath=str(folder/obj_name),export_selected_objects=True,apply_modifiers=True,export_materials=False,forward_axis='NEGATIVE_Y',up_axis='Z')
         rgb,rough,metal=PALETTE[mat_name]
-        sculta.append(f'{mat_name}_{i} = load("{obj_name}") | material(color=({rgb[0]},{rgb[1]},{rgb[2]}),roughness={rough},metallic={metal}) | smooth(angle=35)')
-    (folder/(name+".sculta")).write_text("# Editable Blender mesh groups, metres/Y-up. Sculta validates and assembles the authored geometry.\n"+"\n".join(sculta)+"\n")
+        sculta.append(f'part_{i:03d} = load("{obj_name}") | material(color=({rgb[0]},{rgb[1]},{rgb[2]}),roughness={rough},metallic={metal}) | smooth(angle=35)')
+    (folder/(name+".sculta")).write_text("# Editable Blender components, metres/Z-up; each imported component is checked strictly.\n"+"\n".join(sculta)+"\n")
     # Apply modifiers and batch static surfaces by material AFTER saving editable source.
     for o in objects:
         select([o])
