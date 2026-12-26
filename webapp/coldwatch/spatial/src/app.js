@@ -14,6 +14,7 @@ import {createStockedShelf} from './model/stocked-shelf.js';
 import {prewarmShelf} from './model/shelf-prewarm.mjs';
 import {prepareRoomAssets,disposeRoomAssets} from './model/room-assets.mjs';
 import {createFloorFinish} from './model/room-floor-finish.mjs';
+import {setFloorReflectionBounds} from './model/room-floor-reflection.mjs';
 import {fitRoomShadow} from './model/room-shadow-fit.mjs';
 import './styles.css';
 
@@ -290,7 +291,7 @@ function tryCommitSculta(){
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
  old.traverse(o=>{if(o.isMesh)o.geometry?.dispose()});root.dataset.model='sculta-v17';root.dataset.modelMeshes=String(model.stats.after);root.dataset.modelPreviousMeshes=String(model.stats.before);
  const label=$('.cw-instrument-label small');if(label)label.textContent='Photo-referenced appliance · camera advisory; sign inferred';
- if(renderer){fitRoomShadow(scene,freezer,renderer,quality);renderer.shadowMap.needsUpdate=quality.shadows;onResize()}
+ if(renderer){refreshRoomFloorReflection();fitRoomShadow(scene,freezer,renderer,quality);renderer.shadowMap.needsUpdate=quality.shadows;onResize()}
  const row=activeWorkspace==='replay'?(dashboard.rows[selectedRowIndex??dashboard.rows.length-1]):dashboard.latest;
  updateDisplay(row,activeWorkspace==='replay'?validObservation(row):dashboard.readingAvailable);invalidate();
 }
@@ -442,6 +443,12 @@ function createLabEnvironment(){
  plane('camera floor contact',[.73,.73],[1.3,.057,1.13],[-Math.PI/2,0,0],shadow);
  return room;
 }
+function refreshRoomFloorReflection(room=scene?.getObjectByName('Illustrative cold-storage laboratory')){
+ const floor=room?.getObjectByName('reference-matched pale speckled laboratory floor');
+ const cabinet=room?.getObjectByName('workstation');
+ if(!floor||!cabinet||!freezer)return false;
+ return setFloorReflectionBounds(floor.material,[new THREE.Box3().setFromObject(freezer),new THREE.Box3().setFromObject(cabinet)]);
+}
 function queueDetailedRoom(room){
  const requestScene=scene,requestRenderer=renderer;
  const canRun=()=>!disposed&&!recoveryExhausted&&scene===requestScene&&renderer===requestRenderer&&root.dataset.renderer==='ready';
@@ -449,6 +456,7 @@ function queueDetailedRoom(room){
  prepareRoomAssets({room,renderer:requestRenderer,camera,scene:requestScene,canRun}).then(result=>{
   if(!canRun()){disposeRoomAssets(result.group);return}
   room.add(result.group);result.targets.forEach(o=>o.visible=false);
+  refreshRoomFloorReflection(room);
   fitRoomShadow(requestScene,freezer,requestRenderer,quality);
   requestRenderer.shadowMap.needsUpdate=requestRenderer.shadowMap.enabled;
   root.dataset.roomAssets='ready';root.dataset.roomAssetCount=String(result.names.length);

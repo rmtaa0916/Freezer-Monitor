@@ -51,11 +51,11 @@
       "type": "3d-asset",
       "label": "Realistic cabinet and stainless worktop",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "native Sculta v3 source plus GLB generated; physical device render pending",
-      "triangle_count": 6384,
+      "status": "native Sculta v4 validated; physical fit and device render pending",
+      "triangle_count": 5824,
       "draw_call_bound": 5,
       "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
-      "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784",
+      "sculta_glb_sha256": "103ef7f6b8c86cd2644465ce7ae7409b3eaf1ab9c8e5ccbd51ae8c0f8c63d8a6",
       "prior_illustrative_revision": {
         "blender_glb_sha256": "8a3a30ddb08bad60dc60ca4f65c304655649c682ee0fd31d9df5a8ee9b9dbfe4",
         "sculta_glb_sha256": "75984c7d40d6c6685edde11a19cdf7617b4618a8fbfbb887fe467bef0f8317b0"
@@ -66,7 +66,7 @@
         "reference:cv-su-lab-spec"
       ],
       "physical_room_fit": "unverified",
-      "current_implementation": "implementation:workstation:sculta-native-v3"
+      "current_implementation": "implementation:workstation:sculta-native-blue-white-v4"
     },
     {
       "id": "asset:service-door",
@@ -951,6 +951,33 @@
       "status": "source candidate; physical fit and live device render unverified",
       "selected_model": "implementation:workstation:sculta-native-v3",
       "selected_glb_sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200"
+    },
+    {
+      "id": "implementation:workstation:sculta-native-blue-white-v4",
+      "type": "3d-implementation",
+      "label": "Blue-and-white Sculta cabinet hardware continuity refinement",
+      "source": "sculta-native-room/workstation-blue-white-v4.sculta",
+      "glb": "sculta-native-room/workstation-blue-white-v4.glb",
+      "sha256": "103ef7f6b8c86cd2644465ce7ae7409b3eaf1ab9c8e5ccbd51ae8c0f8c63d8a6",
+      "components": 32,
+      "triangles": 5824,
+      "material_batches": 5,
+      "strict_pass": true,
+      "scope": "Real catalog multi-angle family; not exact LCP equipment."
+    },
+    {
+      "id": "implementation:room-floor-fixture-reflection-v1",
+      "type": "3d-implementation",
+      "label": "View-dependent polished floor reflection of existing ceiling lenses",
+      "source": "src/model/room-floor-reflection.mjs",
+      "scope": "Optical approximation, not measured photometry. Existing fixture positions retained.",
+      "limits": "Two analytic rectangles, no render target or extra light; closed-scene occlusion approximate."
+    },
+    {
+      "id": "integration:blue-white-hardware-and-reflective-floor-20261226",
+      "type": "integration",
+      "label": "Blue-white cabinet hardware and reference-led reflective floor",
+      "status": "candidate; device WebGL and physical site fit unverified"
     }
   ],
   "links": [
@@ -1663,6 +1690,41 @@
       "source": "integration:blue-white-workstation-restoration-20261226",
       "target": "reference:lcp-genomics-photo-2",
       "relation": "restores reference-led blue and white finish"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-blue-white-v4",
+      "target": "implementation:workstation:sculta-native-v3",
+      "relation": "refines continuity and curved pulls; preserves appearance"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-blue-white-v4",
+      "target": "reference:vitallab-wall-bench",
+      "relation": "uses manufacturer multi-angle gallery"
+    },
+    {
+      "source": "implementation:room-floor-fixture-reflection-v1",
+      "target": "asset:room-floor-finish",
+      "relation": "extends floor finish without draw calls"
+    },
+    {
+      "source": "implementation:room-floor-fixture-reflection-v1",
+      "target": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "relation": "derives exact modeled lens dimensions and scene placement"
+    },
+    {
+      "source": "integration:blue-white-hardware-and-reflective-floor-20261226",
+      "target": "implementation:workstation:sculta-native-blue-white-v4",
+      "relation": "selects active cabinet"
+    },
+    {
+      "source": "integration:blue-white-hardware-and-reflective-floor-20261226",
+      "target": "implementation:room-floor-fixture-reflection-v1",
+      "relation": "selects active optical finish"
+    },
+    {
+      "source": "integration:blue-white-hardware-and-reflective-floor-20261226",
+      "target": "integration:blue-white-workstation-restoration-20261226",
+      "relation": "preserves cabinet selection and current architecture"
     }
   ]
 }

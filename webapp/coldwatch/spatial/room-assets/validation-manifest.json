@@ -34,8 +34,8 @@
         "worktop front stainless edge",
         "cabinet recessed lower trim"
       ],
-      "vertices": 5352,
-      "triangles": 6384,
+      "vertices": 4864,
+      "triangles": 5824,
       "bounds_min_m": [
         -0.6000000238418579,
         0.004999999888241291,
@@ -66,10 +66,7 @@
         "door_1",
         "door_handle_0",
         "door_handle_1",
-        "door_post_0_550",
-        "door_post_0_666",
-        "door_post_1_550",
-        "door_post_1_666",
+        "door_reveal",
         "drawer_0",
         "drawer_1",
         "drawer_2",
@@ -78,18 +75,13 @@
         "drawer_handle_1",
         "drawer_handle_2",
         "drawer_handle_3",
+        "drawer_reveal_0",
+        "drawer_reveal_1",
+        "drawer_reveal_2",
         "foot_0",
         "foot_1",
         "foot_2",
         "foot_3",
-        "handle_0_l",
-        "handle_0_r",
-        "handle_1_l",
-        "handle_1_r",
-        "handle_2_l",
-        "handle_2_r",
-        "handle_3_l",
-        "handle_3_r",
         "left_side",
         "right_side",
         "spindle_0",
@@ -102,18 +94,18 @@
       ],
       "batched_drawcalls_upper_bound": 5,
       "sculta_strict_pass": true,
-      "sculta_validated_components": 40,
-      "sculta_glb_sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200",
+      "sculta_validated_components": 32,
+      "sculta_glb_sha256": "103ef7f6b8c86cd2644465ce7ae7409b3eaf1ab9c8e5ccbd51ae8c0f8c63d8a6",
       "prior_reference_revision": {
         "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
         "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784",
         "triangles": 3704
       },
       "geometry_source": "sculta-native-room/workstation.sculta",
-      "glb_path": "sculta-native-room/workstation.glb",
+      "glb_path": "sculta-native-room/workstation-blue-white-v4.glb",
       "reference_limits": "Analogue product, not exact installed identity or field measurement",
-      "model": "vitallab-lcp-blue-white-sculta",
-      "source_model_path": "sculta-native-room/workstation.sculta",
+      "model": "vitallab-lcp-blue-white-sculta-v4",
+      "source_model_path": "sculta-native-room/workstation-blue-white-v4.sculta",
       "physical_room_fit": "unverified; within illustrative scene only",
       "previous_catalog_alternative": {
         "name": "workstation",
@@ -205,7 +197,116 @@
         "physical_room_fit": "unverified; within illustrative scene only",
         "prior_catalog_glb_sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
         "finishRefinement": "Full-span copper fascia, dark reveal, minor glides, powder-coated dielectric optical approximation"
-      }
+      },
+      "sculta_source_sha256": "74d5c61c109860c0502effb499e4e819ee110f89e58d774d88168d2423de73f7",
+      "previous_blue_white_revision": {
+        "name": "workstation",
+        "position": [
+          -2.12,
+          0.055,
+          -0.98
+        ],
+        "rotationY": 0,
+        "source": "LCP photo 2 and VitalLab manufacturer's configurable wall-bench catalog, 600 mm depth/850 mm height. 1200 mm selected length; installed identity and placement unverified.",
+        "reference_ids": [
+          "reference:lcp-genomics-photo-2",
+          "reference:vitallab-wall-bench",
+          "reference:cv-su-lab-spec"
+        ],
+        "reference_dimension_m": [
+          1.2,
+          0.85,
+          0.6
+        ],
+        "replace": [
+          "illustrative stainless worktop",
+          "worktop rear splashback",
+          "under-counter cabinet",
+          "cabinet toe kick",
+          "cabinet door seam",
+          "cabinet pull left",
+          "cabinet pull right",
+          "worktop front stainless edge",
+          "cabinet recessed lower trim"
+        ],
+        "vertices": 5352,
+        "triangles": 6384,
+        "bounds_min_m": [
+          -0.6000000238418579,
+          0.004999999888241291,
+          -0.30000001192092896
+        ],
+        "bounds_max_m": [
+          0.6000000238418579,
+          0.8500000238418579,
+          0.30799999833106995
+        ],
+        "size_m": [
+          1.2000000476837158,
+          0.8450000239536166,
+          0.6080000102519989
+        ],
+        "material_names": [
+          "light_powder_coated_steel",
+          "blue_powder_coated_steel",
+          "brushed_stainless",
+          "recess_shadow",
+          "dark_phenolic_worktop"
+        ],
+        "parts": [
+          "back_panel",
+          "bottom_rail",
+          "center_partition",
+          "door_0",
+          "door_1",
+          "door_handle_0",
+          "door_handle_1",
+          "door_post_0_550",
+          "door_post_0_666",
+          "door_post_1_550",
+          "door_post_1_666",
+          "drawer_0",
+          "drawer_1",
+          "drawer_2",
+          "drawer_3",
+          "drawer_handle_0",
+          "drawer_handle_1",
+          "drawer_handle_2",
+          "drawer_handle_3",
+          "foot_0",
+          "foot_1",
+          "foot_2",
+          "foot_3",
+          "handle_0_l",
+          "handle_0_r",
+          "handle_1_l",
+          "handle_1_r",
+          "handle_2_l",
+          "handle_2_r",
+          "handle_3_l",
+          "handle_3_r",
+          "left_side",
+          "right_side",
+          "spindle_0",
+          "spindle_1",
+          "spindle_2",
+          "spindle_3",
+          "toe_recess",
+          "top_rail",
+          "worktop"
+        ],
+        "batched_drawcalls_upper_bound": 5,
+        "sculta_strict_pass": true,
+        "sculta_validated_components": 40,
+        "sculta_glb_sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200",
+        "geometry_source": "sculta-native-room/workstation.sculta",
+        "glb_path": "sculta-native-room/workstation.glb",
+        "reference_limits": "Analogue product, not exact installed identity or field measurement",
+        "model": "vitallab-lcp-blue-white-sculta",
+        "source_model_path": "sculta-native-room/workstation.sculta",
+        "physical_room_fit": "unverified; within illustrative scene only"
+      },
+      "refinement": "Photographed rounded return pulls, dark narrow reveals, seat worktop onto case; connect existing spindle supports; hardware dimensions estimated, recognizable four drawers/two doors retained."
     },
     {
       "name": "service-door",
@@ -828,14 +929,14 @@
     "fallbackTargets": 26,
     "materialGroupMeshes": 44,
     "placements": 5,
-    "roomAssetTriangles": 55032
+    "roomAssetTriangles": 54472
   },
   "validation": {
-    "source": "35-module Vite build (346ms), five targeted tests and JS syntax pass; exact embedded GLB digests re-read by Node GLTFLoader",
-    "preservation": "Only workstation selection and its material-name handling changed; room lighting, static shadow fit, floor, camera, freezer, plaque, stock and monitoring retained.",
-    "offlineHtmlBytes": 1689785,
-    "offlineHtmlSha256": "74df91eb3a5e184d87ce9d26e93c1fe156b3cecfa66856ae7f9b5d60d395956d",
-    "renderContext": "Same-angle EGL actual geometry cutaway: 114 meshes, 82,450 triangles including existing freezer, camera and plaque. Bitmap textures and actual runtime optics/stock interactions not captured."
+    "source": "Seven targeted integration/material/shadow/reflection tests passed; Vite compiled 36 modules. EGL GLES 3.2 compiled exact analytic reflection functions and rendered same perspective with reflection toggle. Cabinet strict Sculta 32 watertight parts, no approximate Boolean; source and GLB hashes pinned.",
+    "offlineHtmlBytes": 1696813,
+    "offlineHtmlSha256": "8c8cefd9e6e65a1d5406e1d4bb266df429018880d9662cfc76e0b1713b1d581d",
+    "preservation": "Only workstation continuity and floor optical response changed; no monitoring, inventory, camera, freezer, plaque, other room GLBs, light or draw-call changes.",
+    "renderContext": "Actual exported scene geometry 81,890 triangles/114 meshes (closed-state contextual subset; bitmap textures omitted/reconstructed as before). Compared same camera and geometry; reflection alone toggled. Live device WebGL not established."
   },
   "referenceScope": "Candidate only; no deployment",
   "floorFinish": {
@@ -845,10 +946,15 @@
     "clearcoat": 0.22,
     "clearcoatRoughness": 0.16,
     "metalness": 0,
-    "texture": "shared 256×256 mipmapped microrelief and roughness, 256KiB before mipmaps",
+    "texture": "shared 256\u00d7256 mipmapped microrelief and roughness, 256KiB before mipmaps",
     "noNewLights": true,
     "noNewDrawCalls": true,
-    "limits": "Illustrative values; actual material and gloss not measured. No copied private image."
+    "limits": "Illustrative values; actual material and gloss not measured. No copied private image.",
+    "fixtureReflection": {
+      "source": "Private site photograph shows bright overhead-light reflection; no image pixels copied. Existing selected CRG24 modeled lens 1163 \u00d7 551 mm and illustrative placement.",
+      "method": "Two view-dependent analytic rectangle footprints, clipped to reflected ray above floor; conservative closed freezer/workstation AABB shadow.",
+      "limits": "Optical approximation, not measured irradiance or ray tracing; no new draw calls, dynamic lights or render targets."
+    }
   },
   "shadowFit": {
     "pointLightIntensity": [

@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {FLOOR_REFLECTION as f,sampleFloorReflection,setFloorReflectionBounds} from '../src/model/room-floor-reflection.mjs';
+import {createFloorFinish} from '../src/model/room-floor-finish.mjs';
+test('reflection follows lens projection, follows viewer, and rejects invalid or blocked ray',()=>{
+ const eye=new T.Vector3(1.4,1.65,4.3),floorY=.055;
+ const h=f.lightY-floorY,c=eye.y-floorY;
+ const [lx,lz]=f.centers[0];
+ const p=new T.Vector3((eye.x*h+lx*c)/(h+c),floorY,(eye.z*h+lz*c)/(h+c));
+ assert(sampleFloorReflection(p,eye)>.2);
+ assert.equal(sampleFloorReflection(p.clone().add(new T.Vector3(2,0,0)),eye),0);
+ assert.equal(sampleFloorReflection(p,new T.Vector3(eye.x,-1,eye.z)),0);
+ const lamp=new T.Vector3(lx,f.lightY,lz),mid=p.clone().lerp(lamp,.5);
+ const box=new T.Box3(mid.clone().addScalar(-.05),mid.clone().addScalar(.05));
+ assert.equal(sampleFloorReflection(p,eye,[box]),0);
+ assert.equal(sampleFloorReflection(p,eye.clone().add(new T.Vector3(2,0,0))),0);
+});
+test('floor reflection stays disabled until valid closed-room bounds, injects once with no texture or new light',()=>{
+ const m=createFloorFinish(),u=m.userData.floorReflection;
+ assert.equal(u.cwFloorReflectEnabled.value,0);
+ assert.equal(setFloorReflectionBounds(m,[]),false);
+ const b=new T.Box3(new T.Vector3(-1,0,-1),new T.Vector3(1,2,1));
+ assert(setFloorReflectionBounds(m,[b,b]));
+ assert.equal(u.cwFloorReflectEnabled.value,1);assert(u.cwFloorBox0Min.value.equals(b.min));
+ const shader={uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <opaque_fragment>'};
+ m.onBeforeCompile(shader);
+ assert(shader.fragmentShader.includes('cwFloorFixtureReflection()'));
+ assert(shader.vertexShader.includes('modelMatrix*vec4(transformed,1.)'));
+ assert.equal(Object.keys(shader.uniforms).length,5);
+ assert(!shader.fragmentShader.includes('sampler2D'));
+ assert.equal(setFloorReflectionBounds(m,[new T.Box3(),b]),false);assert.equal(u.cwFloorReflectEnabled.value,0);
+ m.dispose();
+});

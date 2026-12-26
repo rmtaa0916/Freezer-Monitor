@@ -1,6 +1,7 @@
 // LCP incident photo: fine-speckled warm gray glossy floor. Finish parameters
 // are illustrative optical estimates, not measured material or a photo scan.
 import * as T from 'three';
+import {equipFloorReflection} from './room-floor-reflection.mjs';
 export const FLOOR_FINISH=Object.freeze({roughness:.32,metalness:0,clearcoat:.22,clearcoatRoughness:.16,tileResolution:256,repeat:[9,8],bumpScale:.00018});
 export function createFloorFinish(){
  const f=FLOOR_FINISH,n=f.tileResolution,bytes=new Uint8Array(n*n*4);
@@ -16,5 +17,5 @@ export function createFloorFinish(){
  detail.magFilter=T.LinearFilter;detail.minFilter=T.LinearMipmapLinearFilter;detail.generateMipmaps=true;detail.anisotropy=2;detail.needsUpdate=true;
  const material=new T.MeshPhysicalMaterial({color:'#ffffff',roughness:f.roughness,metalness:f.metalness,clearcoat:f.clearcoat,clearcoatRoughness:f.clearcoatRoughness,bumpMap:detail,bumpScale:f.bumpScale,roughnessMap:detail});
  material.name='illustrative glossy fine-speckled floor';material.addEventListener('dispose',()=>detail.dispose());
- return material;
+ return equipFloorReflection(material);
 }
