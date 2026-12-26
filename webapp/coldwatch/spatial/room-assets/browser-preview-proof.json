@@ -1,7 +1,8 @@
 {
-  "runtime": "Chromium 158.0.8127.0, cloud headless software WebGL",
+  "runtime": "Chromium cloud headless software WebGL",
   "physical_device": false,
   "status": "PASS",
+  "note": "Both snapshots were captured while stocked-shelf prewarming was active; counters are not equivalent device performance benchmarks.",
   "views": [
     {
       "roomAssets": "ready",
@@ -20,15 +21,15 @@
           "passes": 0,
           "ms": []
         },
-        "triangles": 40700,
-        "drawCalls": 109
+        "triangles": 8630596,
+        "drawCalls": 130
       },
       "viewport": [
         1440,
         1000
       ],
       "name": "desktop",
-      "screenshot_sha256": "f857e15ad5a72249a6cab7e830e36cb6b2c72fa2597c1bbf04bb7e6b5b2ada92"
+      "screenshot_sha256": "5e60297fade0138ef6848aa1e293916f74105d69285ecaa6ef813e1572924ad0"
     },
     {
       "roomAssets": "ready",
@@ -47,15 +48,15 @@
           "passes": 0,
           "ms": []
         },
-        "triangles": 40700,
-        "drawCalls": 109
+        "triangles": 8630596,
+        "drawCalls": 130
       },
       "viewport": [
         390,
         844
       ],
       "name": "mobile",
-      "screenshot_sha256": "cbc2284d696871e783456a2ccb4704c4e7a2cb629f9f1bc4bf350f8730c6c45a"
+      "screenshot_sha256": "4d7d1605c9321ea4ec25aa685ce56a4c7ed3e7786ace89f12de0cf5bc8cb9f77"
     }
   ]
 }

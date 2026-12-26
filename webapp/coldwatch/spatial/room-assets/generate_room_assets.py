@@ -1,6 +1,6 @@
-"""Coldwatch room asset source. Blender 4.3+; all inputs are illustrative scene dimensions in metres.
+"""Coldwatch room asset source. Blender 4.3+; manufacturer reference dimensions in metres; actual room fit remains provisional.
 Run in a fresh, headless Blender instance, never an existing editing session.
-Exports editable BLEND, GLB and material-separated OBJ/Sculta assembly. No network or deployment.
+Exports editable BLEND, GLB and individual-component OBJ/Sculta assembly. No network or deployment.
 """
 import bpy, math, json, os, sys
 from pathlib import Path
@@ -28,6 +28,10 @@ PALETTE={
  "gasket":((0.085,0.12,0.14),0.76,0.0),
  "diffuser":((0.89,0.93,0.91),0.41,0.0),
  "utility":((0.80,0.83,0.80),0.55,0.03),
+ "cabinet_blue":((0.011,0.063,0.30),0.49,0.06),
+ "door_blue":((0.008,0.125,0.43),0.47,0.06),
+ "phenolic":((0.008,0.011,0.016),0.40,0.01),
+ "mirror":((0.72,0.75,0.78),0.16,0.92),
 }
 M={}
 def material(name):
@@ -80,86 +84,125 @@ def bar_handle(name,x,y,z,width,height=.035):
     return ob
 def screw(name,x,y,z,r=.006):
     cyl(name,r,(x,y,z-.001),(x,y,z+.002),"steel",12)
+# Reference-backed revision. Dimensions documented by the named products; where
+# their fit to the actual freezer room is unknown, positions remain provisional.
+def rounded_panel(name,w,h,t,p,r,mat):
+    # Rounded rectangle extruded through the glazing depth; genuine mesh, not decal.
+    pts=[]
+    for cx,cy,a in ((w/2-r,-h/2+r,-90),(w/2-r,h/2-r,0),(-w/2+r,h/2-r,90),(-w/2+r,-h/2+r,180)):
+        for i in range(7):
+            q=math.radians(a+90*i/6)
+            pts.append((cx+r*math.cos(q),cy+r*math.sin(q)))
+    n=len(pts);verts=[bv((p[0]+x,p[1]+y,p[2]+z)) for z in (-t/2,t/2) for x,y in pts]
+    faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]
+    faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
+    o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o)
+    return finish(o,name,mat)
+
 def workstation():
-    # Origin at floor under centre of the existing workstation, front +Z.
-    box("cabinet recessed plinth",(1.04,.070,.43),(0,.055,-.010),"shadow",.004)
-    for x in (-.571,.571):
-        box("cabinet side panel",(.018,.76,.48),(x,.435,-.006),"paint",.004)
-    box("cabinet back",(1.13,.76,.018),(0,.435,-.237),"paint")
-    box("cabinet bottom",(1.13,.024,.466),(0,.077,-.006),"paint")
-    box("cabinet top rail",(1.13,.036,.46),(0,.817,-.005),"paint")
-    box("underside shadow reveal",(1.16,.020,.49),(0,.852,0),"shadow")
-    for x in (-.288,.288):
-        box("separate recessed cabinet door",(.559,.744,.021),(x,.461,.240),"paint",.006)
-        box("door perimeter inset shadow",(.563,.748,.007),(x,.461,.224),"gasket",.002)
-        bar_handle("brushed steel cabinet pull",x,.728,.253,.190)
-    box("rounded stainless worktop",(1.32,.048,.61),(0,.885,.010),"steel",.010)
-    box("rolled front edge",(1.30,.034,.024),(0,.876,.306),"steel",.008)
-    box("rear splashback folded face",(1.29,.115,.035),(0,.958,-.270),"steel",.005)
-    box("rear splashback upper return",(1.29,.016,.052),(0,1.006,-.264),"steel")
-    return {"position":[-2.12,.055,-.98],"rotationY":0,"source":"Existing illustrative worktop/cabinet footprint and placement, not surveyed.","replace":["illustrative stainless worktop","worktop rear splashback","under-counter cabinet","cabinet toe kick","cabinet door seam","cabinet pull left","cabinet pull right","worktop front stainless edge","cabinet recessed lower trim"]}
+    # Photo 2 in LCP published article: blue faces, white case, black worktop.
+    # VitalLab modular wall-bench catalog, 600 mm depth and 850 mm height, length configurable.
+    # 1200-mm length is a selected modular configuration; not measured on site.
+    box("black phenolic worktop, nominal 20 mm",(1.20,.020,.60),(0,.840,0),"phenolic",.003)
+    for x in (-.554,.554):
+        box("powder-coated outer case panel",(.020,.70,.545),(x,.445,-.025),"paint",.002)
+    box("cabinet back",(1.09,.70,.016),(0,.445,-.288),"paint",.002)
+    box("white cabinet bottom",(1.09,.022,.545),(0,.105,-.025),"paint",.002)
+    box("centre cabinet partition",(.018,.70,.545),(-.132,.445,-.025),"paint",.002)
+    box("upper white steel rail",(1.09,.045,.54),(0,.796,-.025),"paint",.002)
+    box("inset black toe space",(1.04,.070,.46),(0,.048,-.052),"shadow",.002)
+    for x in (-.51,.51):
+        for z in (-.24,.20):
+            cyl("round leveling foot",.023,(x,.005,z),(x,.044,z),"shadow",16)
+            cyl("foot spindle",.009,(x,.044,z),(x,.095,z),"steel",16)
+    # One drawer stack and one double-door module visible in the VitalLab catalog
+    # family; this is its 1.2m configurable wall-bench layout, not an LCP serial/model claim.
+    for y,h in ((.701,.145),(.514,.208),(.267,.268)):
+        box("blue powder-coated drawer front",(.382,h,.020),(-.335,y,.252),"cabinet_blue",.003)
+        bar_handle("horizontal brushed steel drawer pull",-.335,y,.266,.128,.027)
+    for x in (.040,.374):
+        box("blue double-wall hinged cabinet front",(.322,.655,.020),(x,.444,.252),"cabinet_blue",.003)
+        bar_handle("horizontal brushed steel cabinet pull",x,.705,.266,.128,.027)
+    return {"position":[-2.12,.055,-.98],"rotationY":0,
+      "source":"LCP photo 2 and VitalLab manufacturer's configurable wall-bench catalog, 600 mm depth/850 mm height. 1200 mm selected length; installed identity and placement unverified.",
+      "reference_ids":["reference:lcp-genomics-photo-2","reference:vitallab-wall-bench","reference:cv-su-lab-spec"],"reference_dimension_m":[1.2,.85,.6],
+      "replace":["illustrative stainless worktop","worktop rear splashback","under-counter cabinet","cabinet toe kick","cabinet door seam","cabinet pull left","cabinet pull right","worktop front stainless edge","cabinet recessed lower trim"]}
+
 def service_door():
-    # Origin at the floor centre of rear door frame.
-    for x in (-.442,.442):
-        box("door jamb folded steel",(.056,2.13,.055),(x,1.065,0),"frame",.004)
-        box("rebated jamb seal",(.012,2.02,.014),(x-math.copysign(.029,x),1.027,.026),"gasket",.002)
-    box("door head frame",(.94,.056,.055),(0,2.102,0),"frame",.004)
-    box("threshold plate",(.85,.018,.08),(0,.017,.015),"steel")
-    # Split leaf forms actual recessed observation opening, not a texture painted on a solid box.
-    leaf_z=.035;w=.83;low=.015;high=2.035;glo=1.21;ghi=1.79;gw=.43
-    box("door lower leaf",(w,glo-low,.045),(0,(low+glo)/2,leaf_z),"door",.006)
-    box("door upper leaf",(w,high-ghi,.045),(0,(ghi+high)/2,leaf_z),"door",.006)
-    for x in (-.315,.315):
-        box("door vertical leaf stile",((w-gw)/2,ghi-glo,.045),(x,(glo+ghi)/2,leaf_z),"door",.003)
-    for x in (-.200,.200):
-        box("observation glazing rebate",(.030,.58,.022),(x,1.50,.063),"frame")
-    for y in (1.225,1.775):
-        box("observation glazing rebate top/bottom",(.43,.030,.022),(0,y,.063),"frame")
-    box("frosted inset door glass",(.37,.52,.016),(0,1.50,.071),"glass",.002)
-    for y in (.34,1.06,1.82):
-        cyl("hinge knuckle",.011,(.418,y-.044,.072),(.418,y+.044,.072),"steel")
-        box("hinge mounting leaf",(.025,.068,.006),(.400,y,.057),"steel",.002)
-    cyl("lock rose",.024,(-.35,1.005,.058),(-.35,1.005,.067),"steel")
-    cyl("lever spindle",.010,(-.35,1.005,.066),(-.35,1.005,.102),"steel")
-    cyl("brushed lever",.011,(-.35,1.005,.102),(-.225,1.005,.102),"steel")
-    box("door kick plate",(.72,.23,.012),(0,.215,.063),"steel",.003)
-    for x in (-.328,.328):
-        for y in (.116,.314):screw("kickplate fastener",x,y,.070,.0035)
-    return {"position":[1.86,.055,-1.40],"rotationY":0,"source":"Existing illustrative service door, hardware dimensions estimated.","replace":["rear service door frame","rear service door","door observation panel frame","frosted door observation panel","door lever","door stainless kick plate"]}
+    # Willson WPSD-900 photo + dimension table, 900 x 2100 frame; opening and hinge geometry inferred from image.
+    for x in (-.429,.429):
+        box("powder-coated PCGI side jamb",(.042,2.056,.050),(x,1.028,0),"door_blue",.002)
+        box("dark rebate seal",(.009,2.046,.011),(x-math.copysign(.023,x),1.032,.019),"gasket",.001)
+    box("PCGI top jamb",(.90,.044,.050),(0,2.078,0),"door_blue",.002)
+    w=.81;low=.012;high=2.05;glo=1.18;ghi=1.78;gw=.40;leafz=.026
+    box("PCGI leaf lower section",(w,glo-low,.044),(0,(low+glo)/2,leafz),"door_blue",.002)
+    box("PCGI leaf upper section",(w,high-ghi,.044),(0,(ghi+high)/2,leafz),"door_blue",.002)
+    for x in (-.3025,.3025):
+        box("PCGI side stile",((w-gw)/2,ghi-glo,.044),(x,(glo+ghi)/2,leafz),"door_blue",.002)
+    # Product 400 x 600 vision unit with dark perimeter and rounded inner sightline.
+    rounded_panel("black vision-unit substrate",.400,.600,.020,(0,1.48,.049),.002,"gasket")
+    rounded_panel("rounded corner inset glazing",.336,.536,.008,(0,1.48,.063),.049,"glass")
+    for y in (.30,.988,1.78):
+        cyl("left hinge knuckle",.010,(-.409,y-.036,.057),(-.409,y+.036,.057),"steel",16)
+        box("hinge leaf",(.022,.076,.005),(-.395,y,.047),"steel",.001)
+    cyl("round lever rose",.022,(.341,.991,.048),(.341,.991,.060),"steel",24)
+    cyl("lever spindle",.010,(.341,.991,.060),(.341,.991,.088),"steel",20)
+    cyl("horizontal lever handle",.011,(.341,.991,.088),(.219,.991,.088),"steel",20)
+    cyl("separate key escutcheon",.017,(.341,.914,.048),(.341,.914,.059),"steel",24)
+    box("keyway",(.004,.013,.002),(.341,.914,.060),"shadow",.0005)
+    return {"position":[1.86,.055,-1.40],"rotationY":0,
+        "source":"Willson WPSD-900, 900 x 2100 frame, 400 x 600 vision panel, 50 mm frame. Blue single-leaf catalog photo, three left hinges and right lever. Leaf/head clearances and window position estimated from the photograph. Optional kick plate omitted.",
+        "reference_ids":["reference:willson-wpsd900"],"reference_dimension_m":[.9,2.1,.05],
+        "replace":["rear service door frame","rear service door","door observation panel frame","frosted door observation panel","door lever","door stainless kick plate"]}
+
 def observation_window():
-    # Local origin frame center. World placement rotates +Z front toward +X.
-    w=1.88;h=1.06
-    for x in (-.914,.914):
-        box("window extruded side frame",(.052,h,.075),(x,0,0),"frame",.004)
-        box("window glazing bead",(.014,.91,.024),(x+(-1 if x>0 else 1)*.025,0,.052),"steel")
-    for y in (-.504,.504):
-        box("window horizontal frame",(w,.052,.075),(0,y,0),"frame",.004)
-    # Muted opaque frosted glazing avoids rendering an invented adjacent room.
-    for x in (-.437,.437):
-        box("frosted fixed observation pane",(.81,.89,.028),(x,0,.053),"glass",.002)
-    box("central mullion",(.048,.89,.045),(0,0,.071),"frame",.003)
-    box("brushed window sill",(w,.055,.17),(0,-.53,.075),"steel",.008)
-    box("sill front edge",(w,.022,.015),(0,-.543,.157),"steel",.004)
-    return {"position":[-3.455,1.76,.23],"rotationY":math.pi/2,"source":"Existing illustrative side-window frame width and height; no surveyed reference.","replace":["side observation frame","side observation glass","side window mullion","side observation sill"]}
+    # PBSC AR-V flush double-glazed, stainless architrave, no exposed fixings.
+    # Their width is bespoke; keep existing 1.88 x 1.06 scene opening only as provisional fit.
+    w=1.88;h=1.06;edge=.035;depth=.060
+    for x in (-(w-edge)/2,(w-edge)/2):
+        box("flush stainless side architrave",(edge,h,depth),(x,0,0),"steel",.002)
+    for y in (-(h-edge)/2,(h-edge)/2):
+        box("flush stainless horizontal architrave",(w-2*edge,edge,depth),(0,y,0),"steel",.002)
+    box("central mullion for opening wider than 1400 mm",(.044,h-2*edge,depth),(0,0,0),"steel",.002)
+    for x in (-.466,.466):
+        box("screen-printed dark glass border",(.886,.990,.012),(x,0,.021),"gasket",.002)
+        box("flush neutral glass, obscured view to avoid imaginary adjoining room",(.846,.95,.006),(x,0,.028),"glass",.001)
+        box("rear glazing leaf",(.846,.95,.006),(x,0,-.028),"glass",.001)
+    return {"position":[-3.455,1.76,.23],"rotationY":math.pi/2,
+      "source":"PBSC AR-V double-glazed flush panel, standard mullion at >=1400 mm. Manufacturer makes bespoke sizes; existing 1880 x 1060 opening and glass finish are scene approximations, not a physical survey.",
+      "reference_ids":["reference:pbsc-ar-v"],"reference_dimension_m":[1.88,1.06,.06],
+      "replace":["side observation frame","side observation glass","side window mullion","side observation sill"]}
+
 def light_fixture():
-    box("formed linear fixture housing",(1.30,.098,.12),(0,0,0),"frame",.010)
-    box("inset diffuser bedding",(1.24,.072,.027),(0,0,.052),"gasket",.004)
-    box("curved opal diffuser",(1.23,.065,.025),(0,0,.074),"diffuser",.007)
-    for x in (-.635,.635):
-        box("fixture end cap",(.028,.090,.114),(x,0,0),"steel",.006)
-    return {"positions":[[-2.45,2.76,-1.383],[1.65,2.76,-1.383]],"rotationY":0,"source":"Existing two illustrative fixtures; shared geometry, no added lights.","replace":["linear light housing","linear light diffuser"]}
-def outlets():
-    # Additional supporting architectural details. Not an assertion of actual facility inventory.
-    box("wall service outlet plate",(.125,.082,.011),(0,0,0),"utility",.006)
-    for x in (-.028,.028):
-        box("recessed face socket",(.041,.051,.004),(x,0,.008),"shadow",.004)
-        for o in (-.010,.010):
-            box("socket opening",(.004,.020,.002),(x+o,0,.011),"gasket",.001)
-        box("earth opening",(.008,.009,.002),(x,-.017,.011),"gasket",.001)
-    for x in (-.053,.053):screw("faceplate screw",x,0,.009,.003)
-    box("wire raceway cover",(.36,.026,.023),(0,-.070,-.005),"utility",.003)
-    return {"position":[-1.37,1.14,-1.428],"rotationY":0,"source":"Optional illustrative neutral outlet/raceway, not an identified physical appliance.","replace":[]}
-BUILDERS={"workstation":workstation,"service-door":service_door,"observation-window":observation_window,"linear-light":light_fixture,"wall-outlet":outlets}
+    # L&E LRST600/2L/CT nominal 595 x 1195 x 85 mm: white recessed casing, two tubes and mirror louvers.
+    # Model local Y-up underside at -0.0425; no extra Three.js dynamic light.
+    w=1.195;d=.595;h=.085;rim=.018
+    box("white sheet-steel casing back",(w,.010,d),(0,.0375,0),"paint",.002)
+    for x in (-(w-rim)/2,(w-rim)/2):
+        box("formed end housing",(rim,.075,d),(x,0,0),"paint",.002)
+    for z in (-(d-rim)/2,(d-rim)/2):
+        box("side housing",(w-2*rim,.075,rim),(0,0,z),"paint",.002)
+    for x in (-(w-rim)/2,(w-rim)/2):
+        box("white recessed ceiling end flange",(rim,.010,d),(x,-.0375,0),"paint",.001)
+    for z in (-(d-rim)/2,(d-rim)/2):
+        box("white recessed ceiling side flange",(w-2*rim,.010,rim),(0,-.0375,z),"paint",.001)
+    for z in (-.15,.15):
+        cyl("T8 opal tubular lamp",.013,(-.557,.009,z),(.557,.009,z),"diffuser",24)
+        for x in (-.566,.566):
+            cyl("lamp end cap",.014,(x-.009,.009,z),(x+.009,.009,z),"steel",16)
+    # Two reflector bays with cross vanes; vane spacing estimated from product photography.
+    for z in (-.279,0,.279):
+        box("anodized longitudinal reflector vane",(1.155,.039,.014),(0,-.018,z),"mirror",.002)
+    for i in range(1,12):
+        x=-.5775+i*(1.155/12)
+        box("mirror cross-louver vane",(.012,.034,.56),(x,-.022,0),"mirror",.001)
+    return {"positions":[[-2.45,3.05,-.72],[1.65,3.05,-.72]],"rotationY":0,
+      "source":"L&E LRST600/2L/CT catalog drawing: 1195 x 595 x 85 mm, two T8 lamps, polished louvers. Ceiling placement adapted from LCP photo 2; positions and louver spacing remain illustrative.",
+      "reference_ids":["reference:lcp-genomics-photo-2","reference:le-lrst600-2l"],"reference_dimension_m":[1.195,.085,.595],
+      "replace":["linear light housing","linear light diffuser"]}
+
+BUILDERS={"workstation":workstation,"service-door":service_door,"observation-window":observation_window,"linear-light":light_fixture}
 
 def select(objects):
     bpy.ops.object.select_all(action='DESELECT')
@@ -184,7 +227,7 @@ def run_asset(name,builder):
     folder=OUT/name;folder.mkdir(exist_ok=True)
     placement=builder()
     objects=[o for o in bpy.context.scene.objects if o.type=="MESH"]
-    for o in objects:o["evidence"]="illustrative scene proportions, not surveyed"
+    for o in objects:o["evidence"]="Manufacturer reference geometry; physical room placement not surveyed"
     info={"name":name,**placement,**metrics(),"material_names":sorted(M),"parts":[o.name for o in objects]}
     bpy.ops.wm.save_as_mainfile(filepath=str(folder/(name+".blend")))
     # Sculta treats a mesh as one manufactured component. Preserve separate shells

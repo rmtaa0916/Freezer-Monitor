@@ -39,7 +39,7 @@
     {
       "id": "workflow:sculta-strict",
       "type": "validation",
-      "label": "Sculta 0.4.7 strict assembly and GLB check; actual result pending"
+      "label": "Sculta 0.4.7 strict modeling and GLB validation"
     },
     {
       "id": "workflow:tablet-render",
@@ -52,10 +52,20 @@
       "label": "Realistic cabinet and stainless worktop",
       "dimensions": "Existing scene proportions, not surveyed",
       "status": "editable source authored; build/render pending",
-      "triangle_count": 3132,
-      "draw_call_bound": 4,
-      "blender_glb_sha256": "8a3a30ddb08bad60dc60ca4f65c304655649c682ee0fd31d9df5a8ee9b9dbfe4",
-      "sculta_glb_sha256": "75984c7d40d6c6685edde11a19cdf7617b4618a8fbfbb887fe467bef0f8317b0"
+      "triangle_count": 3704,
+      "draw_call_bound": 5,
+      "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
+      "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784",
+      "prior_illustrative_revision": {
+        "blender_glb_sha256": "8a3a30ddb08bad60dc60ca4f65c304655649c682ee0fd31d9df5a8ee9b9dbfe4",
+        "sculta_glb_sha256": "75984c7d40d6c6685edde11a19cdf7617b4618a8fbfbb887fe467bef0f8317b0"
+      },
+      "reference_ids": [
+        "reference:lcp-genomics-photo-2",
+        "reference:vitallab-wall-bench",
+        "reference:cv-su-lab-spec"
+      ],
+      "physical_room_fit": "unverified"
     },
     {
       "id": "asset:service-door",
@@ -63,10 +73,18 @@
       "label": "Service door hardware and recessed glazing",
       "dimensions": "Existing scene proportions, not surveyed",
       "status": "editable source authored; build/render pending",
-      "triangle_count": 4204,
+      "triangle_count": 3176,
       "draw_call_bound": 5,
-      "blender_glb_sha256": "98783ddbd93d8cd9695027931c7462735d1c64764bc10c6ae029a05c0c6b2549",
-      "sculta_glb_sha256": "adfba21540fb9da2f30fd7abad2b440d0cd5e954c4e005d61bb1d1a44cdfc671"
+      "blender_glb_sha256": "bd9d66edf4fd9aed88158a5a0d546b1fcdf71cf74d1ae138ff351a5427405a44",
+      "sculta_glb_sha256": "4598f5ffb49da984a4cc3b76f379f65f1540d10547dd3cc528a291e7074f2365",
+      "prior_illustrative_revision": {
+        "blender_glb_sha256": "98783ddbd93d8cd9695027931c7462735d1c64764bc10c6ae029a05c0c6b2549",
+        "sculta_glb_sha256": "adfba21540fb9da2f30fd7abad2b440d0cd5e954c4e005d61bb1d1a44cdfc671"
+      },
+      "reference_ids": [
+        "reference:willson-wpsd900"
+      ],
+      "physical_room_fit": "unverified"
     },
     {
       "id": "asset:observation-window",
@@ -76,8 +94,16 @@
       "status": "editable source authored; build/render pending",
       "triangle_count": 2068,
       "draw_call_bound": 3,
-      "blender_glb_sha256": "407012116eb6bfa1b6ae2f92378bc6d14eb075a8d52bc5a2a7040c80f12cdee2",
-      "sculta_glb_sha256": "04703fdecd397308472003f592c9e5d35e98954bf26dae51b041ba2998a9b0af"
+      "blender_glb_sha256": "39df3d3b08808fd4fd4a1cec64529ba00c1a36c509d6b5802e6a0c59b5c00fd6",
+      "sculta_glb_sha256": "7c60b34bc8f4c7f8de8a5731199348da39a336d37c851f971260fbcd4c9b54d9",
+      "prior_illustrative_revision": {
+        "blender_glb_sha256": "407012116eb6bfa1b6ae2f92378bc6d14eb075a8d52bc5a2a7040c80f12cdee2",
+        "sculta_glb_sha256": "04703fdecd397308472003f592c9e5d35e98954bf26dae51b041ba2998a9b0af"
+      },
+      "reference_ids": [
+        "reference:pbsc-ar-v"
+      ],
+      "physical_room_fit": "unverified"
     },
     {
       "id": "asset:linear-light",
@@ -85,17 +111,26 @@
       "label": "Reusable opal linear fixture",
       "dimensions": "Existing scene proportions, not surveyed",
       "status": "editable source authored; build/render pending",
-      "triangle_count": 940,
+      "triangle_count": 4748,
       "draw_call_bound": 4,
-      "blender_glb_sha256": "e1ef19d2818a4dd43d812cb53f7c43249cb9f52bab626f38807062241d6dc8cb",
-      "sculta_glb_sha256": "9dd2b11a0db4de11b9d350189c3fa21fbee62065a6070a16a7c48035f00939ab"
+      "blender_glb_sha256": "f5db637ec20794310bd14fbb83ae4b2de1229a4e8951a305827b065217d692f4",
+      "sculta_glb_sha256": "77b59550eea1902c3e962a4847af2be58b89568d0588caeecdfc9b538ad6ca10",
+      "prior_illustrative_revision": {
+        "blender_glb_sha256": "e1ef19d2818a4dd43d812cb53f7c43249cb9f52bab626f38807062241d6dc8cb",
+        "sculta_glb_sha256": "9dd2b11a0db4de11b9d350189c3fa21fbee62065a6070a16a7c48035f00939ab"
+      },
+      "reference_ids": [
+        "reference:lcp-genomics-photo-2",
+        "reference:le-lrst600-2l"
+      ],
+      "physical_room_fit": "unverified"
     },
     {
       "id": "asset:wall-outlet",
       "type": "3d-asset",
       "label": "Optional illustrative service outlet/raceway",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending",
+      "status": "omitted from revised scene pending actual room photograph",
       "triangle_count": 1968,
       "draw_call_bound": 4,
       "blender_glb_sha256": "a323cbfd530af3ca305e58720fcdd36e18d167e9137c40c096af68ab99e279e0",
@@ -150,6 +185,139 @@
       "label": "Desktop 1440\u00d71000 and mobile 390\u00d7844 software WebGL browser preview passed",
       "status": "pass",
       "path": "room-assets/browser-preview-proof.json"
+    },
+    {
+      "id": "reference:lcp-genomics-photo-2",
+      "type": "online-reference",
+      "label": "LCP Single-Cell Genomics Core Facility published room photograph, photo 2",
+      "url": "https://lcpscientificproceedings.com/index.php/splcp/article/download/18715/12419#page=3",
+      "evidence_class": "actual-adjacent-facility",
+      "observed": [
+        "blue cabinet fronts",
+        "light cabinet bodies",
+        "dark work surfaces",
+        "recessed ceiling fixtures"
+      ],
+      "limitation": "Not a verified image of exact Coldwatch freezer room"
+    },
+    {
+      "id": "reference:csu-freezer-room",
+      "type": "online-reference",
+      "label": "Actual Colorado State University freezer room photograph",
+      "url": "https://www.chhs.colostate.edu/hes-hpcrl/resources-for-hpcrl-researchers/services-and-facilities/",
+      "evidence_class": "analogous-real-installation"
+    },
+    {
+      "id": "reference:uplb-lab-fit-out",
+      "type": "online-reference",
+      "label": "Actual UPLB laboratory fit-out photograph",
+      "url": "https://elitemodularfurniture.ph/blog/up-los-banos-covid-19-testing-laboratory/",
+      "evidence_class": "analogous-Philippine-installation"
+    },
+    {
+      "id": "reference:krypton-lab-furniture",
+      "type": "online-reference",
+      "label": "Krypton actual laboratory furniture samples",
+      "url": "https://kryptonresources.com/products/laboratory-furniture-sink-table-cabinet",
+      "evidence_class": "analogous-Philippine-furniture"
+    },
+    {
+      "id": "reference:vitallab-wall-bench",
+      "type": "online-reference",
+      "label": "VitalLab manufacturer blue modular wall bench product family",
+      "url": "https://vitallabfurniture.com/products/modern-dust-proof-clean-room-lab-furniture-bench-corrosion-resistance-metal-wall-cabinet-4-drawer-epoxy-powder-coating-strong",
+      "evidence_class": "manufacturer-catalog-render",
+      "depth_mm": [
+        600,
+        750
+      ],
+      "height_mm": 850,
+      "length": "custom"
+    },
+    {
+      "id": "reference:cv-su-lab-spec",
+      "type": "online-reference",
+      "label": "Cavite State University real laboratory table procurement specifications",
+      "url": "https://cvsu.edu.ph/wp-content/uploads/2023/11/Supply-and-Delivery-of-Laboratory-Table-for-CvSU-Carmona-Campus.pdf",
+      "evidence_class": "institutional-specification",
+      "phenolic_worktop_mm": 19
+    },
+    {
+      "id": "reference:willson-wpsd900",
+      "type": "online-reference",
+      "label": "Willson WPSD-900 single-leaf door actual product photo and technical elevation",
+      "url": "https://willsoncleanroom.com/product/cleanroom-pcgi-steel-door/",
+      "evidence_class": "manufacturer-photo-drawing",
+      "frame_mm": [
+        900,
+        2100,
+        50
+      ],
+      "vision_panel_mm": [
+        400,
+        600
+      ]
+    },
+    {
+      "id": "reference:pbsc-ar-v",
+      "type": "online-reference",
+      "label": "PBSC AR-V flush double-glazed observation window",
+      "url": "https://www.pbsc.co.uk/products/architectural/cleanroom-vision-panel/",
+      "evidence_class": "manufacturer-data",
+      "standard_mullion_width_mm": 1400,
+      "dimensions": "bespoke"
+    },
+    {
+      "id": "reference:le-lrst600-2l",
+      "type": "online-reference",
+      "label": "Lighting & Equipment LRST600/2L/CT manufacturer catalogue and drawings",
+      "url": "https://www.lighting.co.th/upload_file/Download/638932059182156025.pdf#page=76",
+      "evidence_class": "manufacturer-drawing",
+      "dimensions_mm": [
+        1195,
+        595,
+        85
+      ],
+      "lamp_count": 2
+    },
+    {
+      "id": "reference:panasonic-weg15829h",
+      "type": "online-reference",
+      "label": "Panasonic PH grounding duplex outlet WEG15829H-5",
+      "url": "https://www.panasonic.com/content/dam/Panasonic/ph/en/learn-more/eco-solutions/wiring-devices/ECM_catalog_all_181211.pdf#page=17",
+      "evidence_class": "manufacturer-catalog",
+      "placement": "not evidenced; omitted"
+    },
+    {
+      "id": "verified:reference-v2-sculta",
+      "type": "verification",
+      "label": "Four reference-backed assets, 88 strict Sculta physical components",
+      "url": "",
+      "status": "pass",
+      "path": "room-assets/sculta-strict-proof.json"
+    },
+    {
+      "id": "verified:reference-v2-browser",
+      "type": "verification",
+      "label": "Reference-led four-asset version: desktop and mobile-shaped software WebGL preview plus fourteen targeted tests and Vite build",
+      "status": "pass",
+      "path": "room-assets/browser-preview-proof.json",
+      "physical_device": false
+    },
+    {
+      "id": "reference:owner-room-floor-private",
+      "type": "private-reference-summary",
+      "label": "Actual Coldwatch surrounding-floor photograph reviewed privately; pale warm-gray speckle, narrow seam and reflected ceiling light",
+      "evidence_class": "actual-site-photograph",
+      "source_url": "withheld; owner-private source not redistributed",
+      "limitation": "Surface material and seam spacing not measured"
+    },
+    {
+      "id": "asset:room-floor-finish",
+      "type": "surface",
+      "label": "Pale warm gray fine speckled polished appearance with narrow seam",
+      "roughness": 0.34,
+      "exact_material": "unknown"
     }
   ],
   "links": [
@@ -397,6 +565,106 @@
       "source": "verified:room-browser-cloud-158",
       "target": "constraint:protected",
       "relation": "freezer camera 17 cryoboxes 1139 mapped slots 16 rack tubes preserved"
+    },
+    {
+      "source": "asset:workstation",
+      "target": "reference:lcp-genomics-photo-2",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:workstation",
+      "target": "reference:vitallab-wall-bench",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:workstation",
+      "target": "reference:cv-su-lab-spec",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:workstation",
+      "target": "verified:reference-v2-sculta",
+      "relation": "strict reference-based components verified"
+    },
+    {
+      "source": "asset:service-door",
+      "target": "reference:willson-wpsd900",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:service-door",
+      "target": "verified:reference-v2-sculta",
+      "relation": "strict reference-based components verified"
+    },
+    {
+      "source": "asset:observation-window",
+      "target": "reference:pbsc-ar-v",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:observation-window",
+      "target": "verified:reference-v2-sculta",
+      "relation": "strict reference-based components verified"
+    },
+    {
+      "source": "asset:linear-light",
+      "target": "reference:lcp-genomics-photo-2",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:linear-light",
+      "target": "reference:le-lrst600-2l",
+      "relation": "reference-led modeled revision"
+    },
+    {
+      "source": "asset:linear-light",
+      "target": "verified:reference-v2-sculta",
+      "relation": "strict reference-based components verified"
+    },
+    {
+      "source": "asset:wall-outlet",
+      "target": "reference:panasonic-weg15829h",
+      "relation": "future model only; placement unverified"
+    },
+    {
+      "source": "reference:lcp-genomics-photo-2",
+      "target": "gap:actual-room-photos",
+      "relation": "analogous evidence does not resolve exact site placement"
+    },
+    {
+      "source": "reference:csu-freezer-room",
+      "target": "gap:actual-room-photos",
+      "relation": "analogous evidence does not resolve exact site placement"
+    },
+    {
+      "source": "reference:uplb-lab-fit-out",
+      "target": "gap:actual-room-photos",
+      "relation": "analogous evidence does not resolve exact site placement"
+    },
+    {
+      "source": "reference:krypton-lab-furniture",
+      "target": "gap:actual-room-photos",
+      "relation": "analogous evidence does not resolve exact site placement"
+    },
+    {
+      "source": "verified:reference-v2-browser",
+      "target": "verified:reference-v2-sculta",
+      "relation": "validated geometry integrated and rendered"
+    },
+    {
+      "source": "verified:reference-v2-browser",
+      "target": "constraint:protected",
+      "relation": "original freezer, camera, stocked counts preserved"
+    },
+    {
+      "source": "verified:reference-v2-browser",
+      "target": "pending:room-browser",
+      "relation": "physical device timing remains unverified"
+    },
+    {
+      "source": "asset:room-floor-finish",
+      "target": "reference:owner-room-floor-private",
+      "relation": "visual appearance matched from actual site evidence"
     }
   ]
 }

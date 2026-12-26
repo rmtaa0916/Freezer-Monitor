@@ -11,12 +11,12 @@ function fixture(){
  let compileCount=0;const renderer={shadowMap:{enabled:false},compileAsync:async(g,c,s)=>{assert.equal(s,scene);assert.equal(c,camera);assert.equal(g.children.length,6);compileCount++}};
  return {scene,room,camera,renderer,plaque,compiled:()=>compileCount};
 }
-test('five validated assets and six placements load without hiding originals before commit',async()=>{
+test('four reference-backed assets and five placements load without hiding originals before commit',async()=>{
  const f=fixture();const prepared=await prepareRoomAssets({...f,canRun:()=>true});
- assert.equal(prepared.names.length,5);assert.equal(prepared.group.children.length,6);assert.equal(prepared.targets.length,23);assert.equal(f.compiled(),1);
+ assert.equal(prepared.names.length,4);assert.equal(prepared.group.children.length,6);assert.equal(prepared.targets.length,23);assert.equal(f.compiled(),1);
  assert(prepared.targets.every(o=>o.visible));assert(!prepared.targets.includes(f.plaque));assert.equal(prepared.group.parent,null);
  let triangles=0,calls=0;prepared.group.traverse(o=>{if(o.isMesh){calls++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}});
- assert(triangles>=10000 && triangles<17000);assert(calls<=32);
+ assert(triangles>=10000 && triangles<20000);assert(calls<=45);
  f.room.add(prepared.group);prepared.targets.forEach(o=>o.visible=false);
  assert(f.plaque.visible);assert(prepared.targets.every(o=>!o.visible));disposeRoomAssets(prepared.group);
 });

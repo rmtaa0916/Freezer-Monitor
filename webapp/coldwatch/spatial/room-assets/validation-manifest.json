@@ -2,7 +2,7 @@
   "schema_version": 1,
   "units": "metres",
   "up": "Y",
-  "layout": "illustrative; exact current scene coordinates, not surveyed",
+  "layout": "product-reference geometry; existing illustrative room positions, not surveyed",
   "assets": [
     {
       "name": "workstation",
@@ -12,7 +12,17 @@
         -0.98
       ],
       "rotationY": 0,
-      "source": "Existing illustrative worktop/cabinet footprint and placement, not surveyed.",
+      "source": "LCP photo 2 and VitalLab manufacturer's configurable wall-bench catalog, 600 mm depth/850 mm height. 1200 mm selected length; installed identity and placement unverified.",
+      "reference_ids": [
+        "reference:lcp-genomics-photo-2",
+        "reference:vitallab-wall-bench",
+        "reference:cv-su-lab-spec"
+      ],
+      "reference_dimension_m": [
+        1.2,
+        0.85,
+        0.6
+      ],
       "replace": [
         "illustrative stainless worktop",
         "worktop rear splashback",
@@ -24,53 +34,63 @@
         "worktop front stainless edge",
         "cabinet recessed lower trim"
       ],
-      "vertices": 1640,
-      "triangles": 3132,
+      "vertices": 2004,
+      "triangles": 3704,
       "bounds_min_m": [
-        -0.6600000262260437,
-        0.019999999552965164,
-        -0.29500001668930054
+        -0.6000000238418579,
+        0.004999998956918716,
+        -0.30000001192092896
       ],
       "bounds_max_m": [
-        0.6600000262260437,
-        1.0154999494552612,
-        0.3179999887943268
+        0.6000000238418579,
+        0.8499999642372131,
+        0.31020405888557434
       ],
       "size_m": [
-        1.3200000524520874,
-        0.9954999499022961,
-        0.6130000054836273
+        1.2000000476837158,
+        0.8449999652802944,
+        0.6102040708065033
       ],
       "material_names": [
-        "gasket",
+        "cabinet_blue",
         "paint",
+        "phenolic",
         "shadow",
         "steel"
       ],
       "parts": [
-        "cabinet recessed plinth",
-        "cabinet side panel",
-        "cabinet side panel.001",
+        "black phenolic worktop, nominal 20 mm",
+        "powder-coated outer case panel",
+        "powder-coated outer case panel.001",
         "cabinet back",
-        "cabinet bottom",
-        "cabinet top rail",
-        "underside shadow reveal",
-        "separate recessed cabinet door",
-        "door perimeter inset shadow",
-        "brushed steel cabinet pull",
-        "separate recessed cabinet door.001",
-        "door perimeter inset shadow.001",
-        "brushed steel cabinet pull.001",
-        "rounded stainless worktop",
-        "rolled front edge",
-        "rear splashback folded face",
-        "rear splashback upper return"
+        "white cabinet bottom",
+        "centre cabinet partition",
+        "upper white steel rail",
+        "inset black toe space",
+        "round leveling foot",
+        "foot spindle",
+        "round leveling foot.001",
+        "foot spindle.001",
+        "round leveling foot.002",
+        "foot spindle.002",
+        "round leveling foot.003",
+        "foot spindle.003",
+        "blue powder-coated drawer front",
+        "horizontal brushed steel drawer pull",
+        "blue powder-coated drawer front.001",
+        "horizontal brushed steel drawer pull.001",
+        "blue powder-coated drawer front.002",
+        "horizontal brushed steel drawer pull.002",
+        "blue double-wall hinged cabinet front",
+        "horizontal brushed steel cabinet pull",
+        "blue double-wall hinged cabinet front.001",
+        "horizontal brushed steel cabinet pull.001"
       ],
-      "batched_drawcalls_upper_bound": 4,
-      "blender_glb_sha256": "8a3a30ddb08bad60dc60ca4f65c304655649c682ee0fd31d9df5a8ee9b9dbfe4",
+      "batched_drawcalls_upper_bound": 5,
+      "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
       "sculta_strict_pass": true,
-      "sculta_validated_components": 17,
-      "sculta_glb_sha256": "75984c7d40d6c6685edde11a19cdf7617b4618a8fbfbb887fe467bef0f8317b0"
+      "sculta_validated_components": 26,
+      "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784"
     },
     {
       "name": "service-door",
@@ -80,7 +100,15 @@
         -1.4
       ],
       "rotationY": 0,
-      "source": "Existing illustrative service door, hardware dimensions estimated.",
+      "source": "Willson WPSD-900, 900 x 2100 frame, 400 x 600 vision panel, 50 mm frame. Blue single-leaf catalog photo, three left hinges and right lever. Leaf/head clearances and window position estimated from the photograph. Optional kick plate omitted.",
+      "reference_ids": [
+        "reference:willson-wpsd900"
+      ],
+      "reference_dimension_m": [
+        0.9,
+        2.1,
+        0.05
+      ],
       "replace": [
         "rear service door frame",
         "rear service door",
@@ -89,66 +117,59 @@
         "door lever",
         "door stainless kick plate"
       ],
-      "vertices": 2160,
-      "triangles": 4204,
+      "vertices": 1632,
+      "triangles": 3176,
       "bounds_min_m": [
-        -0.4699999988079071,
+        -0.44999998807907104,
         0.0,
-        -0.027499999850988388
+        -0.02500000037252903
       ],
       "bounds_max_m": [
-        0.4699999988079071,
-        2.130000114440918,
-        0.11299999803304672
+        0.44999998807907104,
+        2.1000001430511475,
+        0.0989999994635582
       ],
       "size_m": [
-        0.9399999976158142,
-        2.130000114440918,
-        0.1404999978840351
+        0.8999999761581421,
+        2.1000001430511475,
+        0.12399999983608723
       ],
       "material_names": [
-        "door",
-        "frame",
+        "door_blue",
         "gasket",
         "glass",
+        "shadow",
         "steel"
       ],
       "parts": [
-        "door jamb folded steel",
-        "rebated jamb seal",
-        "door jamb folded steel.001",
-        "rebated jamb seal.001",
-        "door head frame",
-        "threshold plate",
-        "door lower leaf",
-        "door upper leaf",
-        "door vertical leaf stile",
-        "door vertical leaf stile.001",
-        "observation glazing rebate",
-        "observation glazing rebate.001",
-        "observation glazing rebate top/bottom",
-        "observation glazing rebate top/bottom.001",
-        "frosted inset door glass",
-        "hinge knuckle",
-        "hinge mounting leaf",
-        "hinge knuckle.001",
-        "hinge mounting leaf.001",
-        "hinge knuckle.002",
-        "hinge mounting leaf.002",
-        "lock rose",
+        "powder-coated PCGI side jamb",
+        "dark rebate seal",
+        "powder-coated PCGI side jamb.001",
+        "dark rebate seal.001",
+        "PCGI top jamb",
+        "PCGI leaf lower section",
+        "PCGI leaf upper section",
+        "PCGI side stile",
+        "PCGI side stile.001",
+        "black vision-unit substrate",
+        "rounded corner inset glazing",
+        "left hinge knuckle",
+        "hinge leaf",
+        "left hinge knuckle.001",
+        "hinge leaf.001",
+        "left hinge knuckle.002",
+        "hinge leaf.002",
+        "round lever rose",
         "lever spindle",
-        "brushed lever",
-        "door kick plate",
-        "kickplate fastener",
-        "kickplate fastener.001",
-        "kickplate fastener.002",
-        "kickplate fastener.003"
+        "horizontal lever handle",
+        "separate key escutcheon",
+        "keyway"
       ],
       "batched_drawcalls_upper_bound": 5,
-      "blender_glb_sha256": "98783ddbd93d8cd9695027931c7462735d1c64764bc10c6ae029a05c0c6b2549",
+      "blender_glb_sha256": "bd9d66edf4fd9aed88158a5a0d546b1fcdf71cf74d1ae138ff351a5427405a44",
       "sculta_strict_pass": true,
-      "sculta_validated_components": 29,
-      "sculta_glb_sha256": "adfba21540fb9da2f30fd7abad2b440d0cd5e954c4e005d61bb1d1a44cdfc671"
+      "sculta_validated_components": 22,
+      "sculta_glb_sha256": "4598f5ffb49da984a4cc3b76f379f65f1540d10547dd3cc528a291e7074f2365"
     },
     {
       "name": "observation-window",
@@ -158,7 +179,15 @@
         0.23
       ],
       "rotationY": 1.5707963267948966,
-      "source": "Existing illustrative side-window frame width and height; no surveyed reference.",
+      "source": "PBSC AR-V double-glazed flush panel, standard mullion at >=1400 mm. Manufacturer makes bespoke sizes; existing 1880 x 1060 opening and glass finish are scene approximations, not a physical survey.",
+      "reference_ids": [
+        "reference:pbsc-ar-v"
+      ],
+      "reference_dimension_m": [
+        1.88,
+        1.06,
+        0.06
+      ],
       "replace": [
         "side observation frame",
         "side observation glass",
@@ -169,154 +198,134 @@
       "triangles": 2068,
       "bounds_min_m": [
         -0.9399999976158142,
-        -0.5574999451637268,
-        -0.03750000149011612
+        -0.5299999713897705,
+        -0.03100000135600567
       ],
       "bounds_max_m": [
         0.9399999976158142,
-        0.5300000309944153,
-        0.16449999809265137
+        0.5299999713897705,
+        0.03100000135600567
       ],
       "size_m": [
         1.8799999952316284,
-        1.087499976158142,
-        0.2019999995827675
+        1.059999942779541,
+        0.06200000271201134
       ],
       "material_names": [
-        "frame",
+        "gasket",
         "glass",
         "steel"
       ],
       "parts": [
-        "window extruded side frame",
-        "window glazing bead",
-        "window extruded side frame.001",
-        "window glazing bead.001",
-        "window horizontal frame",
-        "window horizontal frame.001",
-        "frosted fixed observation pane",
-        "frosted fixed observation pane.001",
-        "central mullion",
-        "brushed window sill",
-        "sill front edge"
+        "flush stainless side architrave",
+        "flush stainless side architrave.001",
+        "flush stainless horizontal architrave",
+        "flush stainless horizontal architrave.001",
+        "central mullion for opening wider than 1400 mm",
+        "screen-printed dark glass border",
+        "flush neutral glass, obscured view to avoid imaginary adjoining",
+        "rear glazing leaf",
+        "screen-printed dark glass border.001",
+        "flush neutral glass, obscured view to avoid imaginary adjoi",
+        "rear glazing leaf.001"
       ],
       "batched_drawcalls_upper_bound": 3,
-      "blender_glb_sha256": "407012116eb6bfa1b6ae2f92378bc6d14eb075a8d52bc5a2a7040c80f12cdee2",
+      "blender_glb_sha256": "39df3d3b08808fd4fd4a1cec64529ba00c1a36c509d6b5802e6a0c59b5c00fd6",
       "sculta_strict_pass": true,
       "sculta_validated_components": 11,
-      "sculta_glb_sha256": "04703fdecd397308472003f592c9e5d35e98954bf26dae51b041ba2998a9b0af"
+      "sculta_glb_sha256": "7c60b34bc8f4c7f8de8a5731199348da39a336d37c851f971260fbcd4c9b54d9"
     },
     {
       "name": "linear-light",
       "positions": [
         [
           -2.45,
-          2.76,
-          -1.383
+          3.05,
+          -0.72
         ],
         [
           1.65,
-          2.76,
-          -1.383
+          3.05,
+          -0.72
         ]
       ],
       "rotationY": 0,
-      "source": "Existing two illustrative fixtures; shared geometry, no added lights.",
+      "source": "L&E LRST600/2L/CT catalog drawing: 1195 x 595 x 85 mm, two T8 lamps, polished louvers. Ceiling placement adapted from LCP photo 2; positions and louver spacing remain illustrative.",
+      "reference_ids": [
+        "reference:lcp-genomics-photo-2",
+        "reference:le-lrst600-2l"
+      ],
+      "reference_dimension_m": [
+        1.195,
+        0.085,
+        0.595
+      ],
       "replace": [
         "linear light housing",
         "linear light diffuser"
       ],
-      "vertices": 480,
-      "triangles": 940,
+      "vertices": 2432,
+      "triangles": 4748,
       "bounds_min_m": [
-        -0.6499999761581421,
-        -0.04899999871850014,
-        -0.05999999865889549
+        -0.5975000262260437,
+        -0.042500000447034836,
+        -0.29750001430511475
       ],
       "bounds_max_m": [
-        0.6499999761581421,
-        0.04899999871850014,
-        0.08650000393390656
+        0.5975000262260437,
+        0.042500000447034836,
+        0.29750001430511475
       ],
       "size_m": [
-        1.2999999523162842,
-        0.09799999743700027,
-        0.14650000259280205
+        1.1950000524520874,
+        0.08500000089406967,
+        0.5950000286102295
       ],
       "material_names": [
         "diffuser",
-        "frame",
-        "gasket",
+        "mirror",
+        "paint",
         "steel"
       ],
       "parts": [
-        "formed linear fixture housing",
-        "inset diffuser bedding",
-        "curved opal diffuser",
-        "fixture end cap",
-        "fixture end cap.001"
+        "white sheet-steel casing back",
+        "formed end housing",
+        "formed end housing.001",
+        "side housing",
+        "side housing.001",
+        "white recessed ceiling end flange",
+        "white recessed ceiling end flange.001",
+        "white recessed ceiling side flange",
+        "white recessed ceiling side flange.001",
+        "T8 opal tubular lamp",
+        "lamp end cap",
+        "lamp end cap.001",
+        "T8 opal tubular lamp.001",
+        "lamp end cap.002",
+        "lamp end cap.003",
+        "anodized longitudinal reflector vane",
+        "anodized longitudinal reflector vane.001",
+        "anodized longitudinal reflector vane.002",
+        "mirror cross-louver vane",
+        "mirror cross-louver vane.001",
+        "mirror cross-louver vane.002",
+        "mirror cross-louver vane.003",
+        "mirror cross-louver vane.004",
+        "mirror cross-louver vane.005",
+        "mirror cross-louver vane.006",
+        "mirror cross-louver vane.007",
+        "mirror cross-louver vane.008",
+        "mirror cross-louver vane.009",
+        "mirror cross-louver vane.010"
       ],
       "batched_drawcalls_upper_bound": 4,
-      "blender_glb_sha256": "e1ef19d2818a4dd43d812cb53f7c43249cb9f52bab626f38807062241d6dc8cb",
+      "blender_glb_sha256": "f5db637ec20794310bd14fbb83ae4b2de1229a4e8951a305827b065217d692f4",
       "sculta_strict_pass": true,
-      "sculta_validated_components": 5,
-      "sculta_glb_sha256": "9dd2b11a0db4de11b9d350189c3fa21fbee62065a6070a16a7c48035f00939ab"
-    },
-    {
-      "name": "wall-outlet",
-      "position": [
-        -1.37,
-        1.14,
-        -1.428
-      ],
-      "rotationY": 0,
-      "source": "Optional illustrative neutral outlet/raceway, not an identified physical appliance.",
-      "replace": [],
-      "vertices": 1008,
-      "triangles": 1968,
-      "bounds_min_m": [
-        -0.18000000715255737,
-        -0.08300000429153442,
-        -0.016499999910593033
-      ],
-      "bounds_max_m": [
-        0.18000000715255737,
-        0.04100000113248825,
-        0.012000000104308128
-      ],
-      "size_m": [
-        0.36000001430511475,
-        0.12400000542402267,
-        0.02850000001490116
-      ],
-      "material_names": [
-        "gasket",
-        "shadow",
-        "steel",
-        "utility"
-      ],
-      "parts": [
-        "wall service outlet plate",
-        "recessed face socket",
-        "socket opening",
-        "socket opening.001",
-        "earth opening",
-        "recessed face socket.001",
-        "socket opening.002",
-        "socket opening.003",
-        "earth opening.001",
-        "faceplate screw",
-        "faceplate screw.001",
-        "wire raceway cover"
-      ],
-      "batched_drawcalls_upper_bound": 4,
-      "blender_glb_sha256": "a323cbfd530af3ca305e58720fcdd36e18d167e9137c40c096af68ab99e279e0",
-      "sculta_strict_pass": true,
-      "sculta_validated_components": 12,
-      "sculta_glb_sha256": "e8369dd49f2011ad269fc2a893379b376bb6a74e1f7065d2dd30b97a6f46519b"
+      "sculta_validated_components": 29,
+      "sculta_glb_sha256": "77b59550eea1902c3e962a4847af2be58b89568d0588caeecdfc9b538ad6ca10"
     }
   ],
   "blender_version": "4.3.2",
   "sculta_version": "0.4.7",
-  "sculta_mode": "strict, independent physical components, native Z-up"
+  "sculta_mode": "strict, separate physical components, Z-up"
 }

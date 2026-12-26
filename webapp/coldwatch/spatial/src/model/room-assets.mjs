@@ -13,6 +13,18 @@ async function parseModel(encoded){
  const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  return (await new GLTFLoader().parseAsync(data,'')).scene;
 }
+// Ceiling is a cutaway surface, visible only from inside. The two documented
+// 1195 x 595 mm troffers are surrounded by exact apertures at the provisional positions.
+function ceilingAroundFixtures(positions,size){
+ const group=new T.Group();group.name='Illustrative cutaway ceiling, recessed lighting';
+ const bottom=positions[0][1]-size[1]/2,z0=positions[0][2]-size[2]/2,z1=positions[0][2]+size[2]/2;
+ const material=new T.MeshStandardMaterial({color:'#e8e9e4',roughness:.87,metalness:0,side:T.FrontSide});
+ const tile=(x0,x1,a,b)=>{if(x1<=x0||b<=a)return;const m=new T.Mesh(new T.PlaneGeometry(x1-x0,b-a),material);m.rotation.x=Math.PI/2;m.position.set((x0+x1)/2,bottom,(a+b)/2);m.receiveShadow=false;group.add(m)};
+ tile(-3.5,3.5,-1.45,z0);tile(-3.5,3.5,z1,2.35);
+ let x=-3.5;
+ for(const pos of [...positions].sort((l,r)=>l[0]-r[0])){const start=pos[0]-size[0]/2,end=pos[0]+size[0]/2;tile(x,start,z0,z1);x=end}
+ tile(x,3.5,z0,z1);return group;
+}
 export async function prepareRoomAssets({room,renderer,camera,scene,canRun}){
  const group=new T.Group();group.name='Detailed architectural room assets';
  const replacements=new Set(ROOM_ASSETS.flatMap(a=>a.replace));
@@ -28,6 +40,7 @@ export async function prepareRoomAssets({room,renderer,camera,scene,canRun}){
    model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=renderer.shadowMap.enabled;}});
    const positions=asset.positions||[asset.position];
    positions.forEach((p,i)=>{const item=i?model.clone(true):model;item.position.set(...p);item.rotation.y=asset.rotationY;group.add(item)});
+   if(asset.name==='linear-light')group.add(ceilingAroundFixtures(positions,asset.size_m));
   }
   if(!canRun())throw new Error('Room asset loading interrupted');
   // Compile model shader variants against live room lighting before replacing fallbacks.

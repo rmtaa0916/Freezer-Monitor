@@ -340,15 +340,22 @@ function createBiobankPlaque(room){
 }
 function createLabEnvironment(){
  const room=new THREE.Group();room.name='Illustrative cold-storage laboratory';scene.add(room);
- const floor=makeSurface('#ffffff',.68,.015),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02),metal=makeSurface('#bbc5c7',.38,.29),panel=makeSurface('#d8dedc',.62,.025),diffuser=new THREE.MeshBasicMaterial({color:'#f7faf8'});
+ const floor=makeSurface('#ffffff',.34,.015),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02),metal=makeSurface('#bbc5c7',.38,.29),panel=makeSurface('#d8dedc',.62,.025),diffuser=new THREE.MeshBasicMaterial({color:'#f7faf8'});
  const skirting=makeSurface('#788c91',.72,.025),glazing=makeSurface('#a9c1c7',.36,.07),door=makeSurface('#a5b5bb',.58,.05),accent=makeSurface('#34546c',.68,.025),backsplash=makeSurface('#d3dedc',.73,.025);
  const add=(name,geometry,material,position,rotation)=>{const m=new THREE.Mesh(geometry,material);m.name=name;m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.receiveShadow=true;room.add(m);return m;};
  const box=(name,size,position,material)=>add(name,new THREE.BoxGeometry(...size),material,position);
  const plane=(name,size,position,rotation,material)=>add(name,new THREE.PlaneGeometry(...size),material,position,rotation);
  // Open-front cutaway: single-sided rear wall stays out of the way when orbiting behind it.
- const finish=document.createElement('canvas');finish.width=finish.height=256;
- const fc=finish.getContext('2d'),fg=fc.createLinearGradient(0,0,256,256);
- fg.addColorStop(0,'#aebcba');fg.addColorStop(.45,'#c5ceca');fg.addColorStop(1,'#b3c1bd');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
+ const finish=document.createElement('canvas');finish.width=finish.height=512;
+ const fc=finish.getContext('2d');fc.scale(2,2);
+ // Actual surrounding-floor photograph shows warm pale-gray fine speckle
+ // and a narrow seam. Surface material and seam spacing are not measured.
+ const fg=fc.createLinearGradient(0,0,256,256);
+ fg.addColorStop(0,'#c7c5bc');fg.addColorStop(.45,'#d6d3c9');fg.addColorStop(1,'#d5d1c7');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
+ // Deterministic fine-grained neutral variation; no copied photo or dynamic texture.
+ const pixels=fc.getImageData(0,0,512,512);let seed=547905;
+ for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const grain=((seed>>>24)-128)*.044;for(let k=0;k<3;k++)pixels.data[i+k]+=grain;}
+ fc.putImageData(pixels,0,0);fc.beginPath();fc.moveTo(0,100);fc.lineTo(256,100);fc.strokeStyle='rgba(100,96,86,.18)';fc.lineWidth=.38;fc.stroke();
  // Baked low-frequency grounding remains visible even on the shadow-disabled quality tier.
  const rear=fc.createLinearGradient(0,0,0,32);rear.addColorStop(0,'rgba(39,54,58,.17)');rear.addColorStop(1,'rgba(39,54,58,0)');fc.fillStyle=rear;fc.fillRect(0,0,256,32);
  const side=fc.createLinearGradient(0,0,24,0);side.addColorStop(0,'rgba(39,54,58,.12)');side.addColorStop(1,'rgba(39,54,58,0)');fc.fillStyle=side;fc.fillRect(0,0,24,256);
@@ -358,7 +365,7 @@ function createLabEnvironment(){
  };
  ground(-2.12,-.98,27,.24);ground(0,0,25,.12);ground(1.30,1.13,15,.14);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
- add('seamless epoxy laboratory floor',new THREE.PlaneGeometry(7,6.05),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
+ add('reference-matched pale speckled laboratory floor',new THREE.PlaneGeometry(7,6.05),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
  // Fine, static material cues instead of reflection probes or extra lighting passes.
  const gradientMap=(stops,w=128,h=128,grain=false)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;
