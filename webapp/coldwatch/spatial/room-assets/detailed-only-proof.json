@@ -1,0 +1,152 @@
+{
+  "scope": "Actual standalone candidate; Chromium software WebGL2 on desktop/mobile-size. Deliberate gzip failure is a controlled negative condition, not production failure. No live device or production deployment.",
+  "deleted": "Procedural legacy freezer mesh and controller artwork, 26 obsolete room fallback objects. Direct detailed architecture palette and first complete render required before canvas visibility.",
+  "checks": 24,
+  "reports": [
+    {
+      "name": "desktop",
+      "result": "PASS",
+      "checks": [
+        "loading state hides canvas; legacy models absent",
+        "only detailed freezer and all 12 room assets displayed",
+        "control panel returns to detailed room",
+        "2D monitoring mode remains accessible",
+        "return to detailed 3D works",
+        "observed both hidden loading and detailed ready frames",
+        "no visible partial or legacy frame at any observed readiness transition",
+        "no legacy freezer or cabinet in scene",
+        "no uncaught WebGL/page errors"
+      ],
+      "audit": [
+        {
+          "state": "loading",
+          "model": "loading",
+          "room": "loading",
+          "canvasVisible": false,
+          "loaderVisible": true,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        },
+        {
+          "state": "loading",
+          "model": "sculta-v17",
+          "room": "loading",
+          "canvasVisible": false,
+          "loaderVisible": true,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        },
+        {
+          "state": "ready",
+          "model": "sculta-v17",
+          "room": "ready",
+          "canvasVisible": true,
+          "loaderVisible": false,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "mobile",
+      "result": "PASS",
+      "checks": [
+        "loading state hides canvas; legacy models absent",
+        "only detailed freezer and all 12 room assets displayed",
+        "control panel returns to detailed room",
+        "original selected cryobox opens from detailed scene",
+        "2D monitoring mode remains accessible",
+        "return to detailed 3D works",
+        "observed both hidden loading and detailed ready frames",
+        "no visible partial or legacy frame at any observed readiness transition",
+        "no legacy freezer or cabinet in scene",
+        "no uncaught WebGL/page errors"
+      ],
+      "audit": [
+        {
+          "state": "loading",
+          "model": "loading",
+          "room": "loading",
+          "canvasVisible": false,
+          "loaderVisible": true,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        },
+        {
+          "state": "loading",
+          "model": "sculta-v17",
+          "room": "loading",
+          "canvasVisible": false,
+          "loaderVisible": true,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        },
+        {
+          "state": "ready",
+          "model": "sculta-v17",
+          "room": "ready",
+          "canvasVisible": true,
+          "loaderVisible": false,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        }
+      ],
+      "errors": []
+    },
+    {
+      "name": "injected-load-failure",
+      "result": "PASS",
+      "checks": [
+        "load failure exposes no old or partial 3D",
+        "2D monitor usable after model failure",
+        "no visible partial or legacy frame at any observed readiness transition",
+        "no legacy freezer or cabinet in scene",
+        "no uncaught WebGL/page errors"
+      ],
+      "audit": [
+        {
+          "state": "loading",
+          "model": "loading",
+          "room": "loading",
+          "canvasVisible": false,
+          "loaderVisible": true,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        },
+        {
+          "state": "unavailable",
+          "model": "unavailable",
+          "room": "loading",
+          "canvasVisible": false,
+          "loaderVisible": false,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        },
+        {
+          "state": "unavailable",
+          "model": "unavailable",
+          "room": "unavailable",
+          "canvasVisible": false,
+          "loaderVisible": false,
+          "legacyFreezer": false,
+          "legacyFurniture": false
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "protected_sha256": {
+    "src/model/sculta17-assets.js": "348c94695457bbc084341605986ad1d0c17ac8b7262db091d8a955b3e53229ed",
+    "src/model/sculta17-model.js": "db8d6621d784f6675b01f4e2728cf5a51ad74608af0081d486d4016629767e64",
+    "src/model/stock-labware.mjs": "017081e081d2d45deae3fa8b5393af90a3aabc9072e2939e98bb2460919cd8cd",
+    "src/model/stocked-shelf.js": "5c181b2949dad2b0bb000d807f9b3d77286b61190baf10c2ebc02110923c0b3f",
+    "src/model/stock-dummy-inventory.json": "a0eac681c0cdf05918559deab40bb7c0fa5b4bf422e1b1deaf284c3479c8420d",
+    "src/model/stock-inspection.mjs": "84f0c5389e9bbc3a1df478513a13819301bb6e9aac62af728d6debcb339b50f3",
+    "src/model/room-assets-data.js": "ee639039715e144137f145793770a91844964026c73d352815f7d6fb7587f645",
+    "src/model/room-reference-optics.mjs": "4806f9f443d1adfb30ee443d3ce3f731b67b46ac5c99607a4d615c45c2f31021",
+    "src/model/room-hdri-data.mjs": "908c64f2f5e45b6267306a077a94c1daca663b8181b906031256c654e6a324be",
+    "src/model/room-ao-data.mjs": "4571f64408452bd08e6b2b6ff8c73a940262bfa713005529d731ddb72d1c5bb4"
+  },
+  "html_sha256": "e380aa0274b9b0cd0f60bd830a9ff47c411bea3710325ef2d0f0a54e396a8b92"
+}

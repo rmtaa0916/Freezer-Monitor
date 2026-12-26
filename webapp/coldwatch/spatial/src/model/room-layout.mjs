@@ -26,9 +26,10 @@ export function roomPlan(){
 }
 export function assembleRoomArchitecture(room){
  const p=roomPlan(),b=ROOM_BOUNDS,g=new T.Group();g.name='Illustrative catalog-sized architectural apertures';
- const rearOriginal=room.getObjectByName('washable rear wall'),sideOriginal=room.getObjectByName('washable side return'),floorTrim=room.getObjectByName('rear coved skirting');
- if(!rearOriginal?.isMesh||!sideOriginal?.isMesh||!floorTrim?.isMesh)throw Error('Original room walls missing');
- const rearMat=rearOriginal.material.clone(),sideMat=sideOriginal.material.clone(),trimMat=floorTrim.material.clone();
+ // Materials are supplied directly; do not construct obsolete wall meshes.
+ const palette=room.userData.architectureMaterials;
+ if(!palette?.wall?.isMaterial||!palette?.trim?.isMaterial)throw Error('Detailed room material palette missing');
+ const rearMat=palette.wall.clone(),sideMat=palette.wall.clone(),trimMat=palette.trim.clone();
  const plane=(r,side)=>{const [a,c]=r.h,[y0,y1]=r.v;const geometry=new T.PlaneGeometry(c-a,y1-y0),m=new T.Mesh(geometry,side?sideMat:rearMat);m.name=side?'side wall cutout segment':'rear wall cutout segment';m.position.set(side?b.left:(a+c)/2,(y0+y1)/2,side?(a+c)/2:b.rear);if(side)m.rotation.y=Math.PI/2;m.updateMatrix();const pos=geometry.attributes.position,uv=geometry.attributes.uv,v=new T.Vector3;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(m.matrix);uv.setXY(i,side?(b.returnEnd-v.z)/(b.returnEnd-b.rear):(v.x-b.left)/(b.right-b.left),(v.y-b.floor)/(b.top-b.floor));}uv.needsUpdate=true;m.receiveShadow=true;g.add(m)};
  p.rear.forEach(r=>plane(r,false));p.side.forEach(r=>plane(r,true));
  for(const [a,c] of p.skirting){const m=new T.Mesh(new T.BoxGeometry(c-a,.12,.035),trimMat);m.name='rear skirting cutout segment';m.position.set((a+c)/2,.115,-1.42);m.receiveShadow=true;g.add(m)}

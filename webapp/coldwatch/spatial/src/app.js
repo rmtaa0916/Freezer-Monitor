@@ -72,6 +72,7 @@ const icon = name => ({
   replay: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
 }[name] || '');
 
+root.dataset.spatialAssets='loading';
 root.innerHTML = `
   <div class="cw-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="cw-topbar">
@@ -112,6 +113,7 @@ root.innerHTML = `
     <div class="cw-axis-label" aria-hidden="true">OBSERVATION LAYER <span>01—05</span></div>
     <nav class="cw-workspaces" aria-label="Spatial workspaces"></nav>
     <div class="cw-view-controls" aria-label="Camera controls"><button type="button" data-cam="left" aria-label="Orbit left">←</button><button type="button" data-cam="up" aria-label="Orbit up">↑</button><button type="button" data-cam="down" aria-label="Orbit down">↓</button><button type="button" data-cam="right" aria-label="Orbit right">→</button><button type="button" data-cam="zoom-in" aria-label="Zoom in">+</button><button type="button" data-cam="zoom-out" aria-label="Zoom out">−</button><button type="button" data-cam="reset" aria-label="Reset camera view">⟲</button></div>
+    <div class="cw-model-loading" role="status" aria-live="polite"><strong>Loading detailed 3D models</strong><span>Preparing the verified freezer and furniture. The 2D monitor remains available.</span></div>
     <div class="cw-webgl-fallback" hidden><strong>3D graphics unavailable</strong><span>Monitoring remains active. Use the workspaces or open the independent 2D monitor.</span><button type="button" id="cw-fallback-button">OPEN 2D MONITOR</button></div>
   </main>
   <div class="cw-screen-reader" id="cw-live-status" aria-live="assertive"></div>
@@ -124,7 +126,7 @@ const workspaceNav = $('.cw-workspaces');
 const panel = $('.cw-panel-content');
 let dashboard = adaptDashboard();
 let activeWorkspace = 'overview';
-let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
+let scene, camera, renderer, controls, freezer;
 let stockInspector=null,stockInspectorPose=null;
 let shelfStock=null,shelfFocus=false,shelfEpoch=0,shelfWarm={ready:false,passes:0,ms:[]},shelfWarmTask=null;
 let scultaModel=null,pendingSculta=null,panelCloseup=false;
@@ -177,113 +179,26 @@ function createLabelCanvas(title, subtitle) {
   return new THREE.CanvasTexture(c);
 }
 
-function addBox(parent, name, size, position, material, opts = {}) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
-  mesh.name = name; mesh.position.set(...position); mesh.castShadow = quality.shadows; mesh.receiveShadow = true;
-  if (opts.rotation) mesh.rotation.set(...opts.rotation);
-  parent.add(mesh); if (!opts.noHit) solidMeshes.push(mesh); return mesh;
-}
-
 function makeSurface(color, roughness = .7, metalness = .12) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
 }
 
-// Reference: Haier DW-86L728J/JA exterior, nominal W/D/H 1049/980/1980 mm.
-// Reference geometry, not a calibrated digital twin. No physical state inferred.
-function roundedOutline(w, h, r, leftRadius = r) {
-  const x=-w/2,y=-h/2,a=leftRadius,b=r,p=new THREE.Shape();
-  p.moveTo(x+a,y); p.lineTo(x+w-b,y); p.quadraticCurveTo(x+w,y,x+w,y+b);
-  p.lineTo(x+w,y+h-b); p.quadraticCurveTo(x+w,y+h,x+w-b,y+h);
-  p.lineTo(x+a,y+h); p.quadraticCurveTo(x,y+h,x,y+h-a);
-  p.lineTo(x,y+a); p.quadraticCurveTo(x,y,x+a,y); return p;
-}
-function createFreezer() {
-  const group = new THREE.Group(); group.name = 'Haier DW-86L728JA reference exterior';
-  const shell = makeSurface('#e9eceb', .48, .04), front=makeSurface('#f5f5f1', .36, .04);
-  const navy=makeSurface('#193c65', .36, .07), inset=makeSurface('#10263f', .51, .04);
-  const louver=makeSurface('#26466a', .53, .04), service=makeSurface('#1c3e64', .48, .05);
-  const dark=makeSurface('#111a21', .65, .06), steel=makeSurface('#b3bdc3', .38, .42);
-  const rubber=makeSurface('#4b5051', .8, .02);
-  const part=(name,shape,depth,xyz,mat,bevel=.003)=>{
-    const geom=new THREE.ExtrudeGeometry(shape,{depth,steps:1,curveSegments:8,bevelEnabled:bevel>0,bevelSegments:1,bevelSize:bevel,bevelThickness:bevel});
-    const m=new THREE.Mesh(geom,mat);m.name=name;m.position.set(...xyz);
-    m.castShadow=quality.shadows;m.receiveShadow=true;group.add(m);solidMeshes.push(m);return m;
-  };
-  // Closed, insulated upright cabinet; blue lower service plinth is not a second door.
-  part('insulated cabinet',roundedOutline(1.008,1.848,.016),.828,[0,1.12,-.459],shell,.006);
-  part('navy compressor plinth',roundedOutline(1.020,.372,.014),.858,[0,.32,-.471],navy,.004);
-  part('door gasket shadow',roundedOutline(.996,1.49,.019),.018,[0,1.24,.376],rubber);
-  part('white insulated front door',roundedOutline(.986,1.478,.023),.045,[0,1.24,.391],front,.008);
-  // Horizontal D-ended control housing: square latch side, rounded right end.
-  part('navy horizontal control fascia',roundedOutline(.76,.265,.131,.008),.035,[-.095,1.36,.445],navy,.006);
-  part('recessed controller bezel',roundedOutline(.655,.183,.09,.006),.008,[-.087,1.36,.481],inset,.003);
-  displayCanvas=document.createElement('canvas');displayCanvas.width=768;displayCanvas.height=224;
-  displayContext=displayCanvas.getContext('2d',{alpha:false});
-  displayTexture=new THREE.CanvasTexture(displayCanvas);displayTexture.colorSpace=THREE.SRGBColorSpace;
-  const displayFace=new THREE.Mesh(new THREE.PlaneGeometry(.594,.161),new THREE.MeshBasicMaterial({map:displayTexture}));
-  displayFace.position.set(-.091,1.36,.494);displayFace.name='controller face — advisory reading only';group.add(displayFace);
-  // Left D-shaped latch grip with open center, not a generic refrigerator pull bar.
-  const grip=roundedOutline(.105,.295,.046,.046);
-  const hole=new THREE.Path();const hx=.023,hy=.103;
-  hole.moveTo(-hx,-hy+.018);hole.quadraticCurveTo(-hx,-hy,0,-hy);hole.quadraticCurveTo(hx,-hy,hx,-hy+.018);
-  hole.lineTo(hx,hy-.018);hole.quadraticCurveTo(hx,hy,0,hy);hole.quadraticCurveTo(-hx,hy,-hx,hy-.018);hole.lineTo(-hx,-hy+.018);
-  grip.holes.push(hole);
-  part('left locking handle',grip,.044,[-.464,1.36,.459],navy,.004);
-  addBox(group,'handle latch mount',[.075,.08,.046],[-.443,1.25,.447],inset);
-  for(const y of [.66,1.27,1.86])addBox(group,'right door hinge',[.024,.076,.064],[.506,y,.407],steel);
-  // Dark recessed ventilation bays; louvers have real depth and narrow spacing.
-  addBox(group,'front air intake recess',[.59,.29,.015],[-.145,.32,.399],dark);
-  // Batch each louver bank into one mesh; keep actual depth without 22 separate draw submissions.
-  const louverBank=(name,size,origin)=>{
-    const box=new THREE.BoxGeometry(...size).toNonIndexed(),count=box.attributes.position.count;
-    const pos=new Float32Array(count*3*11),norm=new Float32Array(count*3*11);
-    for(let i=0;i<11;i++)for(let j=0;j<count;j++){
-      const k=(i*count+j)*3;pos[k]=box.attributes.position.getX(j)+origin[0];pos[k+1]=box.attributes.position.getY(j)+origin[1]+i*.024;pos[k+2]=box.attributes.position.getZ(j)+origin[2];
-      norm[k]=box.attributes.normal.getX(j);norm[k+1]=box.attributes.normal.getY(j);norm[k+2]=box.attributes.normal.getZ(j);
-    }
-    box.dispose();const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(norm,3));
-    geo.computeBoundingBox();geo.computeBoundingSphere();const mesh=new THREE.Mesh(geo,louver);mesh.name=name;mesh.receiveShadow=true;group.add(mesh);
-  };
-  louverBank('front ventilation louver bank',[.573,.010,.017],[-.145,.196,.41]);
-  part('front service cover',roundedOutline(.225,.278,.009),.006,[.292,.32,.395],service,.002);
-  for(const x of [.196,.388])for(const y of [.208,.432]){
-    const screw=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,.003,8),steel);
-    screw.rotation.x=Math.PI/2;screw.position.set(x,y,.404);screw.name='illustrative service fastener';group.add(screw);
-  }
-  addBox(group,'left air intake recess',[.012,.28,.63],[-.519,.32,-.07],dark);
-  louverBank('side ventilation louver bank',[.015,.010,.62],[-.526,.196,-.07]);
-  for(const x of [-.4,.4])for(const z of [-.35,.31]){
-    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.041,.041,.054,12),dark);
-    wheel.rotation.z=Math.PI/2;wheel.position.set(x,.10,z);wheel.name='illustrative caster';group.add(wheel);
-  }
-  // Small static nameplate, separate from telemetry texture.
-  const logoCanvas=document.createElement('canvas');logoCanvas.width=256;logoCanvas.height=96;
-  const lc=logoCanvas.getContext('2d');lc.fillStyle='#edf1f1';lc.fillRect(0,0,256,96);
-  lc.fillStyle='#174572';lc.font='bold 54px Arial';lc.fillText('Haier',16,57);
-  lc.fillStyle='#48515b';lc.font='16px Arial';lc.fillText('BIOMEDICAL',18,80);
-  const logoTexture=new THREE.CanvasTexture(logoCanvas);logoTexture.colorSpace=THREE.SRGBColorSpace;
-  const logo=new THREE.Mesh(new THREE.PlaneGeometry(.143,.054),new THREE.MeshBasicMaterial({map:logoTexture}));
-  logo.name='reference nameplate';logo.position.set(-.337,1.884,.446);group.add(logo);
-  scene.add(group);freezer=group;
-  updateDisplay();
-}
 function queueScultaModel(){
   root.dataset.model='loading';const requestScene=scene;
   loadScultaAppliance(invalidate).then(model=>{
     if(disposed||recoveryExhausted||scene!==requestScene){disposeSculta(model);return}
     pendingSculta=model;tryCommitSculta();
   }).catch(error=>{
-    root.dataset.model='legacy-fallback';
-    const label=$('.cw-instrument-label small');if(label)label.textContent='Previous reference model · new model unavailable';
-    console.warn('Coldwatch Sculta model unavailable',error?.name||'Error');
+    root.dataset.model='unavailable';
+    failDetailed3D('The detailed freezer could not load. Use the 2D monitor.',error);
   });
 }
 function disposeSculta(model){
  model.stopDoors?.();model.group.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){m?.map?.dispose();m?.dispose()}}});
 }
 function tryCommitSculta(){
- if(!pendingSculta||disposed||recoveryExhausted||root.dataset.renderer!=='ready'||!freezer)return;
- const model=pendingSculta;pendingSculta=null;const old=freezer;
+ if(!pendingSculta||disposed||recoveryExhausted||root.dataset.renderer!=='ready')return;
+ const model=pendingSculta;pendingSculta=null;
  // Cap the real shadow pass to the largest opaque surfaces, rather than
  // shadowing hundreds of detail meshes. Geometry and motion remain unchanged.
  const shadowCandidates=[];
@@ -297,23 +212,15 @@ function tryCommitSculta(){
   if(area>.12)shadowCandidates.push({o,area});
  });
  shadowCandidates.sort((a,b)=>b.area-a.area).slice(0,12).forEach(({o})=>{o.userData.scultaShadowCaster=true;o.castShadow=quality.shadows});
- scene.add(model.group);scene.remove(old);
- try {
-   const actions=registerEquipmentActions(scene);
-   selectableObjects.splice(0,selectableObjects.length,...actions.surfaces);
-   hotspotObjects.clear();for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
- } catch(error){
-   scene.remove(model.group);scene.add(old);disposeSculta(model);root.dataset.model='legacy-fallback';
-   console.warn('Sculta model action surfaces invalid',error?.name||'Error');return;
- }
- freezer=model.group;scultaModel=model;if(shelfStock)shelfStock.dispose();shelfStock=createStockedShelf(freezer,invalidate);shelfWarm={ready:false,passes:0,ms:[]};shelfWarmTask=null;setTimeout(()=>{if(shelfStock&&!document.hidden&&!document.body.classList.contains("cw-2d-mode"))shelfStock.prepare(()=>{if(!shelfFocus)ensureSpatialShelfWarm()})},350);updateVirtualDoorControls();
+ scene.add(model.group);
+ freezer=model.group;scultaModel=model;if(shelfStock)shelfStock.dispose();shelfStock=createStockedShelf(freezer,invalidate);shelfWarm={ready:false,passes:0,ms:[]};shelfWarmTask=null;updateVirtualDoorControls();
  solidMeshes.length=0;model.group.traverse(o=>{if(o.isMesh&&o.visible)solidMeshes.push(o)});
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
- old.traverse(o=>{if(o.isMesh)o.geometry?.dispose()});root.dataset.model='sculta-v17';root.dataset.modelMeshes=String(model.stats.after);root.dataset.modelPreviousMeshes=String(model.stats.before);
+ root.dataset.model='sculta-v17';root.dataset.modelMeshes=String(model.stats.after);root.dataset.modelPreviousMeshes=String(model.stats.before);
  const label=$('.cw-instrument-label small');if(label)label.textContent='Photo-referenced appliance · camera advisory; sign inferred';
  if(renderer){refreshRoomFloorReflection();fitRoomShadow(scene,freezer,renderer,quality);renderer.shadowMap.needsUpdate=quality.shadows;onResize()}
  const row=activeWorkspace==='replay'?(dashboard.rows[selectedRowIndex??dashboard.rows.length-1]):dashboard.latest;
- updateDisplay(row,activeWorkspace==='replay'?validObservation(row):dashboard.readingAvailable);invalidate();
+ updateDisplay(row,activeWorkspace==='replay'?validObservation(row):dashboard.readingAvailable);revealDetailedScene();
 }
 
 // Restored from the earlier prototype (975dd220), with reduced segments.
@@ -363,8 +270,9 @@ function createBiobankPlaque(room){
 }
 function createLabEnvironment(){
  const room=new THREE.Group();room.name='Illustrative cold-storage laboratory';scene.add(room);
- const floor=createFloorFinish(),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02),metal=makeSurface('#bbc5c7',.38,.29),panel=makeSurface('#d8dedc',.62,.025),diffuser=new THREE.MeshBasicMaterial({color:'#f7faf8'});
- const skirting=makeSurface('#788c91',.72,.025),glazing=makeSurface('#a9c1c7',.36,.07),door=makeSurface('#a5b5bb',.58,.05),accent=makeSurface('#34546c',.68,.025),backsplash=makeSurface('#d3dedc',.73,.025);
+ const floor=createFloorFinish(),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02);
+ const skirting=makeSurface('#788c91',.72,.025),accent=makeSurface('#34546c',.68,.025),backsplash=makeSurface('#d3dedc',.73,.025);
+ room.userData.architectureMaterials={wall,trim:skirting};
  const add=(name,geometry,material,position,rotation)=>{const m=new THREE.Mesh(geometry,material);m.name=name;m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.receiveShadow=true;room.add(m);return m;};
  const box=(name,size,position,material)=>add(name,new THREE.BoxGeometry(...size),material,position);
  const plane=(name,size,position,rotation,material)=>add(name,new THREE.PlaneGeometry(...size),material,position,rotation);
@@ -402,50 +310,16 @@ function createLabEnvironment(){
   const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;return map;
  };
  wall.color.set('#ffffff');wall.map=gradientMap([[0,'#eef0eb'],[.55,'#e3e8e3'],[.86,'#dce3df'],[1,'#cbd5d3']],128,256);
- door.color.set('#ffffff');door.map=gradientMap([[0,'#b8c5c9'],[.6,'#a5b5bb'],[1,'#8d9fa7']]);
- glazing.color.set('#ffffff');glazing.map=gradientMap([[0,'#718c97'],[.17,'#abc4cb'],[.24,'#c7d9dc'],[.28,'#aec4c9'],[.72,'#a0b9c2'],[1,'#7b959f']]);
- panel.color.set('#ffffff');panel.map=gradientMap([[0,'#e3e8e5'],[.74,'#d4dbd9'],[1,'#b9c4c4']]);
- metal.color.set('#ffffff');metal.map=gradientMap([[0,'#98a7ab'],[.16,'#b8c4c7'],[.31,'#e0e5e4'],[.46,'#c6d0d1'],[.77,'#b4c0c3'],[1,'#8e9ca1']],128,128,true);
  trim.color.set('#ffffff');trim.map=gradientMap([[0,'#8799a2'],[.12,'#748992'],[.68,'#637981'],[1,'#4f656d']],64,64);
  skirting.color.set('#ffffff');skirting.map=gradientMap([[0,'#97a8aa'],[.27,'#82979b'],[.72,'#71888d'],[1,'#61767a']],64,64);
  backsplash.color.set('#ffffff');backsplash.map=gradientMap([[0,'#e9eeeb'],[.55,'#d7e2de'],[1,'#c5d1cf']],64,64);
- diffuser.color.set('#ffffff');diffuser.map=gradientMap([[0,'#d5e2e2'],[.15,'#f4f8f6'],[.85,'#fafcf8'],[1,'#d6e2e0']],64,32);
- plane('washable rear wall',[7,3.1],[0,1.605,-1.45],[0,0,0],wall);
- plane('washable side return',[3.8,3.1],[-3.5,1.605,.45],[0,Math.PI/2,0],wall);
- box('rear coved skirting',[7,.12,.035],[0,.115,-1.42],skirting);
  box('side coved skirting',[.035,.12,3.8],[-3.47,.115,.45],skirting);
  box('rear upper architectural rail',[7,.065,.035],[0,3.08,-1.426],trim);
  box('side upper architectural rail',[.035,.065,3.8],[-3.476,3.08,.45],trim);
  box('bench washable backsplash',[1.55,.49,.014],[-2.12,1.25,-1.438],backsplash);
  box('bench institutional accent trim',[1.55,.036,.021],[-2.12,1.49,-1.422],accent);
  for(const x of [-2.5,2.5])box('subtle wall panel seam',[.009,2.86,.01],[x,1.64,-1.442],seam);
- // Architectural details reflect the photographed facility style, not its measured layout.
- box('rear service door frame',[.94,2.13,.055],[1.86,1.12,-1.40],trim);
- box('rear service door',[.83,2.02,.045],[1.86,1.08,-1.365],door);
- box('door observation panel frame',[.43,.58,.022],[1.86,1.53,-1.332],trim);
- box('frosted door observation panel',[.37,.52,.016],[1.86,1.53,-1.314],glazing);
- box('door lever',[.13,.035,.05],[1.51,1.06,-1.32],metal);
- box('door stainless kick plate',[.72,.23,.012],[1.86,.27,-1.337],metal);
- // Side observation glazing is opaque/muted to avoid fake interiors and costly transparency.
- box('side observation frame',[.075,1.06,1.88],[-3.455,1.76,.23],trim);
- box('side observation glass',[.028,.89,1.70],[-3.402,1.76,.23],glazing);
- box('side window mullion',[.045,.89,.048],[-3.382,1.76,.23],trim);
- box('side observation sill',[.17,.055,1.88],[-3.38,1.23,.23],metal);
  createBiobankPlaque(room);
- // Wall-mounted diffuse fixtures and a modest rear work surface, without extra instruments.
- for(const x of [-2.45,1.65]){
-  box('linear light housing',[1.30,.098,.12],[x,2.76,-1.383],trim);
-  box('linear light diffuser',[1.23,.065,.025],[x,2.76,-1.309],diffuser);
- }
- box('illustrative stainless worktop',[1.32,.048,.61],[-2.12,.94,-.97],metal);
- box('worktop rear splashback',[1.29,.115,.035],[-2.12,1.013,-1.25],metal);
- box('under-counter cabinet',[1.16,.82,.49],[-2.12,.49,-.98],panel);
- box('cabinet toe kick',[1.04,.07,.43],[-2.12,.11,-.99],trim);
- box('cabinet door seam',[.012,.70,.012],[-2.12,.51,-.74],seam);
- box('cabinet pull left',[.19,.025,.025],[-2.36,.79,-.73],metal);
- box('cabinet pull right',[.19,.025,.025],[-1.88,.79,-.73],metal);
- box('worktop front stainless edge',[1.30,.038,.028],[-2.12,.934,-.652],metal);
- box('cabinet recessed lower trim',[1.12,.032,.018],[-2.12,.155,-.728],trim);
  // Mat contact shadows with a small local procedural texture, no external files.
  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');
  const g=ctx.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'rgba(23,41,43,.55)');g.addColorStop(.43,'rgba(23,41,43,.34)');g.addColorStop(.75,'rgba(23,41,43,.09)');g.addColorStop(1,'rgba(23,41,43,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
@@ -471,20 +345,44 @@ function refreshRoomFloorReflection(room=scene?.getObjectByName('Illustrative co
  if(!floor||!cabinet||!freezer)return false;
  return setFloorReflectionBounds(floor.material,[new THREE.Box3().setFromObject(freezer),new THREE.Box3().setFromObject(cabinet)]);
 }
+function failDetailed3D(message,error){
+ root.dataset.spatialAssets='unavailable';root.dataset.renderer='fallback';
+ const fallback=$('.cw-webgl-fallback');fallback.hidden=false;fallback.querySelector('strong').textContent='Detailed 3D models unavailable';fallback.querySelector('span').textContent=message;
+ $('#cw-live-status').textContent=message;
+ updateVirtualDoorControls();if(renderHandle)cancelAnimationFrame(renderHandle);renderHandle=0;renderMetrics.pause();
+ console.warn('Detailed-only Coldwatch scene unavailable',error?.message||error?.name||'Error');
+}
+let roomLoadSerial=0,stockWarmScheduled=false;
+function revealDetailedScene(){
+ if(root.dataset.spatialAssets!=='loading'||root.dataset.renderer!=='ready'||root.dataset.model!=='sculta-v17'||root.dataset.roomAssets!=='ready'||!freezer||document.hidden||document.body.classList.contains('cw-2d-mode'))return;
+ try{
+  const actions=registerEquipmentActions(scene);selectableObjects.splice(0,selectableObjects.length,...actions.surfaces);
+  hotspotObjects.clear();for(const [id,o] of actions.anchors)hotspotObjects.set(id,o);
+  controls.update();renderer.shadowMap.needsUpdate=quality.shadows;
+  // Render completed scene before unhiding the canvas. Never expose partial models.
+  renderer.render(scene,camera);root.dataset.spatialAssets='ready';updateVirtualDoorControls();
+  if(!stockWarmScheduled){stockWarmScheduled=true;setTimeout(()=>{if(shelfStock&&!document.hidden&&!document.body.classList.contains('cw-2d-mode'))shelfStock.prepare(()=>{if(!shelfFocus)ensureSpatialShelfWarm()})},350);}
+  invalidate();
+ }catch(error){failDetailed3D('The detailed room could not be rendered. Use the 2D monitor.',error)}
+}
 function queueDetailedRoom(room){
- const requestScene=scene,requestRenderer=renderer;
- const canRun=()=>!disposed&&!recoveryExhausted&&scene===requestScene&&renderer===requestRenderer&&root.dataset.renderer==='ready';
+ const requestScene=scene,requestRenderer=renderer,serial=++roomLoadSerial;
+ const canRun=()=>!disposed&&!recoveryExhausted&&serial===roomLoadSerial&&scene===requestScene&&renderer===requestRenderer&&root.dataset.renderer==='ready';
  root.dataset.roomAssets='loading';
  prepareRoomAssets({room,renderer:requestRenderer,camera,scene:requestScene,canRun}).then(result=>{
-  if(!canRun()){disposeRoomAssets(result.group);return}
-  room.add(result.group);result.targets.forEach(o=>o.visible=false);
+  if(!canRun()){disposeRoomAssets(result.group);if(serial===roomLoadSerial&&root.dataset.renderer==='lost')root.dataset.roomAssets='interrupted';return}
+  room.add(result.group);
   room.userData.applyFurnitureGrounding?.(result.group);
   refreshRoomFloorReflection(room);
-  fitRoomShadow(requestScene,freezer,requestRenderer,quality);
+  if(freezer)fitRoomShadow(requestScene,freezer,requestRenderer,quality);
   requestRenderer.shadowMap.needsUpdate=requestRenderer.shadowMap.enabled;
   root.dataset.roomAssets='ready';root.dataset.roomAssetCount=String(result.names.length);
-  invalidate();
- }).catch(error=>{root.dataset.roomAssets='fallback';console.warn('Detailed room assets unavailable',error?.message||'Error')});
+  revealDetailedScene();
+ }).catch(error=>{
+  if(serial!==roomLoadSerial)return;
+  if(root.dataset.renderer==='lost'){root.dataset.roomAssets='interrupted';return}
+  root.dataset.roomAssets='unavailable';failDetailed3D('The detailed furniture could not load. Use the 2D monitor.',error);
+ });
 }
 function createScene() {
   scene = new THREE.Scene(); scene.background = new THREE.Color('#aab9c0');
@@ -505,10 +403,8 @@ function createScene() {
   const rect=pos=>{const l=new THREE.RectAreaLight('#f5f7ff',7.0,1.163,.551);l.position.set(pos[0],pos[1]-.065,pos[2]);l.rotation.x=-Math.PI/2;scene.add(l);return l};
   [rimLight,gridLight]=luminaire.positions.map(rect);
   const labRoom=createLabEnvironment();
-  createFreezer();createObservationCamera();fitRoomShadow(scene,freezer,renderer,quality);queueScultaModel();
-  equipmentBounds = [freezer, scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object => new THREE.Box3().setFromObject(object));
-  const actions=registerEquipmentActions(scene);selectableObjects.push(...actions.surfaces);for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
-  displayTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  createObservationCamera();
+  equipmentBounds=[scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
   controls = new OrbitControls(camera, canvas); controls.target.set(...initial.target); controls.enableDamping = true; controls.dampingFactor = .065; controls.minDistance = 1.25; controls.maxDistance = 10; controls.minPolarAngle = .28; controls.maxPolarAngle = Math.PI * .48; controls.enablePan = true; controls.panSpeed = .56; controls.rotateSpeed = .66; controls.zoomSpeed = .75;
   controls.addEventListener('change', invalidate);
   controls.addEventListener('start',()=>{if(shelfFocus&&animation){animation.kill();animation=null;shelfStock?.moving(false);invalidate()}});
@@ -520,7 +416,7 @@ function createScene() {
   canvas.addEventListener('pointerup', onPointerUp);
   scene.userData.accent = '#58c5c5';
   root.dataset.renderer = 'ready';controls.update();onResize();
-  queueDetailedRoom(labRoom);
+  queueScultaModel();queueDetailedRoom(labRoom);
 }
 
 function onResize() {
@@ -545,17 +441,17 @@ function onResize() {
 }
 
 function renderFrame() {
-  renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
+  renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready' || root.dataset.spatialAssets!=='ready') return;
   const now=performance.now();
   try{const moving=controls.update();if(stockInspector){stockInspector.sort(camera);renderer.render(stockInspector.scene,camera)}else{shelfStock?.sort(camera);renderer.render(scene,camera);positionHotspots()}renderMetrics.record(now,performance.now());if(moving)invalidate();if(!renderHandle&&!animation)renderMetrics.pause();}
   catch(error){root.dataset.renderer='fallback';$('.cw-webgl-fallback').hidden=false;console.warn('Spatial rendering interrupted',error);}
 }
-function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && root.dataset.spatialAssets==='ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
     if (renderHandle) cancelAnimationFrame(renderHandle); renderHandle = 0; renderMetrics.pause();
-  } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
+  } else { revealDetailedScene();invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
 function onContextLost(event) {
   event.preventDefault(); if(stockInspector)closeStockInspector(false); contextLossCount++;renderMetrics.pause();
@@ -577,7 +473,10 @@ function onContextRestored() {
     scene.traverse(object => { if (object.isMesh) { object.castShadow = false; object.receiveShadow = false; } if (object.isLight) object.castShadow = false; });
     renderer.setSize(Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight),false); recoveryQualityApplied = true;
   }
-  root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true; tryCommitSculta(); invalidate();
+  if(root.dataset.spatialAssets==='unavailable')return;
+  root.dataset.renderer = 'ready'; $('.cw-webgl-fallback').hidden = true;
+  if(root.dataset.roomAssets==='interrupted'||root.dataset.roomAssets==='loading')queueDetailedRoom(scene.getObjectByName('Illustrative cold-storage laboratory'));
+  tryCommitSculta();revealDetailedScene();invalidate();
 }
 
 let pointerStart = null;
@@ -597,10 +496,10 @@ function onPointerUp(event) {
 function positionHotspots() {}
 function updateVirtualDoorControls(){
  const dock=$('.cw-virtual-door-controls');
- const focusButton=$('#cw-panel-closeup');if(focusButton)focusButton.disabled=!scultaModel;
+ const focusButton=$('#cw-panel-closeup');if(focusButton)focusButton.disabled=!scultaModel||root.dataset.spatialAssets!=='ready';
  if(!dock)return;
- dock.hidden=!scultaModel;
- if(!scultaModel)return;
+ dock.hidden=!scultaModel||root.dataset.spatialAssets!=='ready';
+ if(dock.hidden)return;
  const state=scultaModel.doorState();
  const outer=$('#cw-virtual-door');
  outer.textContent=state.opened?'Close freezer':'Open freezer';outer.setAttribute('aria-expanded',String(state.opened));
@@ -726,34 +625,15 @@ function fmtTime(value) {
   if (!Number.isFinite(value)) return 'Time unavailable';
   return new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(value)) + ' PHT';
 }
-function updateDisplay(row = dashboard.latest, current = dashboard.readingAvailable) {
-  if (!displayContext) return;
-  const ctx=displayContext,valid=current&&Number.isInteger(row?.value)&&row.value>=0&&row.value<=99;
-  if(scultaModel){
-    root.dataset.modelAdvisory=scultaModel.setAdvisory(row,valid);
-    const label=$('.cw-instrument-label small');
-    if(label)label.textContent=activeWorkspace==='replay'?'Photo-referenced appliance · historical replay':'Photo-referenced appliance · camera advisory, sign inferred';
-  }
-  const signature=(valid?String(row.value):'—')+'|'+(typeof activeWorkspace!=='undefined'&&activeWorkspace==='replay'?'replay':'live');
-  if(updateDisplay.context===ctx&&updateDisplay.signature===signature)return;updateDisplay.context=ctx;updateDisplay.signature=signature;if(typeof displayUpdates!=='undefined')displayUpdates++;
-  ctx.fillStyle='#aeb9c3';ctx.fillRect(0,0,768,224);
-  ctx.fillStyle='#d5dce1';ctx.fillRect(7,7,754,210);
-  ctx.fillStyle='#304052';ctx.font='bold 19px Arial';ctx.fillText('ULTRA-LOW',19,96);ctx.fillText('TEMPERATURE FREEZER',19,120);
-  // Static fascia artwork only. Secondary hardware indicators are not measured.
-  ctx.fillStyle='#89939e';ctx.fillRect(253,25,2,174);
-  ctx.fillStyle='#dce2e6';ctx.fillRect(268,25,56,174);
-  ctx.fillStyle='#566477';ctx.font='14px Arial';ctx.fillText('ALARM',271,49);
-  for(let i=0;i<4;i++){ctx.fillStyle='#485363';ctx.beginPath();ctx.arc(295,70+i*31,5,0,Math.PI*2);ctx.fill();}
-  ctx.fillStyle='#102029';ctx.fillRect(342,31,214,127);
-  ctx.fillStyle=valid?'#ffb4a8':'#a5b0b6';ctx.font='bold 63px monospace';ctx.textAlign='center';
-  ctx.fillText(valid?(row.value===0?'0':'−'+row.value):'—',449,116);
-  ctx.font='bold 19px Arial';ctx.fillText('°C',449,143);
-  ctx.textAlign='left';ctx.fillStyle='#4a596a';ctx.font='13px Arial';ctx.fillText(typeof activeWorkspace!=='undefined'&&activeWorkspace==='replay'?'HISTORICAL REPLAY':'CAMERA ADVISORY',358,182);
-  for(let i=0;i<3;i++){ctx.fillStyle='#aab3bd';ctx.beginPath();ctx.roundRect(579,39+i*49,48,32,6);ctx.fill();}
-  ctx.fillStyle='#586677';ctx.font='14px Arial';ctx.fillText('SET',640,59);ctx.fillText('▲',640,108);ctx.fillText('▼',640,157);
-  ctx.fillStyle='#303d4c';ctx.font='12px Arial';ctx.fillText('REFERENCE',581,202);
-  if (displayTexture) displayTexture.needsUpdate = true;
-  invalidate();
+function updateDisplay(row=dashboard.latest,current=dashboard.readingAvailable){
+ if(!scultaModel)return;
+ const valid=current&&Number.isInteger(row?.value)&&row.value>=0&&row.value<=99;
+ const result=scultaModel.setAdvisory(row,valid);root.dataset.modelAdvisory=result;
+ const signature=result+'|'+(activeWorkspace==='replay'?'replay':'live');
+ if(updateDisplay.signature!==signature){updateDisplay.signature=signature;displayUpdates++;}
+ const label=$('.cw-instrument-label small');
+ if(label)label.textContent=activeWorkspace==='replay'?'Photo-referenced appliance · historical replay':'Photo-referenced appliance · camera advisory, sign inferred';
+ invalidate();
 }
 
 function trendSvg(rows, large = false, focusIndex = null) {
@@ -937,7 +817,7 @@ function clockUpdate(){
 }
 function percentile(values, p) { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]; }
 function performanceSnapshot() {
-  const result = { ...renderMetrics.snapshot(), displayUpdates, quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: displayCanvas ? displayCanvas.width * displayCanvas.height * 4 : null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
+  const result = { ...renderMetrics.snapshot(), displayUpdates, quality: quality.name, pixelRatio: renderer?.getPixelRatio() ?? null, triangles: renderer?.info.render.triangles ?? null, drawCalls: renderer?.info.render.calls ?? null, textures: renderer?.info.memory.textures ?? null, textureMemoryBytesEstimate: null, startupMs, lastNavigationMs: navigationMs, contextLosses: contextLossCount, recoveryQualityApplied, longTaskCount: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks.map(t => t.duration)) : 0, devicePixelRatio: devicePixelRatio || 1, deviceMemoryGb: navigator.deviceMemory || null };
   window.__COLDWATCH_SPATIAL_PERF__ = result; return result;
 }
 function compositionSnapshot() {
@@ -951,10 +831,10 @@ function compositionSnapshot() {
     lights: scene.children.filter(object => object.isLight).map(light => ({ type: light.type, color: light.color.getHexString(), intensity: light.intensity })),
     toneMappingExposure: renderer.toneMappingExposure };
 }
-function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();if(stockInspector){stockInspector.sort(camera);renderer.render(stockInspector.scene,camera)}else{renderer.render(scene,camera);positionHotspots();}} }
+function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&root.dataset.spatialAssets==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();if(stockInspector){stockInspector.sort(camera);renderer.render(stockInspector.scene,camera)}else{renderer.render(scene,camera);positionHotspots();}} }
 
 function use2d() { if(stockInspector)closeStockInspector();if(panelCloseup)setPanelCloseup(false,{reset:false});renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
-function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
+function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();revealDetailedScene();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
   root.querySelectorAll('.cw-equipment-dock [data-hotspot]').forEach(b=>b.addEventListener('click',()=>showHotspot(b.dataset.hotspot)));
@@ -1010,7 +890,7 @@ function bootstrap() {
     createScene();if(initial)applyState(initial);updatePanel();invalidate(); startupMs = performance.now() - bootStartedAt;
   } catch (error) {
     startupMs = performance.now() - bootStartedAt;
-    root.dataset.renderer = 'fallback';
+    root.dataset.spatialAssets='unavailable';root.dataset.renderer = 'fallback';
     $('.cw-webgl-fallback').hidden = false;
     $('#cw-live-status').textContent = 'Spatial rendering is unavailable. The 2D dashboard remains available.';
     console.warn('Coldwatch Spatial renderer initialization failed; 2D dashboard is available.', error);
@@ -1018,4 +898,4 @@ function bootstrap() {
 }
 
 bootstrap();
-window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame,stockInspectionSnapshot:()=>stockInspector?.snapshot()??null,stockedShelfSnapshot:()=>({room:!!scene?.getObjectByName('Illustrative cold-storage laboratory'),cameraRig:!!scene?.getObjectByName('Illustrative freezer-facing camera rig'),ready:!!shelfStock?.ready,visible:!!shelfStock?.group?.visible,boxes:shelfStock?.data.boxes.length||0,vials:shelfStock?.metrics.shelfOccupied||0,rack:shelfStock?.group?.userData.rackTubeCount||0,moving:!!shelfStock?.movingNow,prewarm:shelfWarm,triangles:renderer?.info.render.triangles??0,drawCalls:renderer?.info.render.calls??0}), getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };
+window.__COLDWATCH_SPATIAL__ = { detailedAssetSnapshot:()=>({state:root.dataset.spatialAssets,room:root.dataset.roomAssets,model:root.dataset.model,legacyFreezer:!!scene?.getObjectByName('navy compressor plinth'),legacyFurniture:!!scene?.getObjectByName('under-counter cabinet'),assetCount:+(root.dataset.roomAssetCount||0),renderedFrames:renderMetrics.snapshot().renderedFrames}),navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame,stockInspectionSnapshot:()=>stockInspector?.snapshot()??null,stockedShelfSnapshot:()=>({room:!!scene?.getObjectByName('Illustrative cold-storage laboratory'),cameraRig:!!scene?.getObjectByName('Illustrative freezer-facing camera rig'),ready:!!shelfStock?.ready,visible:!!shelfStock?.group?.visible,boxes:shelfStock?.data.boxes.length||0,vials:shelfStock?.metrics.shelfOccupied||0,rack:shelfStock?.group?.userData.rackTubeCount||0,moving:!!shelfStock?.movingNow,prewarm:shelfWarm,triangles:renderer?.info.render.triangles??0,drawCalls:renderer?.info.render.calls??0}), getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };

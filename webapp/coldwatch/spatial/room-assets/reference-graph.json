@@ -1173,6 +1173,19 @@
       "label": "24 actual matched asset renders, two full viewer checks, zero WebGL errors, no monitored-system changes",
       "source": "room-assets/realism-viewer-proof.json",
       "sha256": "e3a4f4176a40a42942c52bc68e511089d96a19eaa6a1b0be70d40bc90991ac7f"
+    },
+    {
+      "id": "implementation:detailed-only-room-20261226",
+      "type": "3d-implementation",
+      "label": "No fallback model construction. Native Sculta freezer and all 12 catalog models must be ready; reveal canvas only after first complete rendering. On unavailable models keep 2D monitoring usable.",
+      "source": "src/app.js"
+    },
+    {
+      "id": "verification:detailed-only-webgl-20261226",
+      "type": "validation",
+      "label": "24 actual startup, loading, ready, failure and interaction checks; no legacy or partial 3D observed; no renderer/page errors.",
+      "source": "room-assets/detailed-only-proof.json",
+      "sha256": "a909621db183117e5f7b948d8f8f3c8e76f2be274230afcf8dd5fbc2d41d8d33"
     }
   ],
   "links": [
@@ -2155,6 +2168,16 @@
       "source": "verification:realism-optical-webgl-20261226",
       "target": "implementation:realism-optical-pass-20261226",
       "relation": "validates actual viewer"
+    },
+    {
+      "source": "implementation:detailed-only-room-20261226",
+      "target": "implementation:realism-optical-pass-20261226",
+      "relation": "preserves detailed geometry and optics"
+    },
+    {
+      "source": "verification:detailed-only-webgl-20261226",
+      "target": "implementation:detailed-only-room-20261226",
+      "relation": "validates ready-only scene and safe 2D route"
     }
   ]
 }

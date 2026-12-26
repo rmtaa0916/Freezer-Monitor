@@ -84,3 +84,18 @@ body.cw-spatial-enabled:not(.cw-2d-mode) #cw-spatial[data-renderer=ready]{height
 .cw-virtual-door-controls[hidden],.cw-virtual-door-controls [hidden],.cw-hotspots{display:none!important}
 #cw-spatial:is([data-renderer=lost],[data-renderer=fallback]) .cw-virtual-door-controls{display:none!important}
 @media(max-width:760px){.cw-equipment-dock,.cw-virtual-door-controls{padding:6px 10px;gap:5px}.cw-equipment-dock button,.cw-virtual-door-controls button,.cw-virtual-door-controls select{min-height:32px;font-size:10px}}
+
+/* Detailed-only startup: preserve canvas dimensions but never reveal partial
+   or obsolete 3D geometry. Existing 2D monitoring remains usable. */
+#cw-spatial:not([data-spatial-assets=ready]) .cw-canvas{visibility:hidden;pointer-events:none}
+#cw-spatial:not([data-spatial-assets=ready]) :is(.cw-view-controls,.cw-orbit-hint,.cw-hotspots){visibility:hidden;pointer-events:none}
+.cw-model-loading{display:none}
+#cw-spatial[data-spatial-assets=loading][data-renderer=ready] .cw-model-loading{position:absolute;z-index:5;top:34%;left:50%;transform:translate(-50%,-50%);display:grid;gap:10px;width:min(340px,80%);padding:22px;border:1px solid #789194;border-radius:12px;background:#0d1c23;color:#e1f3f1;box-shadow:0 12px 36px #0004;text-align:center;pointer-events:none}
+.cw-model-loading strong{font-size:16px}.cw-model-loading span{font-size:11px;line-height:1.4;color:#adcbcb}
+.cw-2d-mode .cw-model-loading{display:none!important}
+@media(max-width:760px){#cw-spatial[data-spatial-assets=loading][data-renderer=ready] .cw-model-loading{top:27%;padding:13px;width:min(280px,85%)}}
+#cw-spatial[data-renderer=ready][data-spatial-assets=loading] .cw-scene-title,
+#cw-spatial[data-renderer=ready][data-spatial-assets=loading] .cw-scene-title h1,
+#cw-spatial[data-renderer=ready][data-spatial-assets=loading] .cw-scene-title p,
+#cw-spatial[data-renderer=ready][data-spatial-assets=loading] .cw-scene-title .cw-eyebrow{color:#b9d9dc!important;text-shadow:none}
+#cw-spatial[data-spatial-assets=loading] .cw-instrument-label{visibility:hidden}

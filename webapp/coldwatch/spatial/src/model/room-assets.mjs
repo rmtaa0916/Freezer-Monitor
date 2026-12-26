@@ -2,7 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROOM_ASSETS } from './room-assets-data.js';
-import { ARCHITECTURE_TARGETS, assembleRoomArchitecture } from './room-layout.mjs';
+import { assembleRoomArchitecture } from './room-layout.mjs';
 import { createOptics } from './room-reference-optics.mjs';
 import {loadRoomAO,applyRoomAO} from './room-ao.mjs';
 
@@ -42,9 +42,6 @@ async function parseModel(encoded){
 }
 export async function prepareRoomAssets({room,renderer,camera,scene,canRun}){
  const group=new T.Group();group.name='Detailed architectural room assets';
- const replacements=new Set([...ROOM_ASSETS.flatMap(a=>a.replace),...ARCHITECTURE_TARGETS]);
- const targets=room.children.filter(o=>replacements.has(o.name));
- if(targets.length!==26||[...replacements].some(n=>!targets.some(o=>o.name===n)))throw new Error('Room fallback geometry changed');
  group.userData.roomOptics=createOptics({roomMode:true});group.userData.aoTextures=[];
  try{
   group.add(assembleRoomArchitecture(room));
@@ -62,9 +59,9 @@ export async function prepareRoomAssets({room,renderer,camera,scene,canRun}){
 
   }
   if(!canRun())throw new Error('Room asset loading interrupted');
-  // Compile model shader variants against live room lighting before replacing fallbacks.
+  // Compile model shader variants against live room lighting before the detailed-only scene is revealed.
   if(typeof renderer.compileAsync==='function')await renderer.compileAsync(group,camera,scene);
   if(!canRun())throw new Error('Room asset loading interrupted');
-  return {group,targets,names:ROOM_ASSETS.map(a=>a.name)};
+  return {group,names:ROOM_ASSETS.map(a=>a.name)};
  }catch(e){disposeRoomAssets(group);throw e}
 }

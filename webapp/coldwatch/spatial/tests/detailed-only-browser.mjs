@@ -1,0 +1,34 @@
+import {chromium} from 'playwright-core';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import {writeFile,mkdir} from 'node:fs/promises';
+const out=resolve('evidence/detailed-only');await mkdir(out,{recursive:true});const artifact=pathToFileURL(resolve('dist/Coldwatch-Spatial.html')).href;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--in-process-gpu','--disable-background-networking','--disable-component-update','--disable-extensions']});const reports=[];
+for(const cfg of [{name:'desktop',viewport:{width:1440,height:1000},dpr:1},{name:'mobile',viewport:{width:390,height:844},dpr:2.2},{name:'injected-load-failure',viewport:{width:390,height:844},dpr:1,fail:true}]){
+ const context=await browser.newContext({viewport:cfg.viewport,deviceScaleFactor:cfg.dpr,isMobile:cfg.name!=='desktop',hasTouch:cfg.name!=='desktop',reducedMotion:'reduce'});await context.route(/https?:\/\//,r=>r.abort());await context.addInitScript(({fail})=>{
+  const read=Response.prototype.arrayBuffer;
+  Response.prototype.arrayBuffer=async function(...args){await new Promise(r=>setTimeout(r,120));return read.apply(this,args)};
+  if(fail){const Actual=globalThis.DecompressionStream;globalThis.DecompressionStream=class extends Actual{constructor(format){if(format==='gzip')throw Error('synthetic controlled gzip-unavailable condition');super(format)}}}
+  window.__readinessAudit=[];
+  let previous;const sample=()=>{const root=document.querySelector('#cw-spatial'),canvas=root?.querySelector('.cw-canvas');if(!canvas)return;const api=window.__COLDWATCH_SPATIAL__,q=api?.detailedAssetSnapshot?.()||{};const row={state:root.dataset.spatialAssets,model:root.dataset.model,room:root.dataset.roomAssets,canvasVisible:getComputedStyle(canvas).visibility==='visible'&&getComputedStyle(canvas).display!=='none',loaderVisible:getComputedStyle(root.querySelector('.cw-model-loading')).display!=='none',legacyFreezer:q.legacyFreezer,legacyFurniture:q.legacyFurniture};const key=JSON.stringify(row);if(key!==previous){window.__readinessAudit.push(row);previous=key;}};
+  const observer=new MutationObserver(sample);observer.observe(document,{subtree:true,childList:true,attributes:true});setInterval(sample,40);
+ },{fail:!!cfg.fail});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,1500))});
+ const report={name:cfg.name,checks:[]};const check=(v,label)=>{if(!v)throw Error(label);report.checks.push(label)};
+ const snap=()=>page.evaluate(()=>{const r=document.querySelector('#cw-spatial'),api=window.__COLDWATCH_SPATIAL__,canvas=r.querySelector('.cw-canvas'),g=canvas.getContext('webgl2');return {...api.detailedAssetSnapshot(),renderer:r.dataset.renderer,canvasVisible:getComputedStyle(canvas).visibility==='visible'&&getComputedStyle(canvas).display!=='none',loaderVisible:getComputedStyle(r.querySelector('.cw-model-loading')).display!=='none',glError:g.getError(),lost:g.isContextLost(),stock:api.stockedShelfSnapshot()}});
+ try{
+  await page.goto(artifact,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__COLDWATCH_SPATIAL__!=null);
+  if(cfg.fail){await page.waitForFunction(()=>document.querySelector('#cw-spatial').dataset.spatialAssets==='unavailable',null,{timeout:90000});const q=await snap();check(!q.legacyFreezer&&!q.legacyFurniture&&!q.canvasVisible,'load failure exposes no old or partial 3D');await page.screenshot({path:resolve(out,cfg.name+'.png')});await page.locator('#cw-fallback-button').click();check(await page.evaluate(()=>document.body.classList.contains('cw-2d-mode')),'2D monitor usable after model failure');}
+  else {
+   await page.waitForFunction(()=>document.querySelector('#cw-spatial').dataset.spatialAssets==='loading',null,{timeout:20000});const loading=await snap();check(!loading.canvasVisible&&loading.loaderVisible&&!loading.legacyFreezer&&!loading.legacyFurniture,'loading state hides canvas; legacy models absent');await page.screenshot({path:resolve(out,cfg.name+'-loading.png')});
+   await page.waitForFunction(()=>document.querySelector('#cw-spatial').dataset.spatialAssets==='ready',null,{timeout:150000});const q=await snap();report.ready=q;check(q.canvasVisible&&q.assetCount===12&&q.model==='sculta-v17'&&!q.legacyFreezer&&!q.legacyFurniture&&q.glError===0&&!q.lost,'only detailed freezer and all 12 room assets displayed');await page.screenshot({path:resolve(out,cfg.name+'-ready.png')});
+   await page.locator('#cw-panel-closeup').click();await page.waitForFunction(()=>document.querySelector('#cw-spatial').dataset.panelCloseup==='true');await page.locator('#cw-panel-closeup').click();await page.waitForFunction(()=>document.querySelector('#cw-spatial').dataset.panelCloseup==='false');check(true,'control panel returns to detailed room');
+   if(cfg.name==='mobile'){await page.locator('#cw-shelf2').click();await page.waitForFunction(()=>window.__COLDWATCH_SPATIAL__.stockedShelfSnapshot().visible&&!document.querySelector('#cw-shelf-selection').hidden,null,{timeout:150000});await page.locator('#cw-shelf-selection').selectOption('box:0');await page.waitForFunction(()=>window.__COLDWATCH_SPATIAL__.stockInspectionSnapshot()?.kind==='box',null,{timeout:60000});check(true,'original selected cryobox opens from detailed scene');await page.locator('#cw-stock-back').click();}
+   await page.locator('#cw-2d').click();check(await page.evaluate(()=>document.body.classList.contains('cw-2d-mode')),'2D monitoring mode remains accessible');await page.locator('#cw-2d').click();check((await snap()).canvasVisible,'return to detailed 3D works');
+  }
+  const audit=await page.evaluate(()=>window.__readinessAudit);report.audit=audit;
+  if(!cfg.fail)check(audit.some(a=>a.state==='loading'&&!a.canvasVisible)&&audit.some(a=>a.state==='ready'&&a.canvasVisible),'observed both hidden loading and detailed ready frames');
+  check(!audit.some(a=>a.canvasVisible&&a.state!=='ready'),'no visible partial or legacy frame at any observed readiness transition');
+  check(!audit.some(a=>a.legacyFreezer||a.legacyFurniture),'no legacy freezer or cabinet in scene');
+  check(!errors.length,'no uncaught WebGL/page errors');report.result='PASS';
+ }catch(error){report.result='FAIL';report.failure=error.message;await page.screenshot({path:resolve(out,cfg.name+'-error.png')}).catch(()=>{});}
+ report.errors=errors;reports.push(report);console.log(cfg.name,report.result,report.failure||report.checks.length);await writeFile(resolve(out,'proof.json'),JSON.stringify(reports,null,2)+'\n');await context.close();
+}
+await browser.close();if(reports.some(r=>r.result!=='PASS'))process.exitCode=1;
