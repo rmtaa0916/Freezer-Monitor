@@ -314,14 +314,21 @@
       "label": "Actual Coldwatch surrounding-floor photograph reviewed privately; pale warm-gray speckle, narrow seam and reflected ceiling light",
       "evidence_class": "actual-site-photograph",
       "source_url": "withheld; owner-private source not redistributed",
-      "limitation": "Surface material and seam spacing not measured"
+      "limitation": "Surface material and seam spacing not measured",
+      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2–2.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
     },
     {
       "id": "asset:room-floor-finish",
       "type": "surface",
       "label": "Pale warm gray fine speckled polished appearance with narrow seam",
-      "roughness": 0.34,
-      "exact_material": "unknown"
+      "roughness": 0.32,
+      "exact_material": "unknown",
+      "clearcoat": 0.22,
+      "clearcoatRoughness": 0.16,
+      "metalness": 0,
+      "source": "src/model/room-floor-finish.mjs",
+      "status": "Candidate only: shared mipmapped 256² microrelief/roughness texture; existing seam and broad grounding preserved",
+      "limitations": "Optical material parameters and grain scale illustrative, not inferred measurements; no raw private image in repository"
     },
     {
       "id": "reference:machlab-wcg903560",
@@ -1558,6 +1565,11 @@
       "source": "integration:catalog-sized-illustrative-room-20261226",
       "target": "verification:sculta-egl-inspection-20261226",
       "relation": "bounded contextual rendering method"
+    },
+    {
+      "source": "asset:room-floor-finish",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses calibrated mipmapped grain method; dielectric floor-specific finish"
     }
   ]
 }

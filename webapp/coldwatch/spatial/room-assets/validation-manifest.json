@@ -824,11 +824,23 @@
     "placements": 5
   },
   "validation": {
-    "source": "33 modules Vite build and Node GLTF parse, signed exact GLB digests, not live WebGL",
-    "offlineHtmlBytes": 1697706,
-    "offlineHtmlSha256": "e82243d5cde74dbfbe168481a1df13b9cc9873041eb27b6428c252e874d28fca",
-    "preservation": "freezer, camera, plaque, stock/inventory code unchanged; one-line app shadow refresh",
-    "renderContext": "bounded EGL geometry proof, prior bitmap textures not fully captured, no clinical/live data"
+    "source": "34-module Vite build, targeted floor material unit test 1/1; previous Node GLTF proof retained",
+    "offlineHtmlBytes": 1698498,
+    "offlineHtmlSha256": "cd090f3608de0c7daaad6347e2faa60cb347016277ad20ac627ab5480d30f527",
+    "preservation": "freezer, camera, plaque, stock/inventory and architecture geometry unchanged; floor-only optical change",
+    "renderContext": "Prior bounded EGL geometry proof retained. Refined floor optics not yet visually verified in live WebGL."
   },
-  "referenceScope": "Candidate only; no deployment"
+  "referenceScope": "Candidate only; no deployment",
+  "floorFinish": {
+    "reference": "reference:owner-room-floor-private",
+    "material": "unknown",
+    "roughness": 0.32,
+    "clearcoat": 0.22,
+    "clearcoatRoughness": 0.16,
+    "metalness": 0,
+    "texture": "shared 256×256 mipmapped microrelief and roughness, 256KiB before mipmaps",
+    "noNewLights": true,
+    "noNewDrawCalls": true,
+    "limits": "Illustrative values; actual material and gloss not measured. No copied private image."
+  }
 }

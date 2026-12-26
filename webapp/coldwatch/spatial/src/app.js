@@ -13,6 +13,7 @@ import { loadScultaAppliance } from './model/sculta17-model.js';
 import {createStockedShelf} from './model/stocked-shelf.js';
 import {prewarmShelf} from './model/shelf-prewarm.mjs';
 import {prepareRoomAssets,disposeRoomAssets} from './model/room-assets.mjs';
+import {createFloorFinish} from './model/room-floor-finish.mjs';
 import './styles.css';
 
 const root = document.querySelector('#cw-spatial');
@@ -340,7 +341,7 @@ function createBiobankPlaque(room){
 }
 function createLabEnvironment(){
  const room=new THREE.Group();room.name='Illustrative cold-storage laboratory';scene.add(room);
- const floor=makeSurface('#ffffff',.34,.015),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02),metal=makeSurface('#bbc5c7',.38,.29),panel=makeSurface('#d8dedc',.62,.025),diffuser=new THREE.MeshBasicMaterial({color:'#f7faf8'});
+ const floor=createFloorFinish(),wall=makeSurface('#e8eae4',.83,.01),trim=makeSurface('#667982',.6,.08),seam=makeSurface('#c5ccc9',.82,.02),metal=makeSurface('#bbc5c7',.38,.29),panel=makeSurface('#d8dedc',.62,.025),diffuser=new THREE.MeshBasicMaterial({color:'#f7faf8'});
  const skirting=makeSurface('#788c91',.72,.025),glazing=makeSurface('#a9c1c7',.36,.07),door=makeSurface('#a5b5bb',.58,.05),accent=makeSurface('#34546c',.68,.025),backsplash=makeSurface('#d3dedc',.73,.025);
  const add=(name,geometry,material,position,rotation)=>{const m=new THREE.Mesh(geometry,material);m.name=name;m.position.set(...position);if(rotation)m.rotation.set(...rotation);m.receiveShadow=true;room.add(m);return m;};
  const box=(name,size,position,material)=>add(name,new THREE.BoxGeometry(...size),material,position);
@@ -351,10 +352,10 @@ function createLabEnvironment(){
  // Actual surrounding-floor photograph shows warm pale-gray fine speckle
  // and a narrow seam. Surface material and seam spacing are not measured.
  const fg=fc.createLinearGradient(0,0,256,256);
- fg.addColorStop(0,'#c7c5bc');fg.addColorStop(.45,'#d6d3c9');fg.addColorStop(1,'#d5d1c7');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
+ fg.addColorStop(0,'#c5bfb7');fg.addColorStop(.45,'#d2cbc2');fg.addColorStop(1,'#d2cbc3');fc.fillStyle=fg;fc.fillRect(0,0,256,256);
  // Deterministic fine-grained neutral variation; no copied photo or dynamic texture.
  const pixels=fc.getImageData(0,0,512,512);let seed=547905;
- for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const grain=((seed>>>24)-128)*.044;for(let k=0;k<3;k++)pixels.data[i+k]+=grain;}
+ for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const grain=((seed>>>24)-128)*.032;for(let k=0;k<3;k++)pixels.data[i+k]+=grain;}
  fc.putImageData(pixels,0,0);fc.beginPath();fc.moveTo(0,100);fc.lineTo(256,100);fc.strokeStyle='rgba(100,96,86,.18)';fc.lineWidth=.38;fc.stroke();
  // Baked low-frequency grounding remains visible even on the shadow-disabled quality tier.
  const rear=fc.createLinearGradient(0,0,0,32);rear.addColorStop(0,'rgba(39,54,58,.17)');rear.addColorStop(1,'rgba(39,54,58,0)');fc.fillStyle=rear;fc.fillRect(0,0,256,32);

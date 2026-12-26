@@ -17,3 +17,6 @@ The separately generated contextual EGL illustration renders actual existing cam
 
 ## Rebuild
 Use existing dependency lockfile and `npm run build` in a separate candidate copy; package-build emits demo HTML and Apps Script candidate. This branch commits source/manifest only, not deployment HTML or public reference captures. Sculta geometry sources under sculta-native-room-alternatives. Previous browser-preview-proof and legacy generator are historical, not proof of this candidate. 
+
+## Floor-only optical refinement
+Actual site photo shows warm neutral-gray fine speckle, narrow seam and reflected overhead illumination. Three clean floor patches had approximate high-frequency luminance residual SD 2.2–2.6/255, not a measured albedo or material specification. Refined candidate uses a restrained warmer base, dielectric physical material with provisional clearcoat and one shared mipmapped detail texture for relief/roughness. Existing seam, grounding, camera and freezer remain intact; no new geometry or lights. No evidence of sink, stool, duct or further storage in the current scene, so these remain unplaced. Rail/backsplash dimensions and material remain illustrative, as the photo does not establish their construction. Source build and one targeted material test passed; live optical appearance remains unverified.
