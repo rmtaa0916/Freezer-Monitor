@@ -2,7 +2,7 @@
   "schema_version": 2,
   "units": "metres",
   "up": "Y",
-  "layout": "Catalogue nominal dimensions and explicitly fitted openings within prior illustrative envelope; not surveyed",
+  "layout": "Blue-and-white reference-led cabinet restored within prior illustrative room; three catalogue alternatives unchanged; not surveyed.",
   "assets": [
     {
       "name": "workstation",
@@ -12,10 +12,16 @@
         -0.98
       ],
       "rotationY": 0,
-      "size_m": [
+      "source": "LCP photo 2 and VitalLab manufacturer's configurable wall-bench catalog, 600 mm depth/850 mm height. 1200 mm selected length; installed identity and placement unverified.",
+      "reference_ids": [
+        "reference:lcp-genomics-photo-2",
+        "reference:vitallab-wall-bench",
+        "reference:cv-su-lab-spec"
+      ],
+      "reference_dimension_m": [
         1.2,
         0.85,
-        0.75
+        0.6
       ],
       "replace": [
         "illustrative stainless worktop",
@@ -28,71 +34,88 @@
         "worktop front stainless edge",
         "cabinet recessed lower trim"
       ],
-      "model": "dahlia-w-dhs-1200-ba",
-      "source_model_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.sculta",
-      "glb_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.glb",
-      "sculta_glb_sha256": "3856f583df40e0ddde5f202e4c84f3d790e5a9cd3f0205e3a5a7d111cbff02e2",
-      "sculta_strict_pass": true,
-      "sculta_validated_components": 24,
-      "reference_nominal_dimensions_mm": {
-        "width": 1200,
-        "height": 850,
-        "depth": 750
-      },
-      "reference_ids": [
-        "ref.dahlia.workbench.catalog-p5",
-        "ref.dahlia.official-product-gallery",
-        "ref.dahlia.family-manual-p17"
-      ],
-      "triangles": 5792,
-      "vertices": 3768,
+      "vertices": 5352,
+      "triangles": 6384,
       "bounds_min_m": [
         -0.6000000238418579,
-        0,
-        -0.375
+        0.004999999888241291,
+        -0.30000001192092896
       ],
       "bounds_max_m": [
         0.6000000238418579,
         0.8500000238418579,
-        0.375
+        0.30799999833106995
+      ],
+      "size_m": [
+        1.2000000476837158,
+        0.8450000239536166,
+        0.6080000102519989
       ],
       "material_names": [
-        "baked_charcoal_steel",
-        "copper_orange_baked_coating",
-        "black_molded_endcap",
-        "phenolic_edge",
-        "drawer_shadow_line",
-        "dark_phenolic"
+        "light_powder_coated_steel",
+        "blue_powder_coated_steel",
+        "brushed_stainless",
+        "recess_shadow",
+        "dark_phenolic_worktop"
       ],
-      "batched_drawcalls_upper_bound": 6,
       "parts": [
-        "bank_bottom",
-        "bank_left",
-        "bank_right",
-        "bank_top",
-        "brace_left",
-        "brace_right",
+        "back_panel",
+        "bottom_rail",
+        "center_partition",
+        "door_0",
+        "door_1",
+        "door_handle_0",
+        "door_handle_1",
+        "door_post_0_550",
+        "door_post_0_666",
+        "door_post_1_550",
+        "door_post_1_666",
+        "drawer_0",
         "drawer_1",
         "drawer_2",
         "drawer_3",
-        "foot_pad_left_front",
-        "foot_pad_left_rear",
-        "foot_pad_right_front",
-        "foot_pad_right_rear",
-        "foot_tip_left",
-        "foot_tip_right",
-        "front_edge",
-        "front_reveal",
-        "left_frame",
-        "left_underlip",
-        "rear_rail",
-        "right_frame",
-        "right_underlip",
-        "shadow_slot",
+        "drawer_handle_0",
+        "drawer_handle_1",
+        "drawer_handle_2",
+        "drawer_handle_3",
+        "foot_0",
+        "foot_1",
+        "foot_2",
+        "foot_3",
+        "handle_0_l",
+        "handle_0_r",
+        "handle_1_l",
+        "handle_1_r",
+        "handle_2_l",
+        "handle_2_r",
+        "handle_3_l",
+        "handle_3_r",
+        "left_side",
+        "right_side",
+        "spindle_0",
+        "spindle_1",
+        "spindle_2",
+        "spindle_3",
+        "toe_recess",
+        "top_rail",
         "worktop"
       ],
+      "batched_drawcalls_upper_bound": 5,
+      "sculta_strict_pass": true,
+      "sculta_validated_components": 40,
+      "sculta_glb_sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200",
+      "prior_reference_revision": {
+        "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
+        "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784",
+        "triangles": 3704
+      },
+      "geometry_source": "sculta-native-room/workstation.sculta",
+      "glb_path": "sculta-native-room/workstation.glb",
+      "reference_limits": "Analogue product, not exact installed identity or field measurement",
+      "model": "vitallab-lcp-blue-white-sculta",
+      "source_model_path": "sculta-native-room/workstation.sculta",
       "physical_room_fit": "unverified; within illustrative scene only",
-      "previous_illustrative_revision": {
+      "previous_catalog_alternative": {
         "name": "workstation",
         "position": [
           -2.12,
@@ -100,16 +123,10 @@
           -0.98
         ],
         "rotationY": 0,
-        "source": "LCP photo 2 and VitalLab manufacturer's configurable wall-bench catalog, 600 mm depth/850 mm height. 1200 mm selected length; installed identity and placement unverified.",
-        "reference_ids": [
-          "reference:lcp-genomics-photo-2",
-          "reference:vitallab-wall-bench",
-          "reference:cv-su-lab-spec"
-        ],
-        "reference_dimension_m": [
+        "size_m": [
           1.2,
           0.85,
-          0.6
+          0.75
         ],
         "replace": [
           "illustrative stainless worktop",
@@ -122,87 +139,73 @@
           "worktop front stainless edge",
           "cabinet recessed lower trim"
         ],
-        "vertices": 5352,
-        "triangles": 6384,
+        "model": "dahlia-w-dhs-1200-ba",
+        "source_model_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.sculta",
+        "glb_path": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba-v6.glb",
+        "sculta_glb_sha256": "3856f583df40e0ddde5f202e4c84f3d790e5a9cd3f0205e3a5a7d111cbff02e2",
+        "sculta_strict_pass": true,
+        "sculta_validated_components": 24,
+        "reference_nominal_dimensions_mm": {
+          "width": 1200,
+          "height": 850,
+          "depth": 750
+        },
+        "reference_ids": [
+          "ref.dahlia.workbench.catalog-p5",
+          "ref.dahlia.official-product-gallery",
+          "ref.dahlia.family-manual-p17"
+        ],
+        "triangles": 5792,
+        "vertices": 3768,
         "bounds_min_m": [
           -0.6000000238418579,
-          0.004999999888241291,
-          -0.30000001192092896
+          0,
+          -0.375
         ],
         "bounds_max_m": [
           0.6000000238418579,
           0.8500000238418579,
-          0.30799999833106995
-        ],
-        "size_m": [
-          1.2000000476837158,
-          0.8450000239536166,
-          0.6080000102519989
+          0.375
         ],
         "material_names": [
-          "light_powder_coated_steel",
-          "blue_powder_coated_steel",
-          "brushed_stainless",
-          "recess_shadow",
-          "dark_phenolic_worktop"
+          "baked_charcoal_steel",
+          "copper_orange_baked_coating",
+          "black_molded_endcap",
+          "phenolic_edge",
+          "drawer_shadow_line",
+          "dark_phenolic"
         ],
+        "batched_drawcalls_upper_bound": 6,
         "parts": [
-          "back_panel",
-          "bottom_rail",
-          "center_partition",
-          "door_0",
-          "door_1",
-          "door_handle_0",
-          "door_handle_1",
-          "door_post_0_550",
-          "door_post_0_666",
-          "door_post_1_550",
-          "door_post_1_666",
-          "drawer_0",
+          "bank_bottom",
+          "bank_left",
+          "bank_right",
+          "bank_top",
+          "brace_left",
+          "brace_right",
           "drawer_1",
           "drawer_2",
           "drawer_3",
-          "drawer_handle_0",
-          "drawer_handle_1",
-          "drawer_handle_2",
-          "drawer_handle_3",
-          "foot_0",
-          "foot_1",
-          "foot_2",
-          "foot_3",
-          "handle_0_l",
-          "handle_0_r",
-          "handle_1_l",
-          "handle_1_r",
-          "handle_2_l",
-          "handle_2_r",
-          "handle_3_l",
-          "handle_3_r",
-          "left_side",
-          "right_side",
-          "spindle_0",
-          "spindle_1",
-          "spindle_2",
-          "spindle_3",
-          "toe_recess",
-          "top_rail",
+          "foot_pad_left_front",
+          "foot_pad_left_rear",
+          "foot_pad_right_front",
+          "foot_pad_right_rear",
+          "foot_tip_left",
+          "foot_tip_right",
+          "front_edge",
+          "front_reveal",
+          "left_frame",
+          "left_underlip",
+          "rear_rail",
+          "right_frame",
+          "right_underlip",
+          "shadow_slot",
           "worktop"
         ],
-        "batched_drawcalls_upper_bound": 5,
-        "sculta_strict_pass": true,
-        "sculta_validated_components": 40,
-        "sculta_glb_sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200",
-        "prior_reference_revision": {
-          "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
-          "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784",
-          "triangles": 3704
-        },
-        "geometry_source": "sculta-native-room/workstation.sculta",
-        "glb_path": "sculta-native-room/workstation.glb",
-        "reference_limits": "Analogue product, not exact installed identity or field measurement"
-      },
-      "prior_catalog_glb_sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
-      "finishRefinement": "Full-span copper fascia, dark reveal, minor glides, powder-coated dielectric optical approximation"
+        "physical_room_fit": "unverified; within illustrative scene only",
+        "prior_catalog_glb_sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
+        "finishRefinement": "Full-span copper fascia, dark reveal, minor glides, powder-coated dielectric optical approximation"
+      }
     },
     {
       "name": "service-door",
@@ -823,15 +826,16 @@
       "ceilingY": 3.0105
     },
     "fallbackTargets": 26,
-    "materialGroupMeshes": 45,
-    "placements": 5
+    "materialGroupMeshes": 44,
+    "placements": 5,
+    "roomAssetTriangles": 55032
   },
   "validation": {
-    "source": "35-module Vite build, five targeted tests pass (room integration, floor, shadow bounds), prior native proof retained",
-    "offlineHtmlBytes": 1703136,
-    "offlineHtmlSha256": "e034f431098936c0d296dbddfce03ed2cba448bcb650edec3ccbac6953254791",
-    "preservation": "camera, freezer, plaque, stock, layout and monitoring unchanged; DAHLIA geometry and finish plus low-intensity room accents and static shadow bounds only",
-    "renderContext": "Same-angle studio EGL DAHLIA comparison; not actual runtime WebGL optics. Prior contextual geometry proof retained."
+    "source": "35-module Vite build (346ms), five targeted tests and JS syntax pass; exact embedded GLB digests re-read by Node GLTFLoader",
+    "preservation": "Only workstation selection and its material-name handling changed; room lighting, static shadow fit, floor, camera, freezer, plaque, stock and monitoring retained.",
+    "offlineHtmlBytes": 1689785,
+    "offlineHtmlSha256": "74df91eb3a5e184d87ce9d26e93c1fe156b3cecfa66856ae7f9b5d60d395956d",
+    "renderContext": "Same-angle EGL actual geometry cutaway: 114 meshes, 82,450 triangles including existing freezer, camera and plaque. Bitmap textures and actual runtime optics/stock interactions not captured."
   },
   "referenceScope": "Candidate only; no deployment",
   "floorFinish": {

@@ -8,7 +8,7 @@ export function createOptics({roomMode=false}={}){
   if(m.name==='clear_float_glass_4mm'&&m.isMeshPhysicalMaterial){m.opacity=roomMode?.28:1;m.transparent=roomMode;m.transmission=roomMode?0:.96;m.roughness=.04;m.thickness=.004;m.ior=1.5;m.depthWrite=!roomMode;return;}
   if(m.name==='prismatic_acrylic_smooth_face'&&m.isMeshPhysicalMaterial){m.opacity=roomMode?.84:1;m.transparent=roomMode;m.transmission=roomMode?0:.20;m.roughness=.25;m.thickness=.003175;m.ior=1.49;m.depthWrite=!roomMode;return;}
   if(m.name==='fluorescent_white_glass'){m.emissiveIntensity=0;return;}
-  const copper=m.name==='copper_orange_baked_coating',phenolic=m.name==='dark_phenolic',steel=m.name==='baked_charcoal_steel'||m.name==='baked_white_powder_coat'||m.name==='ral9002_polyester'||m.name==='powder_coated_aluminium';
+  const copper=m.name==='copper_orange_baked_coating',phenolic=['dark_phenolic','dark_phenolic_worktop'].includes(m.name),steel=m.name==='baked_charcoal_steel'||m.name==='baked_white_powder_coat'||m.name==='ral9002_polyester'||m.name==='powder_coated_aluminium'||m.name==='blue_powder_coated_steel'||m.name==='light_powder_coated_steel';
   if(!(copper||phenolic||steel))return;
   const cAmp=copper?.056:phenolic?.022:.032, rAmp=copper?.13:phenolic?.050:.08;
   const period=copper?.0625:phenolic?.091:.0833;

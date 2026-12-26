@@ -186,7 +186,7 @@
     {
       "id": "verified:room-browser-cloud-158",
       "type": "verification",
-      "label": "Desktop 1440×1000 and mobile 390×844 software WebGL browser preview passed",
+      "label": "Desktop 1440\u00d71000 and mobile 390\u00d7844 software WebGL browser preview passed",
       "status": "pass",
       "path": "room-assets/browser-preview-proof.json"
     },
@@ -315,7 +315,7 @@
       "evidence_class": "actual-site-photograph",
       "source_url": "withheld; owner-private source not redistributed",
       "limitation": "Surface material and seam spacing not measured",
-      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2–2.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
+      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2\u20132.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
     },
     {
       "id": "asset:room-floor-finish",
@@ -327,7 +327,7 @@
       "clearcoatRoughness": 0.16,
       "metalness": 0,
       "source": "src/model/room-floor-finish.mjs",
-      "status": "Candidate only: shared mipmapped 256² microrelief/roughness texture; existing seam and broad grounding preserved",
+      "status": "Candidate only: shared mipmapped 256\u00b2 microrelief/roughness texture; existing seam and broad grounding preserved",
       "limitations": "Optical material parameters and grain scale illustrative, not inferred measurements; no raw private image in repository"
     },
     {
@@ -924,7 +924,7 @@
       },
       "boolean_approximate": false,
       "warning_count": 0,
-      "fit": "nominal 1200×750×850 unchanged",
+      "fit": "nominal 1200\u00d7750\u00d7850 unchanged",
       "opticalComparison": {
         "referenceRGB": [
           193,
@@ -943,6 +943,14 @@
         ],
         "method": "catalog crop vs same camera studio EGL; not photometric calibration"
       }
+    },
+    {
+      "id": "integration:blue-white-workstation-restoration-20261226",
+      "type": "integration",
+      "label": "Preferred blue-and-white cabinet restored with current architecture and optics",
+      "status": "source candidate; physical fit and live device render unverified",
+      "selected_model": "implementation:workstation:sculta-native-v3",
+      "selected_glb_sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200"
     }
   ],
   "links": [
@@ -1635,6 +1643,26 @@
       "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
       "target": "workflow:labware-calibrated-optics",
       "relation": "dielectric powder finish and subtle low-frequency procedural variation"
+    },
+    {
+      "source": "integration:blue-white-workstation-restoration-20261226",
+      "target": "implementation:workstation:sculta-native-v3",
+      "relation": "reuses exact native model"
+    },
+    {
+      "source": "integration:blue-white-workstation-restoration-20261226",
+      "target": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v6",
+      "relation": "retains as inactive catalog alternative"
+    },
+    {
+      "source": "integration:blue-white-workstation-restoration-20261226",
+      "target": "integration:catalog-sized-illustrative-room-20261226",
+      "relation": "retains architecture, optics and freezer context"
+    },
+    {
+      "source": "integration:blue-white-workstation-restoration-20261226",
+      "target": "reference:lcp-genomics-photo-2",
+      "relation": "restores reference-led blue and white finish"
     }
   ]
 }

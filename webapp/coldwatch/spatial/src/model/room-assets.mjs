@@ -54,7 +54,7 @@ export async function prepareRoomAssets({room,renderer,camera,scene,canRun}){
    const size=new T.Box3().setFromObject(model).getSize(new T.Vector3()).toArray();
    if(size.some((v,i)=>!Number.isFinite(v)||Math.abs(v-asset.size_m[i])>.003)) {disposeRoomAssets(model);throw new Error('Room asset bounds mismatch: '+asset.name)}
    group.userData.roomOptics.apply(model);
-   model.traverse(o=>{if(o.isMesh){o.castShadow=renderer.shadowMap.enabled&&asset.name==='workstation'&&['dark_phenolic','baked_charcoal_steel'].includes(o.material.name);o.receiveShadow=renderer.shadowMap.enabled;}});
+   model.traverse(o=>{if(o.isMesh){o.castShadow=renderer.shadowMap.enabled&&asset.name==='workstation'&&['dark_phenolic','baked_charcoal_steel','dark_phenolic_worktop','light_powder_coated_steel'].includes(o.material.name);o.receiveShadow=renderer.shadowMap.enabled;}});
    const positions=asset.positions||[asset.position];
    positions.forEach((p,i)=>{const item=i?model.clone(true):model;item.position.set(...p);item.rotation.y=asset.rotationY;group.add(item)});
 

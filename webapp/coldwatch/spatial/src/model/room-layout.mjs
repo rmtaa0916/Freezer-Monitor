@@ -2,7 +2,7 @@ import * as T from 'three';
 // Illustrative scene boundaries, not measurements of the actual facility.
 export const ROOM_BOUNDS=Object.freeze({left:-3.5,right:3.5,floor:.055,top:3.155,rear:-1.45,returnEnd:2.35,front:4.6});
 export const MANUFACTURER_LAYOUT=Object.freeze({
- workstation:{position:[-2.12,.055,-.98],size:[1.2,.85,.75],rotationY:0},
+ workstation:{position:[-2.12,.055,-.98],size:[1.2,.85,.6],rotationY:0},
  'service-door':{position:[1.86,.055,-1.45],size:[1.02,2.163,.155],frameDepth:.06,rotationY:0},
  'observation-window':{position:[-3.5,1.76,.23],size:[1.5,1,.06],rotationY:Math.PI/2},
  'linear-light':{positions:[[-2.45,3.06465,-.72],[1.65,3.06465,-.72]],size:[1.2192,.1143,.6096],housingWidth:.568325,housingLength:1.2192,rotationY:0}
