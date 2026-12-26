@@ -11,6 +11,7 @@ import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import { EQUIPMENT_ACTIONS, registerEquipmentActions, pickEquipmentAction } from './hud/equipment-actions.js';
 import { loadScultaAppliance } from './model/sculta17-model.js';
 import {createStockedShelf} from './model/stocked-shelf.js';
+import {createStockInspector} from './model/stock-inspection.mjs';
 import {prewarmShelf} from './model/shelf-prewarm.mjs';
 import {prepareRoomAssets,disposeRoomAssets} from './model/room-assets.mjs';
 import {createFloorFinish} from './model/room-floor-finish.mjs';
@@ -43,7 +44,17 @@ equipmentStyle.textContent=`
 #cw-spatial[data-panel-closeup=true] :is(.cw-scene-title,.cw-readout,.cw-instrument-label,.cw-panel-content,.cw-panel-top,.cw-virtual-door-controls,.cw-orbit-hint,.cw-source-note){display:none!important}
 #cw-spatial[data-panel-closeup=true] .cw-equipment-dock>[data-hotspot]{display:none!important}
 #cw-spatial[data-panel-closeup=true] .cw-panel{top:70px!important;bottom:auto!important;right:12px!important;left:auto!important;width:min(225px,calc(100% - 24px))!important;max-height:none!important;min-height:0!important;padding:6px!important;overflow:visible!important}
+#cw-spatial[data-panel-closeup=true] .cw-panel{transform:none!important;scroll-margin-top:0!important}
+#cw-spatial[data-panel-closeup=true] .cw-panel>:not(.cw-equipment-dock){display:none!important}
 #cw-spatial[data-panel-closeup=true] .cw-equipment-dock{display:block!important;padding:0!important}
+#cw-spatial .cw-stock-toolbar[hidden]{display:none!important}
+#cw-spatial .cw-stock-toolbar{position:absolute;z-index:7;top:88px;left:16px;width:min(410px,calc(100% - 32px));display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px solid #52717a;border-radius:8px;background:#10252ee8;color:#eff8f8;font-size:12px}
+#cw-spatial .cw-stock-toolbar strong,#cw-spatial .cw-stock-toolbar small{flex-basis:100%;line-height:1.35}
+#cw-spatial .cw-stock-toolbar button,#cw-spatial .cw-stock-toolbar select{min-height:36px;border:1px solid #52717a;border-radius:6px;background:#17333d;color:#f0f7f7;padding:6px 10px;font-size:12px;cursor:pointer}
+#cw-spatial .cw-stock-toolbar [hidden]{display:none!important}
+#cw-spatial[data-stock-inspection=true] :is(.cw-panel,.cw-readout,.cw-scene-title,.cw-instrument-label,.cw-orbit-hint,.cw-source-note,.cw-axis-label){display:none!important}
+@media(max-width:760px){#cw-spatial[data-stock-inspection=true] .cw-stock-toolbar{position:relative;inset:auto;grid-row:1;grid-column:1;width:100%;max-width:none;margin:0}#cw-spatial[data-panel-closeup=true] .cw-panel{position:relative!important;inset:auto!important;width:100%!important}}
+
 #cw-spatial[data-panel-closeup=true] #cw-panel-closeup{width:100%;min-height:44px}
 @media(max-width:760px){#cw-spatial .cw-equipment-dock,#cw-spatial .cw-virtual-door-controls{padding:6px 10px;gap:5px}#cw-spatial .cw-equipment-dock button,#cw-spatial .cw-virtual-door-controls button,#cw-spatial .cw-virtual-door-controls select{min-height:34px;font-size:11px!important}}
 `;document.head.append(equipmentStyle);
@@ -72,6 +83,10 @@ root.innerHTML = `
     <div class="cw-scene-title"><span class="cw-eyebrow">COLD CHAIN / UNIT 01</span><h1>Freezer <em>monitoring</em></h1><p>DW-86L728JA reference <span>•</span> Illustrative laboratory layout</p></div>
     <div class="cw-orbit-hint" aria-hidden="true"><span class="cw-mouse-icon"></span><span>DRAG TO ORBIT <i>·</i> PINCH TO ZOOM</span></div>
     <div class="cw-hotspots" aria-hidden="true"></div>
+    <section class="cw-stock-toolbar" aria-label="Shelf item inspection" hidden>
+      <button type="button" id="cw-stock-back">Back to shelf</button><button type="button" id="cw-stock-group" hidden>Back to container</button><button type="button" id="cw-stock-lid">Close lid</button>
+      <strong id="cw-stock-title"></strong><small id="cw-stock-detail"></small><select id="cw-stock-slot" aria-label="Inspect occupied slot"><option value="">Select occupied slot</option></select>
+    </section>
     <aside class="cw-panel" aria-live="polite" aria-label="Workspace information">
       <div class="cw-panel-top"><div><span class="cw-eyebrow" id="cw-panel-kicker">01 / LIVE OVERVIEW</span><h2 id="cw-panel-title">At a glance</h2></div><span class="cw-panel-signal" id="cw-signal"><i></i><span>CONNECTING</span></span></div>
       <div class="cw-equipment-dock" aria-label="Equipment actions">
@@ -107,6 +122,7 @@ const panel = $('.cw-panel-content');
 let dashboard = adaptDashboard();
 let activeWorkspace = 'overview';
 let scene, camera, renderer, controls, freezer, displayTexture, displayCanvas, displayContext;
+let stockInspector=null,stockInspectorPose=null;
 let shelfStock=null,shelfFocus=false,shelfEpoch=0,shelfWarm={ready:false,passes:0,ms:[]},shelfWarmTask=null;
 let scultaModel=null,pendingSculta=null,panelCloseup=false;
 let gridLight, rimLight, floorMaterial, platformMaterial;
@@ -506,7 +522,8 @@ function onResize() {
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
   camera.aspect = Math.max(.1, w / h); camera.updateProjectionMatrix();
   if (animation) { animation.kill(); animation = null; }
-  if(shelfFocus&&shelfStock?.ready){shelfStock.moving(false);applyShelfPose(true);}
+  if(stockInspector){stockInspector.fit(camera,controls);}
+  else if(shelfFocus&&shelfStock?.ready){shelfStock.moving(false);applyShelfPose(true);}
   else if(panelCloseup){applyPanelCloseupPose();}
   else{
    const pose = composeWorkspace(WORKSPACES.find(w => w.id === activeWorkspace), equipmentBounds, camera.aspect);
@@ -521,12 +538,12 @@ function onResize() {
 }
 
 function renderFrame() {
-  renderHandle = 0; if (disposed || document.hidden || (document.body.classList.contains('cw-2d-mode')||root.dataset.stockInspection==='true') || !renderer || root.dataset.renderer !== 'ready') return;
+  renderHandle = 0; if (disposed || document.hidden || document.body.classList.contains('cw-2d-mode') || !renderer || root.dataset.renderer !== 'ready') return;
   const now=performance.now();
-  try{const moving=controls.update();shelfStock?.sort(camera);renderer.render(scene,camera);renderMetrics.record(now,performance.now());positionHotspots();if(moving)invalidate();if(!renderHandle&&!animation)renderMetrics.pause();}
+  try{const moving=controls.update();if(stockInspector){stockInspector.sort(camera);renderer.render(stockInspector.scene,camera)}else{shelfStock?.sort(camera);renderer.render(scene,camera);positionHotspots()}renderMetrics.record(now,performance.now());if(moving)invalidate();if(!renderHandle&&!animation)renderMetrics.pause();}
   catch(error){root.dataset.renderer='fallback';$('.cw-webgl-fallback').hidden=false;console.warn('Spatial rendering interrupted',error);}
 }
-function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && root.dataset.stockInspection!=='true' && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
+function invalidate() { if (!disposed && !recoveryExhausted && root.dataset.renderer === 'ready' && !document.hidden && !document.body.classList.contains('cw-2d-mode') && !renderHandle) renderHandle = requestAnimationFrame(renderFrame); }
 function onVisibility() {
   if (document.hidden) {
     if (replayPlaying) { stopReplay(); if (activeWorkspace === 'replay') updatePanel(); }
@@ -534,7 +551,7 @@ function onVisibility() {
   } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
 function onContextLost(event) {
-  event.preventDefault(); contextLossCount++;renderMetrics.pause();
+  event.preventDefault(); if(stockInspector)closeStockInspector(false); contextLossCount++;renderMetrics.pause();
   cancelAnimationFrame(renderHandle); renderHandle = 0;
   root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false;
   $('#cw-live-status').textContent = 'Spatial renderer paused after graphics context loss. Monitoring readings remain available.';
@@ -560,9 +577,10 @@ let pointerStart = null;
 function onPointerDown(event) { pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
 function onPointerUp(event) {
   if (!pointerStart || Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 6 || performance.now() - pointerStart.time > 700) { pointerStart = null; return; }
-  pointerStart = null; if (!camera || !selectableObjects.length) return; const rect = canvas.getBoundingClientRect();
+  pointerStart = null; if (!camera || (!stockInspector&&!selectableObjects.length)) return; const rect = canvas.getBoundingClientRect();
   pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
+  if(stockInspector){const slot=stockInspector.pick(raycaster);if(slot)selectStockSlot(slot);return;}
   const specimen=shelfStock?.pick(raycaster);if(specimen){inspectStock(specimen.kind,specimen.id);return}
   const selected = pickEquipmentAction(raycaster,selectableObjects);
   if (selected) showHotspot(selected);
@@ -584,8 +602,24 @@ function updateVirtualDoorControls(){
  const picker=$('#cw-shelf-selection');picker.hidden=!(state.opened&&state.slot===2&&shelfStock?.ready);if(!picker.hidden&&picker.options.length===1){shelfStock.data.boxes.forEach((b,i)=>{const o=document.createElement('option');o.value='box:'+i;o.textContent=b.name.replace(/_+/g,' ');picker.append(o)});const o=document.createElement('option');o.value='rack:0';o.textContent='PAXgene rack';picker.append(o)}
  root.dataset.virtualDoor=state.opened?'open':'closed';root.dataset.virtualInner=String(state.slot);root.dataset.virtualRack=state.pulled?'out':'in';
 }
-function inspectStock(kind,id){if(!shelfStock?.ready)return;root.dataset.stockInspection='true';if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0}window.dispatchEvent(new CustomEvent('cw:stock-inspect',{detail:{kind:kind==='rack'?'rack':'box',id:Number(id)}}))}
-window.addEventListener('cw:stock-inspect-close',()=>{root.dataset.stockInspection='false';invalidate()});
+function syncStockToolbar(){
+ if(!stockInspector)return;const snapshot=stockInspector.snapshot();$('#cw-stock-title').textContent=snapshot.title+(snapshot.selectedSlot?' · '+snapshot.selectedSlot:'');$('#cw-stock-detail').textContent=snapshot.selectedSlot?'Selected occupied slot · illustrative sample':snapshot.occupied+' occupied positions · illustrative inventory';$('#cw-stock-group').hidden=!snapshot.selectedSlot;$('#cw-stock-lid').hidden=snapshot.kind!=='box'||!!snapshot.selectedSlot;$('#cw-stock-lid').textContent=snapshot.lidOpen?'Close lid':'Open lid';$('#cw-stock-slot').value=snapshot.selectedSlot||'';root.dataset.stockInspectionModel=snapshot.selectedSlot?(snapshot.kind==='rack'?'paxgene':'cryovial'):snapshot.kind;
+}
+function closeStockInspector(restore=true){
+ if(!stockInspector)return;stockInspector.dispose();stockInspector=null;root.dataset.stockInspection='false';delete root.dataset.stockInspectionModel;$('.cw-stock-toolbar').hidden=true;
+ if(restore&&stockInspectorPose){const p=stockInspectorPose;camera.position.copy(p.position);camera.fov=p.fov;camera.near=p.near;camera.far=p.far;controls.target.copy(p.target);controls.minDistance=p.minDistance;controls.maxDistance=p.maxDistance;controls.minPolarAngle=p.minPolarAngle;controls.maxPolarAngle=p.maxPolarAngle;camera.updateProjectionMatrix();controls.update()}
+ stockInspectorPose=null;renderer.shadowMap.needsUpdate=renderer.shadowMap.enabled;invalidate();
+}
+function selectStockSlot(slot){if(!stockInspector)return;if(!slot)stockInspector.backToGroup();else if(!stockInspector.choose(slot))return;stockInspector.fit(camera,controls);syncStockToolbar();invalidate()}
+function inspectStock(kind,id){
+ if(!shelfStock?.ready||root.dataset.renderer!=='ready')return;
+ if(stockInspector)closeStockInspector();if(animation){animation.kill();animation=null;}shelfStock.moving(false);let next;try{next=createStockInspector(shelfStock.data,kind==='rack'?'rack':'box',Number(id))}catch(error){console.warn('Unable to open selected shelf model',error?.message||'Error');$('#cw-live-status').textContent='Selected shelf item could not be displayed. The shelf remains available.';return;}
+ stockInspectorPose={position:camera.position.clone(),target:controls.target.clone(),fov:camera.fov,near:camera.near,far:camera.far,minDistance:controls.minDistance,maxDistance:controls.maxDistance,minPolarAngle:controls.minPolarAngle,maxPolarAngle:controls.maxPolarAngle};stockInspector=next;
+ const selector=$('#cw-stock-slot');selector.replaceChildren(new Option('Select occupied slot',''));for(const slot of stockInspector.slots)selector.append(new Option(slot,slot));
+ root.dataset.stockInspection='true';$('.cw-stock-toolbar').hidden=false;stockInspector.fit(camera,controls);syncStockToolbar();invalidate();$('.cw-stock-toolbar').scrollIntoView({block:'nearest',behavior:'instant'});$('#cw-stock-back').focus({preventScroll:true});
+ window.dispatchEvent(new CustomEvent('cw:stock-inspect',{detail:{kind:kind==='rack'?'rack':'box',id:Number(id)}}));
+}
+window.addEventListener('cw:stock-inspect-close',()=>closeStockInspector());
 function clearShelfFocus(hide=false){shelfEpoch++;shelfFocus=false;shelfStock?.moving(false);if(hide)shelfStock?.show(false);if(controls){controls.minDistance=1.25;controls.maxDistance=10}if(camera){camera.near=.1;camera.updateProjectionMatrix()}}
 function applyShelfPose(snap=false,onDone=()=>{}){
  if(!shelfStock?.ready||!camera||!controls)return;
@@ -607,6 +641,7 @@ function ensureSpatialShelfWarm(){
  return shelfWarmTask
 }
 function openStockedShelf(){
+ if(stockInspector)closeStockInspector();
  if(!scultaModel||!shelfStock||disposed)return;
  if(panelCloseup)setPanelCloseup(false,{reset:false});const epoch=++shelfEpoch;shelfFocus=true;root.dataset.shelfFocus='true';shelfStock.show(false);
  const current=()=>shelfEpoch===epoch&&shelfFocus;
@@ -636,7 +671,9 @@ function applyPanelCloseupPose(){
  controls.target.copy(center);camera.updateProjectionMatrix();controls.update();invalidate();return true;
 }
 function setPanelCloseup(enabled,{reset=true}={}){
+ if(stockInspector)closeStockInspector();
  if(enabled){
+  $('.cw-panel').scrollTop=0;
   if(!scultaModel||root.dataset.renderer!=='ready')return;if(shelfFocus){clearShelfFocus(false);root.dataset.shelfFocus='false';}
   if(animation){animation.kill();animation=null;}
   panelCloseup=true;root.dataset.panelCloseup='true';
@@ -658,6 +695,7 @@ function showHotspot(id) {
 }
 
 function navigate(id, options = {}) {
+  if(stockInspector)closeStockInspector();
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if(shelfFocus){clearShelfFocus(false);root.dataset.shelfFocus='false';options={...options,noCamera:false};}if(panelCloseup){setPanelCloseup(false,{reset:false});options={...options,noCamera:false};}
   if (animation) animation.kill();
@@ -906,14 +944,19 @@ function compositionSnapshot() {
     lights: scene.children.filter(object => object.isLight).map(light => ({ type: light.type, color: light.color.getHexString(), intensity: light.intensity })),
     toneMappingExposure: renderer.toneMappingExposure };
 }
-function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();renderer.render(scene,camera);positionHotspots();} }
+function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();if(stockInspector){stockInspector.sort(camera);renderer.render(stockInspector.scene,camera)}else{renderer.render(scene,camera);positionHotspots();}} }
 
-function use2d() { if(panelCloseup)setPanelCloseup(false,{reset:false});renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function use2d() { if(stockInspector)closeStockInspector();if(panelCloseup)setPanelCloseup(false,{reset:false});renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
   root.querySelectorAll('.cw-equipment-dock [data-hotspot]').forEach(b=>b.addEventListener('click',()=>showHotspot(b.dataset.hotspot)));
   $('#cw-panel-closeup').addEventListener('click',()=>setPanelCloseup(!panelCloseup));
+  $('#cw-stock-back').addEventListener('click',()=>{closeStockInspector();$('#cw-shelf-selection').scrollIntoView({block:'nearest',behavior:'instant'});$('#cw-shelf-selection').focus({preventScroll:true})});
+  $('#cw-stock-group').addEventListener('click',()=>selectStockSlot(''));
+  $('#cw-stock-slot').addEventListener('change',e=>selectStockSlot(e.currentTarget.value));
+  $('#cw-stock-lid').addEventListener('click',()=>{if(stockInspector?.toggleLid()){stockInspector.fit(camera,controls);syncStockToolbar();invalidate()}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stockInspector){e.preventDefault();closeStockInspector();}else if(e.key==='Escape'&&panelCloseup){e.preventDefault();setPanelCloseup(false);}});
   $('#cw-virtual-door').addEventListener('click',()=>{if(!scultaModel)return;clearShelfFocus(true);root.dataset.shelfFocus='false';scultaModel.toggleDoor(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   $('#cw-virtual-inner').addEventListener('change',e=>{if(!scultaModel)return;const n=Number(e.currentTarget.value);if(n===2){openStockedShelf();return}clearShelfFocus(true);root.dataset.shelfFocus='false';scultaModel.selectInner(n,reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   $('#cw-shelf2').addEventListener('click',openStockedShelf);$('#cw-shelf-selection').addEventListener('change',e=>{if(e.target.value){const [k,id]=e.target.value.split(':');inspectStock(k,Number(id));e.target.value=''}});
@@ -930,7 +973,7 @@ function bindGlobal() {
       case 'left': spherical.theta += .17; break; case 'right': spherical.theta -= .17; break;
       case 'up': spherical.phi = Math.max(.3, spherical.phi - .12); break; case 'down': spherical.phi = Math.min(Math.PI * .48, spherical.phi + .12); break;
       case 'zoom-in': spherical.radius = Math.max(controls.minDistance, spherical.radius * .88); break; case 'zoom-out': spherical.radius = Math.min(controls.maxDistance, spherical.radius * 1.12); break;
-      case 'reset': if(shelfFocus)applyShelfPose(true);else if(panelCloseup)applyPanelCloseupPose();else navigate(activeWorkspace); return;
+      case 'reset': if(stockInspector){stockInspector.fit(camera,controls);invalidate();}else if(shelfFocus)applyShelfPose(true);else if(panelCloseup)applyPanelCloseupPose();else navigate(activeWorkspace); return;
     } camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical)); controls.update(); invalidate();
   }));
   canvas.addEventListener('keydown', event => {
@@ -968,4 +1011,4 @@ function bootstrap() {
 }
 
 bootstrap();
-window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame,stockedShelfSnapshot:()=>({room:!!scene?.getObjectByName('Illustrative cold-storage laboratory'),cameraRig:!!scene?.getObjectByName('Illustrative freezer-facing camera rig'),ready:!!shelfStock?.ready,visible:!!shelfStock?.group?.visible,boxes:shelfStock?.data.boxes.length||0,vials:shelfStock?.metrics.shelfOccupied||0,rack:shelfStock?.group?.userData.rackTubeCount||0,moving:!!shelfStock?.movingNow,prewarm:shelfWarm,triangles:renderer?.info.render.triangles??0,drawCalls:renderer?.info.render.calls??0}), getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };
+window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame,stockInspectionSnapshot:()=>stockInspector?.snapshot()??null,stockedShelfSnapshot:()=>({room:!!scene?.getObjectByName('Illustrative cold-storage laboratory'),cameraRig:!!scene?.getObjectByName('Illustrative freezer-facing camera rig'),ready:!!shelfStock?.ready,visible:!!shelfStock?.group?.visible,boxes:shelfStock?.data.boxes.length||0,vials:shelfStock?.metrics.shelfOccupied||0,rack:shelfStock?.group?.userData.rackTubeCount||0,moving:!!shelfStock?.movingNow,prewarm:shelfWarm,triangles:renderer?.info.render.triangles??0,drawCalls:renderer?.info.render.calls??0}), getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };

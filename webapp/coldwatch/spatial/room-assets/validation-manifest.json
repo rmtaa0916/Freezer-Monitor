@@ -1609,13 +1609,15 @@
     "roomAssetTriangles": 88296
   },
   "validation": {
-    "source": "Seven targeted tests passed. 38-module Vite build passed. Native Sculta strict edge revisions and both new reference models verified; actual GLTFLoader world bounds and support contacts checked. Material shader injection/classification and resource disposal checked; live WebGL compile and appearance not verified. All 23 injected material shader variants linked in a minimal native GLES3 harness; not full Three.js shader or live device verification.",
-    "offlineHtmlBytes": 2232665,
-    "offlineHtmlSha256": "dddc1aecaf593afdc7e1622068bb43a491d6b3812d3a5fd12a537eccec5e3202",
+    "source": "Seven targeted tests passed. 38-module Vite build passed. Native Sculta strict edge revisions and both new reference models verified; actual GLTFLoader world bounds and support contacts checked. Material shader injection/classification and resource disposal checked; live WebGL compile and appearance not verified. All 23 injected material shader variants linked in a minimal native GLES3 harness; not full Three.js shader or live device verification. Actual Chromium software WebGL desktop/mobile targeted viewer validation: 18/18 checks after two interaction repairs, zero GL errors/context losses. Original labware source/assets unchanged; one renderer, same canvas.",
+    "offlineHtmlBytes": 2241878,
+    "offlineHtmlSha256": "3d08c930c0b52803e45fb7d68e9beb4d5f7eade8ffca3a749f8744d50fe31c52",
     "roomAssetTriangles": 137204,
     "roomAssetMaterialMeshes": 85,
     "renderContext": "Actual candidate geometry 164622 triangles/155 meshes; neutral contextual EGL preview, texture/optical browser shaders approximated or omitted.",
-    "preservation": "Byte-identical existing freezer, stock models, dummy inventory and app.js; monitoring and production unchanged."
+    "preservation": "Byte-identical existing freezer, stock models, dummy inventory and app.js; monitoring and production unchanged.",
+    "liveViewerProof": "live-viewer-validation.json",
+    "liveViewerScope": "Actual isolated standalone Coldwatch software-WebGL rendering using Chromium 137 SwiftShader; no production deployment, no physical Android performance claim."
   },
   "referenceScope": "Candidate only; no deployment",
   "floorFinish": {

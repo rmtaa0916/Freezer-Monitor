@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "scope": "Actual isolated standalone Coldwatch software-WebGL rendering using Chromium 137 SwiftShader; no production deployment, no physical Android performance claim.",
+  "candidate_html_sha256": "3d08c930c0b52803e45fb7d68e9beb4d5f7eade8ffca3a749f8744d50fe31c52",
+  "checks_passed": 18,
+  "all_passed": true,
+  "reports": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "dprRequested": 1,
+      "name": "desktop",
+      "result": "PASS",
+      "checks": [
+        "all 12 asset types ready",
+        "control panel return within viewport",
+        "panel return works",
+        "no renderer error or context loss"
+      ],
+      "contextLosses": 0,
+      "glError": 0,
+      "pageErrors": [],
+      "warnings": [
+        "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+      ],
+      "stock": {
+        "boxes": 17,
+        "vials": 1139,
+        "rack": 16
+      },
+      "assetCount": 12,
+      "softwareOnly": true,
+      "blockedNetworkCount": 0
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dprRequested": 2.2,
+      "name": "mobile",
+      "result": "PASS",
+      "checks": [
+        "all 12 asset types ready",
+        "control panel return within viewport",
+        "panel return works",
+        "Shelf 2 17 boxes plus rack",
+        "box opens exact model and occupied slots",
+        "selected vial shows its actual detail model",
+        "return to box",
+        "lid closes",
+        "lid reopens",
+        "return to same open Shelf 2",
+        "rack shows 16 assigned tubes",
+        "selected PAXgene detail",
+        "rack exit restores shelf",
+        "no renderer error or context loss"
+      ],
+      "contextLosses": 0,
+      "glError": 0,
+      "pageErrors": [],
+      "warnings": [
+        "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported."
+      ],
+      "stock": {
+        "boxes": 17,
+        "vials": 1139,
+        "rack": 16
+      },
+      "assetCount": 12,
+      "softwareOnly": true,
+      "blockedNetworkCount": 0
+    }
+  ],
+  "screenshot_sha256": [
+    {
+      "file": "desktop-panel.png",
+      "sha256": "0c16d4cca28c804471d47c95f4f21c044bd661efa0af8d598b62c0326be7d5e6"
+    },
+    {
+      "file": "mobile-box.png",
+      "sha256": "a04775346499605eb7551df3a51faaef13a58d9da59e2c9e683b3e4e045b5240"
+    },
+    {
+      "file": "mobile-cryovial.png",
+      "sha256": "0cc5ca286316c6c19271ab1c08e350b14f1683d6ad0898b016b6268725f64d09"
+    },
+    {
+      "file": "mobile-panel.png",
+      "sha256": "917eb4c4483a005d15b827e007ef556e52a332eeb15476b64ca01cbb14b8b27e"
+    },
+    {
+      "file": "mobile-paxgene-rack.png",
+      "sha256": "da89e4ba986676dc48c26c6eb6757e38f83a39e3d621232244bf4fd8c320a0eb"
+    },
+    {
+      "file": "mobile-paxgene-tube.png",
+      "sha256": "f0b57e84659528ccea267cbeb5ac2a616029d33e6af3093b8f1008ef945f01dd"
+    },
+    {
+      "file": "mobile-shelf.png",
+      "sha256": "bcfb3779ff699a33260dc512c0b702e764b8a136c2613aeff088de54b237b082"
+    }
+  ],
+  "notes": "Current room asset material shaders compiled in actual Three.js renderer; all 12 types loaded. Mobile box and rack selection, vial and PAXgene detail, lid and return flows verified. Physical tablet and monitoring backend not changed."
+}

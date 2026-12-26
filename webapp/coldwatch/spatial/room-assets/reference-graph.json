@@ -1132,6 +1132,20 @@
       "label": "23 material injection variants linked in minimal GLES3; no claim of full live WebGL",
       "source": "room-assets/quality-shader-proof.json",
       "sha256": "397e239cecc18334224ce44ab0e315301d7889fad283bbe42f2c3d6558e032cf"
+    },
+    {
+      "id": "verification:room-quality-live-software-webgl-20261226",
+      "type": "validation",
+      "label": "Actual WebGL desktop and mobile-view candidate validated, 18/18 interaction checks",
+      "source": "room-assets/live-viewer-validation.json",
+      "scope": "Actual isolated standalone Coldwatch software-WebGL rendering using Chromium 137 SwiftShader; no production deployment, no physical Android performance claim."
+    },
+    {
+      "id": "implementation:shelf-item-inspection-20261226",
+      "type": "3d-implementation",
+      "label": "Selected box/rack and individual tube view through the same canvas and renderer",
+      "source": "src/model/stock-inspection.mjs",
+      "scope": "Uses original constructors and synthetic slot mapping; no stock or monitoring changes."
     }
   ],
   "links": [
@@ -2079,6 +2093,21 @@
       "source": "integration:freezer-labware-quality-refinement-20261226",
       "target": "verification:room-quality-shader-egl-20261226",
       "relation": "bounded shader validation"
+    },
+    {
+      "source": "verification:room-quality-live-software-webgl-20261226",
+      "target": "integration:freezer-labware-quality-refinement-20261226",
+      "relation": "validates actual WebGL viewer"
+    },
+    {
+      "source": "implementation:shelf-item-inspection-20261226",
+      "target": "verification:room-quality-live-software-webgl-20261226",
+      "relation": "tested selected item, lid, tube and return"
+    },
+    {
+      "source": "implementation:shelf-item-inspection-20261226",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses original exact labware constructors"
     }
   ]
 }
