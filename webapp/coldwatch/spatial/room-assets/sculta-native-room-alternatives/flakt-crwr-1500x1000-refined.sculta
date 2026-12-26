@@ -1,0 +1,15 @@
+# FlaktGroup CRWR 1500 x 1000 x 60 mm, standard rectangular single opening.
+# Technical catalogue pp28-29: dual 4 mm glazing, flush faces, white silicone, powder-coated aluminium.
+# Source https://climatech-eng.com/wp-content/uploads/2024/03/Clean-rooms-doors-and-windows-technical-data.pdf#page=29
+# Profile proportions based on section, unseen minor extrusion dimensions not claimed exact. No mullion or fabricated scenery.
+# Quality pass: minute manufactured edge radii on retained frame, seals and 4-mm glass; illustrative radii, same certified catalog envelope.
+units("mm")
+outer_profile=extrude2d([(-750,-500),(750,-500),(750,500),(-750,500)],-26,26,holes=[[(-726,-476),(-726,476),(726,476),(726,-476)]]) | bevel(all,0.5,segs=3) | rot(90,0,0) | mat("powder_coated_aluminium",color=(0.9,0.9,0.86),metallic=0.2,roughness=0.37)
+front_face_profile=extrude2d([(-750,-500),(750,-500),(750,500),(-750,500)],26,30,holes=[[(-730,-480),(-730,480),(730,480),(730,-480)]]) | bevel(all,0.5,segs=3) | rot(90,0,0) | mat("powder_coated_aluminium",color=(0.9,0.9,0.86),metallic=0.2,roughness=0.37)
+rear_face_profile=extrude2d([(-750,-500),(750,-500),(750,500),(-750,500)],-30,-26,holes=[[(-730,-480),(-730,480),(730,480),(730,-480)]]) | bevel(all,0.5,segs=3) | rot(90,0,0) | mat("powder_coated_aluminium",color=(0.9,0.9,0.86),metallic=0.2,roughness=0.37)
+front_white_seal=extrude2d([(-730,-480),(730,-480),(730,480),(-730,480)],26,30,holes=[[(-727,-477),(-727,477),(727,477),(727,-477)]]) | bevel(all,0.2,segs=3) | rot(90,0,0) | mat("white_epdm_silicone",color=(0.93,0.93,0.9),metallic=0,roughness=0.72)
+rear_white_seal=extrude2d([(-730,-480),(730,-480),(730,480),(-730,480)],-30,-26,holes=[[(-727,-477),(-727,477),(727,477),(727,-477)]]) | bevel(all,0.2,segs=3) | rot(90,0,0) | mat("white_epdm_silicone",color=(0.93,0.93,0.9),metallic=0,roughness=0.72)
+glazing_cavity_spacer=extrude2d([(-726,-476),(726,-476),(726,476),(-726,476)],-22,22,holes=[[(-722,-472),(-722,472),(722,472),(722,-472)]]) | bevel(all,0.2,segs=3) | rot(90,0,0) | mat("internal_aluminium_spacer",color=(0.62,0.65,0.66),metallic=0.72,roughness=0.35)
+front_glass_sheet=box(1454,4,954,at=(0,-28,0)) | bevel(all,.15,segs=2) | mat("clear_float_glass_4mm",color=(0.86,0.94,0.96),metallic=0,roughness=0.026,alpha=.3,transmission=.88,ior=1.5,double_sided=true)
+rear_glass_sheet=box(1454,4,954,at=(0,28,0)) | bevel(all,.15,segs=2) | mat("clear_float_glass_4mm",color=(0.86,0.94,0.96),metallic=0,roughness=0.026,alpha=.3,transmission=.88,ior=1.5,double_sided=true)
+smooth(35)

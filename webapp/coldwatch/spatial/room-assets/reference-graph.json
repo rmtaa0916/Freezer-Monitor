@@ -1077,6 +1077,61 @@
       "triangles": 6384,
       "components": 14,
       "scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "id": "integration:freezer-labware-quality-refinement-20261226",
+      "type": "integration",
+      "label": "Reference-led freezer and labware inspection-scale quality refinement",
+      "scope": "Same rendering workflow for candidate geometry; no claim of live optical quality parity; benchmark unchanged.",
+      "delta_triangles": 17296,
+      "delta_material_batches": 7
+    },
+    {
+      "id": "reference:akromils-39085",
+      "type": "manufacturer-reference",
+      "label": "Akro-Mils 39085 blue attached-lid container",
+      "source": "https://akro-mils.com/product/attached-lid-container-39085/",
+      "drawing": "https://akro-mils.com/wp-content/uploads/dlm_uploads/2024/12/Industrial-Catalog-2022-compressed.pdf#page=18"
+    },
+    {
+      "id": "implementation:akromils-39085-blue:sculta-native-v1",
+      "type": "3d-implementation",
+      "label": "akromils-39085-blue native Sculta reference-led empty accessory",
+      "source": "optional-reference-assets/akromils-39085-blue-v1.sculta",
+      "scope": "Empty illustrative supported object, no site inventory claim"
+    },
+    {
+      "id": "reference:belart-h18962-0006",
+      "type": "manufacturer-reference",
+      "label": "SP Bel-Art H18962-0006 five-place stainless stand",
+      "source": "https://belart.com/products/lab-organization/racks/stainless-steel-pipettor-stand/",
+      "photo": "https://belart.com/app/uploads/2026/09/189620006-1-1024x999.jpg"
+    },
+    {
+      "id": "implementation:belart-h18962-0006:sculta-native-v1",
+      "type": "3d-implementation",
+      "label": "belart-h18962-0006 native Sculta reference-led empty accessory",
+      "source": "optional-reference-assets/belart-h18962-0006.sculta",
+      "scope": "Empty illustrative supported object, no site inventory claim"
+    },
+    {
+      "id": "implementation:observation-window:quality-edge-refinement",
+      "type": "3d-implementation",
+      "label": "Manufactured edge radii: .5 mm frame, .2 mm seal/spacer, .15 mm glass edge, illustrative. Exact original frame and dual glazing geometry retained.",
+      "source": "sculta-native-room-alternatives/flakt-crwr-1500x1000-refined.sculta"
+    },
+    {
+      "id": "implementation:wall-cupboard-wcg903560:quality-edge-refinement",
+      "type": "3d-implementation",
+      "label": "5 mm glazing .18 mm edge bevel and softened gasket lips; same catalog form, hardware and envelope.",
+      "source": "optional-reference-assets/wall-cupboard-wcg903560-refined.sculta"
+    },
+    {
+      "id": "verification:room-quality-shader-egl-20261226",
+      "type": "validation",
+      "label": "23 material injection variants linked in minimal GLES3; no claim of full live WebGL",
+      "source": "room-assets/quality-shader-proof.json",
+      "sha256": "397e239cecc18334224ce44ab0e315301d7889fad283bbe42f2c3d6558e032cf"
     }
   ],
   "links": [
@@ -1949,6 +2004,81 @@
       "source": "integration:secondary-furnishings-20261226",
       "target": "implementation:furniture-neutral-metal-optics",
       "relation": "reuses shared static optics"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "integration:secondary-furnishings-20261226",
+      "relation": "refines all existing furnishings"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses material-specific optical detail and evidence approach"
+    },
+    {
+      "source": "implementation:akromils-39085-blue:sculta-native-v1",
+      "target": "reference:akromils-39085",
+      "relation": "derived from official dimension drawing and photo"
+    },
+    {
+      "source": "implementation:akromils-39085-blue:sculta-native-v1",
+      "target": "workflow:sculta-strict",
+      "relation": "strict geometry verification"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "implementation:akromils-39085-blue:sculta-native-v1",
+      "relation": "integrates supported placement"
+    },
+    {
+      "source": "implementation:akromils-39085-blue:sculta-native-v1",
+      "target": "gap:actual-room-photos",
+      "relation": "not installed inventory"
+    },
+    {
+      "source": "implementation:belart-h18962-0006:sculta-native-v1",
+      "target": "reference:belart-h18962-0006",
+      "relation": "derived from official dimension drawing and photo"
+    },
+    {
+      "source": "implementation:belart-h18962-0006:sculta-native-v1",
+      "target": "workflow:sculta-strict",
+      "relation": "strict geometry verification"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "implementation:belart-h18962-0006:sculta-native-v1",
+      "relation": "integrates supported placement"
+    },
+    {
+      "source": "implementation:belart-h18962-0006:sculta-native-v1",
+      "target": "gap:actual-room-photos",
+      "relation": "not installed inventory"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "implementation:observation-window:quality-edge-refinement",
+      "relation": "refines manufactured edge detail"
+    },
+    {
+      "source": "implementation:observation-window:quality-edge-refinement",
+      "target": "workflow:sculta-strict",
+      "relation": "strict validation"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "implementation:wall-cupboard-wcg903560:quality-edge-refinement",
+      "relation": "refines manufactured edge detail"
+    },
+    {
+      "source": "implementation:wall-cupboard-wcg903560:quality-edge-refinement",
+      "target": "workflow:sculta-strict",
+      "relation": "strict validation"
+    },
+    {
+      "source": "integration:freezer-labware-quality-refinement-20261226",
+      "target": "verification:room-quality-shader-egl-20261226",
+      "relation": "bounded shader validation"
     }
   ]
 }

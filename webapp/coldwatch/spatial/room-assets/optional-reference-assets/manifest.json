@@ -25,9 +25,9 @@
         0.6,
         0.35
       ],
-      "native_source": "wall-cupboard-wcg903560.sculta",
-      "source_sha256": "d8b5ec7dd93fe8d7d1e3e339caf6eb5d8f8c13af91e4fc63f06798d0f1fed655",
-      "sculta_glb_sha256": "e3ef1e7a3f206d33a41fd60f62d234058dc443d4481f9f10ee9ec900cc37b1f5",
+      "native_source": "wall-cupboard-wcg903560-refined.sculta",
+      "source_sha256": "9fa1e988b42b1e385e226b6eec28fa74785f3436a2616cbcae6c217f0e543cf0",
+      "sculta_glb_sha256": "879a24bbc9c443a91f0eeca161232750c11cfe5f61adec2c6665bd5dbd54759c",
       "native_bounds_mm": {
         "min": [
           -450,
@@ -45,14 +45,12 @@
           600
         ]
       },
-      "triangles": 3116,
+      "triangles": 4364,
       "parts": 19,
       "sculta_version": "0.4.7",
       "strict": true,
       "all_watertight": true,
       "warnings": [],
-      "render_resolution": 1536,
-      "render_sha256": "7165893301cb453bd18d920666b55f1723d7b1405fa58f5bf5d0ff97947527d8",
       "materials": [
         {
           "name": "powdercoat_light_case",
@@ -96,7 +94,22 @@
         "triangles": 4308
       },
       "rotationY": 0,
-      "placement_scope": "Illustrative addition only; actual installed inventory not confirmed"
+      "placement_scope": "Illustrative addition only; actual installed inventory not confirmed",
+      "glb": "wall-cupboard-wcg903560-refined.glb",
+      "size_m": [
+        0.8999999761581421,
+        0.6000000238418579,
+        0.3760000020265579
+      ],
+      "prior_quality_revision": {
+        "source": "optional-reference-assets/wall-cupboard-wcg903560.sculta",
+        "glb": "optional-reference-assets/wall-cupboard-wcg903560.glb",
+        "glb_sha256": "e3ef1e7a3f206d33a41fd60f62d234058dc443d4481f9f10ee9ec900cc37b1f5",
+        "triangles": 3116
+      },
+      "quality_refinement": "5 mm glazing .18 mm edge bevel and softened gasket lips; same catalog form, hardware and envelope.",
+      "render_resolution": 1536,
+      "render_sha256": "4c42ba7413798adfc0dedc12e3308c0cd302cadcaa89fd6296b738aa44e3437c"
     },
     {
       "name": "stool-ch040",
@@ -423,6 +436,171 @@
         0.15223278105258942
       ],
       "placement_scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "name": "akromils-39085-blue",
+      "integrate": true,
+      "position": [
+        -3.2,
+        0.5884,
+        1.6
+      ],
+      "positions": [
+        [
+          -3.2,
+          0.5884,
+          1.6
+        ],
+        [
+          -3.2,
+          0.9694,
+          1.72
+        ]
+      ],
+      "placementNames": [
+        "akromils-39085-blue",
+        "akromils-39085-blue-upper"
+      ],
+      "rotationY": 1.5707963267948966,
+      "source": "Akro-Mils 39085 blue attached-lid tote, 546.1×387.35×228.6 mm. Native closed molded container: tapered shell, strengthening ribs, paired lid, grip recesses/edge, hinge pins. Exact catalogue envelope; fine ribs and lid detail inferred from photographs. Empty illustrative clean-supply prop; no site inventory or specimens.",
+      "reference_ids": [
+        "reference:akromils-39085"
+      ],
+      "reference_dimension_m": [
+        0.5461,
+        0.2286,
+        0.38735
+      ],
+      "size_m": [
+        0.5461000204086304,
+        0.22859999537467957,
+        0.3873499929904938
+      ],
+      "native_source": "akromils-39085-blue-v1.sculta",
+      "source_sha256": "da07ceb50a2ec7534422941da54ca9304fd69cad09bf34989576a69982209abe",
+      "sculta_glb_sha256": "b864a9d8ec0e377452f2b65d55ad1640ba3fd61230f2974c12c82ff5f334193b",
+      "glb": "akromils-39085-blue-v1.glb",
+      "triangles": 3248,
+      "vertices": 3956,
+      "parts": 52,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 3,
+      "material_names": [
+        "blue_polyolefin_tote_body",
+        "blue_polyolefin_tote_lid",
+        "hinge_pin_steel"
+      ],
+      "bounds_min_m": [
+        -0.2730500102043152,
+        0,
+        -0.1936749964952469
+      ],
+      "bounds_max_m": [
+        0.2730500102043152,
+        0.22859999537467957,
+        0.1936749964952469
+      ],
+      "placement_scope": "Illustrative and empty; not verified installed equipment or contents.",
+      "support": [
+        {
+          "owner": "metro-1836fs-54ps",
+          "topY": 0.5884,
+          "ceilingY": 0.9454,
+          "footprint": {
+            "minX": -3.4285,
+            "maxX": -2.9715,
+            "minZ": 1.203,
+            "maxZ": 2.117
+          }
+        },
+        {
+          "owner": "metro-1836fs-54ps",
+          "topY": 0.9694,
+          "ceilingY": 1.3518,
+          "footprint": {
+            "minX": -3.4285,
+            "maxX": -2.9715,
+            "minZ": 1.203,
+            "maxZ": 2.117
+          }
+        }
+      ]
+    },
+    {
+      "name": "belart-h18962-0006",
+      "integrate": true,
+      "position": [
+        -1.72,
+        0.905,
+        -1.05
+      ],
+      "positions": [
+        [
+          -1.72,
+          0.905,
+          -1.05
+        ]
+      ],
+      "placementNames": [
+        "belart-h18962-0006"
+      ],
+      "rotationY": 0,
+      "source": "SP Bel-Art H18962-0006 stainless pipettor stand 229×146×197 mm, five positions, real top and lower scallops, folded radiused sheet and rolled lower lip; empty. Catalog exact outline, sheet gauge and small bends estimated. No assumed pipette inventory.",
+      "reference_ids": [
+        "reference:belart-h18962-0006"
+      ],
+      "reference_dimension_m": [
+        0.229,
+        0.197,
+        0.146
+      ],
+      "size_m": [
+        0.2290000021457672,
+        0.19699999690055847,
+        0.1459999978542328
+      ],
+      "native_source": "belart-h18962-0006.sculta",
+      "source_sha256": "032f5a938b51d856c78e8fa272d93b6be4347d31cbd9bbea9304a9fea00b41e1",
+      "sculta_glb_sha256": "076e23e084061e367defc7849d3f315ba3188580ed4068a128450ce55016d021",
+      "glb": "belart-h18962-0006.glb",
+      "triangles": 3632,
+      "vertices": 3692,
+      "parts": 2,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 1,
+      "material_names": [
+        "satin_brushed_stainless_steel"
+      ],
+      "bounds_min_m": [
+        -0.1145000010728836,
+        -7.011102635480045e-18,
+        -0.0729999989271164
+      ],
+      "bounds_max_m": [
+        0.1145000010728836,
+        0.19699999690055847,
+        0.0729999989271164
+      ],
+      "placement_scope": "Illustrative and empty; not verified installed equipment or contents.",
+      "support": [
+        {
+          "owner": "workstation",
+          "topY": 0.905,
+          "ceilingY": 1.25,
+          "footprint": {
+            "minX": -2.72,
+            "maxX": -1.52,
+            "minZ": -1.28,
+            "maxZ": -0.68
+          }
+        }
+      ]
     }
   ]
 }

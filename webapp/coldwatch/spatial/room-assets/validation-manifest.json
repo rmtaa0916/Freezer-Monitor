@@ -2,7 +2,7 @@
   "schema_version": 2,
   "units": "metres",
   "up": "Y",
-  "layout": "Existing reference-led room retained; six catalog furnishings/fixtures added across two candidate batches; no claim of installed inventory.",
+  "layout": "Manufacturer-reference illustrative room; existing models retained, two glazing refinements and supported empty accessories added. No site survey.",
   "assets": [
     {
       "name": "workstation",
@@ -529,7 +529,7 @@
       "size_m": [
         1.5,
         1,
-        0.06
+        0.06000000052154064
       ],
       "replace": [
         "side observation frame",
@@ -538,9 +538,9 @@
         "side observation sill"
       ],
       "model": "flakt-crwr-1500x1000",
-      "source_model_path": "sculta-native-room-alternatives/flakt-crwr-1500x1000.sculta",
-      "glb_path": "sculta-native-room-alternatives/flakt-crwr-1500x1000.glb",
-      "sculta_glb_sha256": "f039c35db92adb69bb14a1c3e4e286fd836d7414b9a124856fbabb0895c777e3",
+      "source_model_path": "sculta-native-room-alternatives/flakt-crwr-1500x1000-refined.sculta",
+      "glb_path": "sculta-native-room-alternatives/flakt-crwr-1500x1000-refined.glb",
+      "sculta_glb_sha256": "45f3c9192f2758e394b465806cc6c1d95893db2812b4213f735c0729f94501a6",
       "sculta_strict_pass": true,
       "sculta_validated_components": 8,
       "reference_nominal_dimensions_mm": {
@@ -554,8 +554,8 @@
         "ref.flakt.crwr.catalog-p29",
         "ref.flakt.crwr.catalog-p28"
       ],
-      "triangles": 216,
-      "vertices": 336,
+      "triangles": 6136,
+      "vertices": 6504,
       "bounds_min_m": [
         -0.75,
         -0.5,
@@ -660,7 +660,17 @@
         "geometry_source": "sculta-native-room/observation-window.sculta",
         "glb_path": "sculta-native-room/observation-window.glb",
         "reference_limits": "Analogue product, not exact installed identity or field measurement"
-      }
+      },
+      "source_sha256": "f152888e9cc7ec6cdb44d30a0f428dd8cd75ccc1d17c0ed62d15250a6f088851",
+      "prior_quality_revision": {
+        "source": "sculta-native-room-alternatives/flakt-crwr-1500x1000.sculta",
+        "glb": "sculta-native-room-alternatives/flakt-crwr-1500x1000.glb",
+        "glb_sha256": "f039c35db92adb69bb14a1c3e4e286fd836d7414b9a124856fbabb0895c777e3",
+        "triangles": 216
+      },
+      "quality_refinement": "Manufactured edge radii: .5 mm frame, .2 mm seal/spacer, .15 mm glass edge, illustrative. Exact original frame and dual glazing geometry retained.",
+      "render_resolution": 1536,
+      "render_sha256": "cbe9d9ea54d94d9b0b11eb18a9f87cf312a5ad3da5561664540294a51fb5fd9e"
     },
     {
       "name": "linear-light",
@@ -911,8 +921,8 @@
         0.35
       ],
       "native_source": "wall-cupboard-wcg903560.sculta",
-      "source_sha256": "d8b5ec7dd93fe8d7d1e3e339caf6eb5d8f8c13af91e4fc63f06798d0f1fed655",
-      "sculta_glb_sha256": "e3ef1e7a3f206d33a41fd60f62d234058dc443d4481f9f10ee9ec900cc37b1f5",
+      "source_sha256": "9fa1e988b42b1e385e226b6eec28fa74785f3436a2616cbcae6c217f0e543cf0",
+      "sculta_glb_sha256": "879a24bbc9c443a91f0eeca161232750c11cfe5f61adec2c6665bd5dbd54759c",
       "native_bounds_mm": {
         "min": [
           -450,
@@ -930,14 +940,14 @@
           600
         ]
       },
-      "triangles": 3116,
+      "triangles": 4364,
       "parts": 19,
       "sculta_version": "0.4.7",
       "strict": true,
       "all_watertight": true,
       "warnings": [],
       "render_resolution": 1536,
-      "render_sha256": "7165893301cb453bd18d920666b55f1723d7b1405fa58f5bf5d0ff97947527d8",
+      "render_sha256": "4c42ba7413798adfc0dedc12e3308c0cd302cadcaa89fd6296b738aa44e3437c",
       "materials": [
         {
           "name": "powdercoat_light_case",
@@ -982,17 +992,44 @@
       },
       "rotationY": 0,
       "placement_scope": "Illustrative addition only; actual installed inventory not confirmed",
-      "source_model_path": "optional-reference-assets/wall-cupboard-wcg903560.sculta",
-      "glb_path": "optional-reference-assets/wall-cupboard-wcg903560.glb",
+      "source_model_path": "optional-reference-assets/wall-cupboard-wcg903560-refined.sculta",
+      "glb_path": "optional-reference-assets/wall-cupboard-wcg903560-refined.glb",
       "sculta_validated_components": 19,
       "sculta_strict_pass": true,
       "size_m": [
-        0.9,
-        0.6,
-        0.376
+        0.8999999761581421,
+        0.6000000238418579,
+        0.3760000020265579
       ],
       "replace": [],
-      "furniture": true
+      "furniture": true,
+      "vertices": 3924,
+      "bounds_min_m": [
+        -0.44999998807907104,
+        0,
+        -0.17499999701976776
+      ],
+      "bounds_max_m": [
+        0.44999998807907104,
+        0.6000000238418579,
+        0.20100000500679016
+      ],
+      "material_names": [
+        "powdercoat_light_case",
+        "powdercoat_LCP_blue",
+        "tempered_glass_5mm",
+        "hinge_steel",
+        "gasket",
+        "brushed_pull",
+        "shelf_folded_steel"
+      ],
+      "prior_quality_revision": {
+        "source": "optional-reference-assets/wall-cupboard-wcg903560.sculta",
+        "glb": "optional-reference-assets/wall-cupboard-wcg903560.glb",
+        "glb_sha256": "e3ef1e7a3f206d33a41fd60f62d234058dc443d4481f9f10ee9ec900cc37b1f5",
+        "triangles": 3116
+      },
+      "quality_refinement": "5 mm glazing .18 mm edge bevel and softened gasket lips; same catalog form, hardware and envelope."
     },
     {
       "name": "stool-ch040",
@@ -1354,6 +1391,183 @@
       "sculta_strict_pass": true,
       "replace": [],
       "furniture": true
+    },
+    {
+      "name": "akromils-39085-blue",
+      "integrate": true,
+      "position": [
+        -3.2,
+        0.5884,
+        1.6
+      ],
+      "positions": [
+        [
+          -3.2,
+          0.5884,
+          1.6
+        ],
+        [
+          -3.2,
+          0.9694,
+          1.72
+        ]
+      ],
+      "placementNames": [
+        "akromils-39085-blue",
+        "akromils-39085-blue-upper"
+      ],
+      "rotationY": 1.5707963267948966,
+      "source": "Akro-Mils 39085 blue attached-lid tote, 546.1×387.35×228.6 mm. Native closed molded container: tapered shell, strengthening ribs, paired lid, grip recesses/edge, hinge pins. Exact catalogue envelope; fine ribs and lid detail inferred from photographs. Empty illustrative clean-supply prop; no site inventory or specimens.",
+      "reference_ids": [
+        "reference:akromils-39085"
+      ],
+      "reference_dimension_m": [
+        0.5461,
+        0.2286,
+        0.38735
+      ],
+      "size_m": [
+        0.5461000204086304,
+        0.22859999537467957,
+        0.3873499929904938
+      ],
+      "native_source": "akromils-39085-blue-v1.sculta",
+      "source_sha256": "da07ceb50a2ec7534422941da54ca9304fd69cad09bf34989576a69982209abe",
+      "sculta_glb_sha256": "b864a9d8ec0e377452f2b65d55ad1640ba3fd61230f2974c12c82ff5f334193b",
+      "glb": "akromils-39085-blue-v1.glb",
+      "triangles": 3248,
+      "vertices": 3956,
+      "parts": 52,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 3,
+      "material_names": [
+        "blue_polyolefin_tote_body",
+        "blue_polyolefin_tote_lid",
+        "hinge_pin_steel"
+      ],
+      "bounds_min_m": [
+        -0.2730500102043152,
+        0,
+        -0.1936749964952469
+      ],
+      "bounds_max_m": [
+        0.2730500102043152,
+        0.22859999537467957,
+        0.1936749964952469
+      ],
+      "placement_scope": "Illustrative and empty; not verified installed equipment or contents.",
+      "support": [
+        {
+          "owner": "metro-1836fs-54ps",
+          "topY": 0.5884,
+          "ceilingY": 0.9454,
+          "footprint": {
+            "minX": -3.4285,
+            "maxX": -2.9715,
+            "minZ": 1.203,
+            "maxZ": 2.117
+          }
+        },
+        {
+          "owner": "metro-1836fs-54ps",
+          "topY": 0.9694,
+          "ceilingY": 1.3518,
+          "footprint": {
+            "minX": -3.4285,
+            "maxX": -2.9715,
+            "minZ": 1.203,
+            "maxZ": 2.117
+          }
+        }
+      ],
+      "source_model_path": "optional-reference-assets/akromils-39085-blue-v1.sculta",
+      "glb_path": "optional-reference-assets/akromils-39085-blue-v1.glb",
+      "sculta_validated_components": 52,
+      "sculta_strict_pass": true,
+      "replace": [],
+      "furniture": true
+    },
+    {
+      "name": "belart-h18962-0006",
+      "integrate": true,
+      "position": [
+        -1.72,
+        0.905,
+        -1.05
+      ],
+      "positions": [
+        [
+          -1.72,
+          0.905,
+          -1.05
+        ]
+      ],
+      "placementNames": [
+        "belart-h18962-0006"
+      ],
+      "rotationY": 0,
+      "source": "SP Bel-Art H18962-0006 stainless pipettor stand 229×146×197 mm, five positions, real top and lower scallops, folded radiused sheet and rolled lower lip; empty. Catalog exact outline, sheet gauge and small bends estimated. No assumed pipette inventory.",
+      "reference_ids": [
+        "reference:belart-h18962-0006"
+      ],
+      "reference_dimension_m": [
+        0.229,
+        0.197,
+        0.146
+      ],
+      "size_m": [
+        0.2290000021457672,
+        0.19699999690055847,
+        0.1459999978542328
+      ],
+      "native_source": "belart-h18962-0006.sculta",
+      "source_sha256": "032f5a938b51d856c78e8fa272d93b6be4347d31cbd9bbea9304a9fea00b41e1",
+      "sculta_glb_sha256": "076e23e084061e367defc7849d3f315ba3188580ed4068a128450ce55016d021",
+      "glb": "belart-h18962-0006.glb",
+      "triangles": 3632,
+      "vertices": 3692,
+      "parts": 2,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 1,
+      "material_names": [
+        "satin_brushed_stainless_steel"
+      ],
+      "bounds_min_m": [
+        -0.1145000010728836,
+        -7.011102635480045e-18,
+        -0.0729999989271164
+      ],
+      "bounds_max_m": [
+        0.1145000010728836,
+        0.19699999690055847,
+        0.0729999989271164
+      ],
+      "placement_scope": "Illustrative and empty; not verified installed equipment or contents.",
+      "support": [
+        {
+          "owner": "workstation",
+          "topY": 0.905,
+          "ceilingY": 1.25,
+          "footprint": {
+            "minX": -2.72,
+            "maxX": -1.52,
+            "minZ": -1.28,
+            "maxZ": -0.68
+          }
+        }
+      ],
+      "source_model_path": "optional-reference-assets/belart-h18962-0006.sculta",
+      "glb_path": "optional-reference-assets/belart-h18962-0006.glb",
+      "sculta_validated_components": 2,
+      "sculta_strict_pass": true,
+      "replace": [],
+      "furniture": true
     }
   ],
   "architecture": {
@@ -1395,13 +1609,13 @@
     "roomAssetTriangles": 88296
   },
   "validation": {
-    "source": "Five targeted tests passed. Vite 38-module build passed. All three additional Sculta 0.4.7 exports strict manifold and actual GLTFLoader material-batched bounds verified. Two contextual EGL renders inspected; live Android/WebGL not established.",
-    "offlineHtmlBytes": 2063477,
-    "offlineHtmlSha256": "0c4031a3183d2187762060f0ab33d23c5bb93a3548b1d79d58b4dde073462f06",
-    "roomAssetTriangles": 119908,
-    "roomAssetMaterialMeshes": 78,
-    "renderContext": "Actual candidate geometry 147326 triangles/148 meshes; contextual partial texture/ceiling representation, not a live device render.",
-    "preservation": "Existing blue-white cabinet, freezer, camera, plaque, door, window, lights, stock and monitoring unchanged. No production deployment."
+    "source": "Seven targeted tests passed. 38-module Vite build passed. Native Sculta strict edge revisions and both new reference models verified; actual GLTFLoader world bounds and support contacts checked. Material shader injection/classification and resource disposal checked; live WebGL compile and appearance not verified. All 23 injected material shader variants linked in a minimal native GLES3 harness; not full Three.js shader or live device verification.",
+    "offlineHtmlBytes": 2232665,
+    "offlineHtmlSha256": "dddc1aecaf593afdc7e1622068bb43a491d6b3812d3a5fd12a537eccec5e3202",
+    "roomAssetTriangles": 137204,
+    "roomAssetMaterialMeshes": 85,
+    "renderContext": "Actual candidate geometry 164622 triangles/155 meshes; neutral contextual EGL preview, texture/optical browser shaders approximated or omitted.",
+    "preservation": "Byte-identical existing freezer, stock models, dummy inventory and app.js; monitoring and production unchanged."
   },
   "referenceScope": "Candidate only; no deployment",
   "floorFinish": {
@@ -1438,5 +1652,19 @@
     "placement_scope": "All six additional furnishings/fixtures are illustrative catalog additions; existing protected freezer/camera/plaque/door/window/stock maintained.",
     "metalOptics": "Shared low-resolution neutral procedural environment only for new furniture metal and cabinet glass; one prefilter, no dynamic reflection pass. Cabinet glazing uses alpha approximation in room mode, transmission disabled to avoid scene pass. All actual model geometry retained.",
     "floorContact": "One existing floor texture updated once after models commit. Metro shelf has four point contacts; no additional draw calls for grounding."
+  },
+  "qualityBenchmark": {
+    "benchmark": "Existing Haier runtime appliance and original modeled Cryobox, Cryovial, PAXgene tube and tube rack. No changes to benchmark assets.",
+    "comparison": "Neutral same-render-method EGL study of actual geometry (browser bitmap labels, bump maps and optical shader behavior omitted). Not proof of live WebGL visual parity.",
+    "geometry": "Native Sculta edge bevel refinements on CRWR window and Machlab cupboard. Core construction and dimension evidence, not fake complexity.",
+    "materials": "Shared static environment and material-specific directional grain/roughness for steel, coated panels, polymer, glazing and acrylic; preserve room alpha approximation instead of additional refraction passes. No new dynamic lights or per-surface texture allocation.",
+    "knownGap": "Actual installation and close-up live tablet/WebGL appearance unverified; materials are approximate from catalog and prior labware graph. Furniture remains static; freezer/labware interactions unchanged.",
+    "audit": "quality-benchmark-audit.json",
+    "shaderProof": {
+      "path": "quality-shader-proof.json",
+      "sha256": "397e239cecc18334224ce44ab0e315301d7889fad283bbe42f2c3d6558e032cf",
+      "passed": 23,
+      "total": 23
+    }
   }
 }

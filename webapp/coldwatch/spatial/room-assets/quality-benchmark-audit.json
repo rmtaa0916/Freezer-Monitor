@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "criterion": "Actual manufacturer photo/drawing and envelope; necessary edges, seams, hardware or openings; material-specific reflectance/roughness/transparency; meaningful closeup geometry; bounded runtime material batches. Do not inflate triangle counts or invent details to simulate quality.",
+  "benchmark_source": "Exact current integrated Haier plus original stock-labware.mjs; benchmark assets not modified.",
+  "benchmark": [
+    {
+      "name": "benchmark-haier",
+      "sourceMeshInstances": 61,
+      "triangles": 25616,
+      "materialCount": 29,
+      "transparentMaterials": 6,
+      "size": [
+        1.0578500299453737,
+        1.9800000190734866,
+        0.999000012204051
+      ],
+      "note": "Exact source geometry, presentation-only GLB with original texture/labels/shader hooks omitted and transparent approximation for neutral EGL comparison"
+    },
+    {
+      "name": "benchmark-cryobox",
+      "sourceMeshInstances": 111,
+      "triangles": 340064,
+      "materialCount": 7,
+      "transparentMaterials": 4,
+      "size": [
+        0.27699999725818636,
+        0.034799999973224506,
+        0.13300000131130219
+      ],
+      "note": "Exact source geometry, presentation-only GLB with original texture/labels/shader hooks omitted and transparent approximation for neutral EGL comparison"
+    },
+    {
+      "name": "benchmark-cryovial",
+      "sourceMeshInstances": 82,
+      "triangles": 33352,
+      "materialCount": 6,
+      "transparentMaterials": 3,
+      "size": [
+        0.014193734735565504,
+        0.04650000109965447,
+        0.014193734735565504
+      ],
+      "note": "Exact source geometry, presentation-only GLB with original texture/labels/shader hooks omitted and transparent approximation for neutral EGL comparison"
+    },
+    {
+      "name": "benchmark-paxgene",
+      "sourceMeshInstances": 58,
+      "triangles": 21152,
+      "materialCount": 9,
+      "transparentMaterials": 4,
+      "size": [
+        0.015799999237060547,
+        0.10000000149011612,
+        0.015799999237060547
+      ],
+      "note": "Exact source geometry, presentation-only GLB with original texture/labels/shader hooks omitted and transparent approximation for neutral EGL comparison"
+    },
+    {
+      "name": "benchmark-rack",
+      "sourceMeshInstances": 42,
+      "triangles": 102008,
+      "materialCount": 1,
+      "transparentMaterials": 0,
+      "size": [
+        0.20555999875068665,
+        0.05799999992921948,
+        0.09855999797582626
+      ],
+      "note": "Exact source geometry, presentation-only GLB with original texture/labels/shader hooks omitted and transparent approximation for neutral EGL comparison"
+    }
+  ],
+  "assets": [
+    {
+      "name": "workstation",
+      "observed": "Real curved handles, separate blue drawers and cabinet fronts, leveling feet",
+      "refinement": "Keep source geometry; apply satin steel, powdercoat and phenolic detail.",
+      "geometry_triangles": 5824,
+      "strict_parts": 32,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:lcp-genomics-photo-2",
+        "reference:vitallab-wall-bench",
+        "reference:cv-su-lab-spec"
+      ]
+    },
+    {
+      "name": "service-door",
+      "observed": "Actual fitted gasket, three hinge assemblies, lock, separate vision and frame",
+      "refinement": "Keep source; shared satin hardware and separate glass optical response.",
+      "geometry_triangles": 19896,
+      "strict_parts": 59,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "ref.flakt.dh.catalog-p9",
+        "ref.flakt.dhj.catalog-p7",
+        "ref.flakt.dhj.catalog-p6",
+        "ref.dr-hahn.tb4.guide"
+      ]
+    },
+    {
+      "name": "observation-window",
+      "observed": "Previously sharp flat profile, two actual 4 mm panes and seal",
+      "refinement": "Native edge/radius detail plus spacer/pane optical distinction.",
+      "geometry_triangles": 6136,
+      "strict_parts": 8,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "ref.flakt.crwr.catalog-p29",
+        "ref.flakt.crwr.catalog-p28"
+      ]
+    },
+    {
+      "name": "linear-light",
+      "observed": "Actual internal reflector/tubes and prismatic acrylic cover",
+      "refinement": "Keep actual geometry; subtle optical lens highlight, no added light or refraction pass.",
+      "geometry_triangles": 14244,
+      "strict_parts": 60,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "ref.signify.crg.catalog-p1",
+        "ref.signify.crg.catalog-p2",
+        "ref.signify.master-tl5-ho-54w"
+      ]
+    },
+    {
+      "name": "wall-cupboard-wcg903560",
+      "observed": "Separate tempered panes, concealed hinge pieces, pulls and shelf",
+      "refinement": "Native pane edge bevels and softened gasket, distinct coating/steel/glass finishes.",
+      "geometry_triangles": 4364,
+      "strict_parts": 19,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:machlab-wcg903560",
+        "reference:lcp-genomics-photo-2"
+      ]
+    },
+    {
+      "name": "stool-ch040",
+      "observed": "Molded PU seat, real lever/foot ring and caster assemblies",
+      "refinement": "Keep source; molded texture and polished metal material distinction.",
+      "geometry_triangles": 19696,
+      "strict_parts": 51,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:asit-ch040"
+      ]
+    },
+    {
+      "name": "medik-mk-s06a",
+      "observed": "Two folded shelves, tubular rails, individual casters and brakes",
+      "refinement": "Keep source; local-axis brushed tray and satin metal finish.",
+      "geometry_triangles": 11012,
+      "strict_parts": 65,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:medik-mk-s06a-official"
+      ]
+    },
+    {
+      "name": "metro-1836fs-54ps",
+      "observed": "Actual raised rim, adjustable post grooves and cast corners",
+      "refinement": "Keep source; local-axis brushed shelves, grounded feet and discrete hardware.",
+      "geometry_triangles": 22304,
+      "strict_parts": 44,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:metro-1836fs-54ps"
+      ]
+    },
+    {
+      "name": "titus-350rl-2410",
+      "observed": "Twelve 35-degree louver blades, frame and visible screws",
+      "refinement": "Keep geometry; matte powdercoat and dark cavity, no airflow claim.",
+      "geometry_triangles": 2924,
+      "strict_parts": 19,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:titus-350rl"
+      ]
+    },
+    {
+      "name": "kwc-fg12l-2030066009",
+      "observed": "Separate soft-close lid, formed shell, pedal and base",
+      "refinement": "Keep source; vertical brushed satin treatment and polymer base.",
+      "geometry_triangles": 6384,
+      "strict_parts": 14,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:kwc-fg12l-2030066009"
+      ]
+    },
+    {
+      "name": "akromils-39085-blue",
+      "observed": "Tapered shell, ribs, paired lid, grip returns and hinge pins",
+      "refinement": "New closed empty reference model, molded polymer texture, two supported placements.",
+      "geometry_triangles": 3248,
+      "strict_parts": 52,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:akromils-39085"
+      ]
+    },
+    {
+      "name": "belart-h18962-0006",
+      "observed": "Real continuous folded sheet, ten open scallops, lower lip",
+      "refinement": "New empty reference model, distinct brushed steel material.",
+      "geometry_triangles": 3632,
+      "strict_parts": 2,
+      "geometry_status": "strict_validated_source_candidate",
+      "optical_status": "material wiring and minimal GLES3 program linkage tested; live Three WebGL appearance/quality parity remains unverified",
+      "reference_ids": [
+        "reference:belart-h18962-0006"
+      ]
+    }
+  ],
+  "shader_proof": {
+    "path": "quality-shader-proof.json",
+    "sha256": "397e239cecc18334224ce44ab0e315301d7889fad283bbe42f2c3d6558e032cf",
+    "variants": 23,
+    "passed": 23,
+    "scope": "Exact injected code linked successfully in minimal native GLES3 shader harness. This does not prove full Three renderer compilation or live optical parity."
+  },
+  "limitations": [
+    "Neutral EGL benchmark comparison omits original bitmap labels/number texture and browser-only shader hooks.",
+    "The actual lab layout, ventilation identity, furniture installation and contents are not surveyed; no patient information.",
+    "No runtime inventory, monitoring or freezer changes; full live device FPS and close-up optical qualification pending."
+  ]
+}

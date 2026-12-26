@@ -1,0 +1,94 @@
+[
+  {
+    "material": "brushed_shelf_304",
+    "linked": true
+  },
+  {
+    "material": "satin_stainless_bin",
+    "linked": true
+  },
+  {
+    "material": "satin_stainless_tray",
+    "linked": true
+  },
+  {
+    "material": "brushed_pull",
+    "linked": true
+  },
+  {
+    "material": "brushed_stainless",
+    "linked": true
+  },
+  {
+    "material": "brushed_stainless_steel",
+    "linked": true
+  },
+  {
+    "material": "internal_aluminium_spacer",
+    "linked": true
+  },
+  {
+    "material": "satin_brushed_stainless_steel",
+    "linked": true
+  },
+  {
+    "material": "black_moulded_pu",
+    "linked": true
+  },
+  {
+    "material": "blue_caster_tread",
+    "linked": true
+  },
+  {
+    "material": "black_molded_bin_base",
+    "linked": true
+  },
+  {
+    "material": "blue_polyolefin_tote_body",
+    "linked": true
+  },
+  {
+    "material": "blue_polyolefin_tote_lid",
+    "linked": true
+  },
+  {
+    "material": "powdercoated_white_steel",
+    "linked": true
+  },
+  {
+    "material": "enamel_fasteners",
+    "linked": true
+  },
+  {
+    "material": "ral9002_polyester",
+    "linked": true
+  },
+  {
+    "material": "powder_coated_aluminium",
+    "linked": true
+  },
+  {
+    "material": "blue_powder_coated_steel",
+    "linked": true
+  },
+  {
+    "material": "light_powder_coated_steel",
+    "linked": true
+  },
+  {
+    "material": "baked_white_powder_coat",
+    "linked": true
+  },
+  {
+    "material": "dark_phenolic_worktop",
+    "linked": true
+  },
+  {
+    "material": "powdercoat_LCP_blue",
+    "linked": true
+  },
+  {
+    "material": "copper_orange_baked_coating",
+    "linked": true
+  }
+]
