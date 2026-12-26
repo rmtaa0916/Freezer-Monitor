@@ -1,0 +1,26 @@
+# KWC Professional FG12L 2030066009. Nominal 250W x 305D x 395H mm, 12L.
+# Manufacturer sheet with photograph + front and side drawing:
+# https://kwc-professional.com/assets-original/products/2030066009/data_sheets/2030066009-en_AE.pdf
+# Satin SUS410 steel nominal .4 mm sheet, soft-closing lid, black base and pedal.
+# Static closed-lid general-use bin interpretation; no waste contents, clinical classification, logo or mechanism claim.
+# Body axis is shifted +12.5mm in Y so estimated 40mm pedal projection and 15mm rear hinge are centered in the 305mm nominal envelope. Front=-Y, Z up.
+units("mm")
+# Body and lid revolved sheet sections; outer contour approximated from photo, sheet gauge nominal.
+body=pipe(122.5,122.1,339,segs=96) | move(0,12.5,181.5) | mat("satin_stainless_bin",color=(.73,.75,.76),metallic=.85,roughness=.31)
+# Thin overlapping lid with a rolled perimeter, closed in this scene.
+lid= revolve([(0,395),(119.5,395),(122.7,394),(124.4,392),(125,389),(125,355),(124.1,351),(123.7,351),(124.6,355),(124.6,389),(124,391.6),(122.3,393.6),(119.4,394.6),(0,394.6)],segs=96) | move(0,12.5,0) | mat("satin_stainless_bin",color=(.73,.75,.76),metallic=.85,roughness=.31)
+lid_reveal=pipe(123.3,122.1,3.5,segs=96) | move(0,12.5,349.25) | mat("black_molded_bin_base",color=(.045,.048,.05),metallic=0,roughness=.68)
+# Tapered anti-skid molded base, seated on floor, no hidden mechanism assertions.
+base= revolve([(0,0),(119,0),(123,2),(124,5),(124,10),(122.2,13.5),(0,13.5)],segs=96) | move(0,12.5,0) | mat("black_molded_bin_base",color=(.045,.048,.05),metallic=0,roughness=.68)
+# Dark rear soft-close hinge visible in official side drawing / photo.
+rear_hinge=box(24,14,64,at=(0,145.5,350)) | bevel(all,2.5,segs=4) | mat("black_molded_bin_base",color=(.045,.048,.05),metallic=0,roughness=.68)
+rear_hinge_cap=box(28,15,10,at=(0,145,384)) | bevel(all,2.2,segs=4) | mat("black_molded_bin_base",color=(.045,.048,.05),metallic=0,roughness=.68)
+# Lower protected pedal mount, angled metal shoe and black anti-skid tread.
+pedal_mount=extrude2d([(-112,2),(-152.5,2),(-149,20),(-111,18),(-105,11)],-36,36) | rot(90,0,90) | bevel(all,1.4,segs=3) | mat("black_molded_bin_base",color=(.045,.048,.05),metallic=0,roughness=.68)
+pedal_arm=box(55,23,10) | bevel(all,1,segs=3) | rot(-12,0,0) | move(0,-124,22.3) | mat("black_molded_bin_base",color=(.045,.048,.05),metallic=0,roughness=.68)
+pedal_shoe=box(73,40,4) | bevel(all,1.4,segs=4) | rot(-12,0,0) | move(0,-131.5,28) | mat("satin_stainless_bin",color=(.73,.75,.76),metallic=.85,roughness=.31)
+pedal_tread=box(64,34,2.2) | bevel(all,.9,segs=3) | rot(-12,0,0) | move(0,-131.5,30.55) | mat("black_non_slip_bin_tread",color=(.027,.029,.031),metallic=0,roughness=.81)
+pedal_rib0=box(58,1.6,1) | bevel(all,.35,segs=2) | rot(-12,0,0) | move(0,-144,34.2) | mat("black_non_slip_bin_tread",color=(.027,.029,.031),metallic=0,roughness=.81)
+pedal_rib1=box(58,1.6,1) | bevel(all,.35,segs=2) | rot(-12,0,0) | move(0,-137,32.7) | mat("black_non_slip_bin_tread",color=(.027,.029,.031),metallic=0,roughness=.81)
+pedal_rib2=box(58,1.6,1) | bevel(all,.35,segs=2) | rot(-12,0,0) | move(0,-130,31.2) | mat("black_non_slip_bin_tread",color=(.027,.029,.031),metallic=0,roughness=.81)
+pedal_rib3=box(58,1.6,1) | bevel(all,.35,segs=2) | rot(-12,0,0) | move(0,-123,29.7) | mat("black_non_slip_bin_tread",color=(.027,.029,.031),metallic=0,roughness=.81)

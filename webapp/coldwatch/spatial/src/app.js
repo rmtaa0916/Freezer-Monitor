@@ -370,7 +370,7 @@ function createLabEnvironment(){
  ground(-2.12,-.98,27,.24);ground(0,0,25,.12);ground(1.30,1.13,15,.14);
  const finishTexture=new THREE.CanvasTexture(finish);finishTexture.colorSpace=THREE.SRGBColorSpace;finishTexture.anisotropy=2;floor.map=finishTexture;
  let furnitureGrounded=false;
- room.userData.applyFurnitureGrounding=group=>{if(furnitureGrounded)return;for(const [name,f] of Object.entries(FURNITURE_LAYOUT))if(f.ground&&group.getObjectByName(name))ground(f.position[0],f.position[2],f.ground.radius,f.ground.strength);furnitureGrounded=true;finishTexture.needsUpdate=true};
+ room.userData.applyFurnitureGrounding=group=>{if(furnitureGrounded)return;for(const [name,f] of Object.entries(FURNITURE_LAYOUT))if(f.ground&&group.getObjectByName(name)){for(const [x,z] of f.ground.contacts||[[f.position[0],f.position[2]]])ground(x,z,f.ground.radius,f.ground.strength)}furnitureGrounded=true;finishTexture.needsUpdate=true};
  add('reference-matched pale speckled laboratory floor',new THREE.PlaneGeometry(7,6.05),floor,[0,.055,1.575],[-Math.PI/2,0,0]);
  // Fine, static material cues instead of reflection probes or extra lighting passes.
  const gradientMap=(stops,w=128,h=128,grain=false)=>{

@@ -106,7 +106,7 @@
         0.055,
         -0.2
       ],
-      "source": "ASIT CH040 option B black grooved 320 mm PU seat, 400 mm stainless footring and 440\u2013570 mm adjustable height; chosen 510 mm pose. Five-spoke metal base and black caster geometry interpreted from option B product photo; overall base span approximate.",
+      "source": "ASIT CH040 option B black grooved 320 mm PU seat, 400 mm stainless footring and 440–570 mm adjustable height; chosen 510 mm pose. Five-spoke metal base and black caster geometry interpreted from option B product photo; overall base span approximate.",
       "reference_ids": [
         "reference:asit-ch040"
       ],
@@ -222,7 +222,7 @@
         0.1
       ],
       "rotationY": 0,
-      "source": "Official MEDIK MK-S06A 600\u00d7400\u00d7800 mm, two stainless shelves, three-sided rails, four 75mm casters and two brakes. Front and 3/4 photo inspected; minor dimensions estimated. Illustrative addition.",
+      "source": "Official MEDIK MK-S06A 600×400×800 mm, two stainless shelves, three-sided rails, four 75mm casters and two brakes. Front and 3/4 photo inspected; minor dimensions estimated. Illustrative addition.",
       "reference_ids": [
         "reference:medik-mk-s06a-official"
       ],
@@ -264,6 +264,163 @@
         0.2999999672,
         0.8000000119,
         0.200000003
+      ],
+      "placement_scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "name": "metro-1836fs-54ps",
+      "integrate": true,
+      "position": [
+        -3.2,
+        0.055,
+        1.66
+      ],
+      "rotationY": 1.5707963267948966,
+      "source": "Metro Super Erecta four 1836FS flat 18-gauge Type 304 shelves, four 54PS stationary posts: 914×457×1385mm; 3.2mm raised perimeter, cast epoxy corners, 25mm grooves and leveling bolts. Exact catalog pp74–75 photographed. Selected shelf heights and minor geometry interpreted. Illustrative only.",
+      "reference_ids": [
+        "reference:metro-1836fs-54ps"
+      ],
+      "reference_dimension_m": [
+        0.914,
+        1.385,
+        0.457
+      ],
+      "size_m": [
+        0.9139999747276306,
+        1.3849999904632568,
+        0.4569999873638153
+      ],
+      "native_source": "metro-1836fs-54ps-v1.sculta",
+      "source_sha256": "33fc2b2f262952840e07b0d4eee91c24e61326f1fa7e763ede8705e06141b061",
+      "sculta_glb_sha256": "306f48418ee38bd48ae46c2da7eb8ce46175e0b952ff773657b8ae551beefac4",
+      "glb": "metro-1836fs-54ps-v1.glb",
+      "triangles": 22304,
+      "vertices": 22088,
+      "parts": 44,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 4,
+      "material_names": [
+        "polished_post_304",
+        "brushed_shelf_304",
+        "post_cap_polymer",
+        "epoxy_cast_corner"
+      ],
+      "bounds_min_m": [
+        -0.4569999873638153,
+        0,
+        -0.22849999368190765
+      ],
+      "bounds_max_m": [
+        0.4569999873638153,
+        1.3849999904632568,
+        0.22849999368190765
+      ],
+      "placement_scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "name": "titus-350rl-2410",
+      "integrate": true,
+      "position": [
+        0.1,
+        2.55,
+        -1.449
+      ],
+      "rotationY": 0,
+      "source": "Titus 350RL steel return-air grille, 24×10in nominal, 654.05×298.45mm face; 35° louvers, 19.05mm pitch, white steel and inset fasteners. Visual depth 22.2mm, dark closed cavity is illustrative; no simulated HVAC or actual airflow claim.",
+      "reference_ids": [
+        "reference:titus-350rl"
+      ],
+      "reference_dimension_m": [
+        0.65405,
+        0.29845,
+        0.0222
+      ],
+      "size_m": [
+        0.6540499925613403,
+        0.2984499931335449,
+        0.022199999541044235
+      ],
+      "native_source": "titus-350rl-2410.sculta",
+      "source_sha256": "cc8c5932cc2d876359da6f000baa47487767f46544db82a4659d9813bb292c99",
+      "sculta_glb_sha256": "05a467d8a28617daba8821a39d4fd7420cccafb943cd3ac19dbed7ad56b927c2",
+      "glb": "titus-350rl-2410.glb",
+      "triangles": 2924,
+      "vertices": 3096,
+      "parts": 19,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 3,
+      "material_names": [
+        "powdercoated_white_steel",
+        "illustrative_dark_duct_recess",
+        "enamel_fasteners"
+      ],
+      "bounds_min_m": [
+        -0.32702499628067017,
+        -0.14922499656677246,
+        0
+      ],
+      "bounds_max_m": [
+        0.32702499628067017,
+        0.14922499656677246,
+        0.022199999541044235
+      ],
+      "placement_scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "name": "kwc-fg12l-2030066009",
+      "integrate": true,
+      "position": [
+        -3.05,
+        0.055,
+        -0.78
+      ],
+      "rotationY": 0,
+      "source": "KWC Professional FG12L article 2030066009 sanitary pedal bin; 250×305×395mm, satin SUS410 stainless, overlapping soft-close lid, black base/pedal. Manufacturer dimension drawing and photo, closed neutral pose; not clinical-waste equipment certification or actual inventory.",
+      "reference_ids": [
+        "reference:kwc-fg12l-2030066009"
+      ],
+      "reference_dimension_m": [
+        0.25,
+        0.395,
+        0.305
+      ],
+      "size_m": [
+        0.25,
+        0.39500001072883606,
+        0.3047327846288681
+      ],
+      "native_source": "kwc-fg12l-2030066009-v1.sculta",
+      "source_sha256": "76b953ff1ba193367e2469d6536b8136a603c9cc5fad562d268a8d93784e779d",
+      "sculta_glb_sha256": "40d77d78ab04a92dd9ea33c74a39ec8e47a85fd1269cff5b0152b431ee41a859",
+      "glb": "kwc-fg12l-2030066009-v1.glb",
+      "triangles": 6384,
+      "vertices": 4838,
+      "parts": 14,
+      "sculta_version": "0.4.7",
+      "strict": true,
+      "all_watertight": true,
+      "warnings": [],
+      "material_batches": 3,
+      "material_names": [
+        "black_molded_bin_base",
+        "satin_stainless_bin",
+        "black_non_slip_bin_tread"
+      ],
+      "bounds_min_m": [
+        -0.125,
+        0,
+        -0.1525000035762787
+      ],
+      "bounds_max_m": [
+        0.125,
+        0.39500001072883606,
+        0.15223278105258942
       ],
       "placement_scope": "Illustrative only; no assertion of installed LCP equipment"
     }

@@ -186,7 +186,7 @@
     {
       "id": "verified:room-browser-cloud-158",
       "type": "verification",
-      "label": "Desktop 1440\u00d71000 and mobile 390\u00d7844 software WebGL browser preview passed",
+      "label": "Desktop 1440×1000 and mobile 390×844 software WebGL browser preview passed",
       "status": "pass",
       "path": "room-assets/browser-preview-proof.json"
     },
@@ -315,7 +315,7 @@
       "evidence_class": "actual-site-photograph",
       "source_url": "withheld; owner-private source not redistributed",
       "limitation": "Surface material and seam spacing not measured",
-      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2\u20132.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
+      "nonidentifying_patch_summary": "Three clean floor crops: high-frequency luminance residual SD approximately 2.2–2.6/255 (photo lighting and compression affect result); not an albedo/roughness measurement."
     },
     {
       "id": "asset:room-floor-finish",
@@ -327,7 +327,7 @@
       "clearcoatRoughness": 0.16,
       "metalness": 0,
       "source": "src/model/room-floor-finish.mjs",
-      "status": "Candidate only: shared mipmapped 256\u00b2 microrelief/roughness texture; existing seam and broad grounding preserved",
+      "status": "Candidate only: shared mipmapped 256² microrelief/roughness texture; existing seam and broad grounding preserved",
       "limitations": "Optical material parameters and grain scale illustrative, not inferred measurements; no raw private image in repository"
     },
     {
@@ -924,7 +924,7 @@
       },
       "boolean_approximate": false,
       "warning_count": 0,
-      "fit": "nominal 1200\u00d7750\u00d7850 unchanged",
+      "fit": "nominal 1200×750×850 unchanged",
       "opticalComparison": {
         "referenceRGB": [
           193,
@@ -1017,6 +1017,66 @@
       "label": "Shared low-resolution environment for new chrome and stainless steel",
       "source": "src/model/room-metal-environment.mjs",
       "scope": "Analytical neutral studio reflectance, not site panorama; one static prefilter; room glass alpha approximation avoids transmission pass."
+    },
+    {
+      "id": "integration:secondary-furnishings-20261226",
+      "type": "integration",
+      "label": "Metro shelf, Titus return grille and KWC sanitary bin integrated",
+      "scope": "Illustrative only; model validity does not establish installed room inventory",
+      "triangles_added": 31612,
+      "material_batches_added": 10
+    },
+    {
+      "id": "reference:metro-1836fs-54ps",
+      "type": "manufacturer-reference",
+      "label": "Metro 1836FS shelves with 54PS stainless stationary posts",
+      "source": "https://metro.com/content/catalog/2022%20HC%20Catalog%20DIGITAL.pdf#page=74",
+      "details": "Catalog pp74–75, photograph and exact 914×457mm shelf and 1385mm stationary post, 3.2mm rim, Type 304/black epoxy-coated collars; model minor dimensions interpreted."
+    },
+    {
+      "id": "implementation:metro-1836fs-54ps:sculta-native-v1",
+      "type": "3d-implementation",
+      "label": "metro-1836fs-54ps native Sculta strict model",
+      "source": "optional-reference-assets/metro-1836fs-54ps-v1.sculta",
+      "glb_sha256": "306f48418ee38bd48ae46c2da7eb8ce46175e0b952ff773657b8ae551beefac4",
+      "triangles": 22304,
+      "components": 44,
+      "scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "id": "reference:titus-350rl",
+      "type": "manufacturer-reference",
+      "label": "Titus 350RL return grille",
+      "source": "https://www.titus-hvac.com/Products/Grilles/350RL",
+      "catalog": "https://www.titus-hvac.com/file/1023/350Rprod_300_350_2017.pdf",
+      "drawing": "https://www.titus-hvac.com/file/1480/350R-SUB.pdf"
+    },
+    {
+      "id": "implementation:titus-350rl-2410:sculta-native-v1",
+      "type": "3d-implementation",
+      "label": "titus-350rl-2410 native Sculta strict model",
+      "source": "optional-reference-assets/titus-350rl-2410.sculta",
+      "glb_sha256": "05a467d8a28617daba8821a39d4fd7420cccafb943cd3ac19dbed7ad56b927c2",
+      "triangles": 2924,
+      "components": 19,
+      "scope": "Illustrative only; no assertion of installed LCP equipment"
+    },
+    {
+      "id": "reference:kwc-fg12l-2030066009",
+      "type": "manufacturer-reference",
+      "label": "KWC Professional FG12L 12L pedal bin, article 2030066009",
+      "source": "https://kwc-professional.com/assets-original/products/2030066009/data_sheets/2030066009-en_AE.pdf",
+      "details": "Manufacturer photo and dimensions; general/sanitary neutral closed bin. No waste classification, contents or installed inventory asserted."
+    },
+    {
+      "id": "implementation:kwc-fg12l-2030066009:sculta-native-v1",
+      "type": "3d-implementation",
+      "label": "kwc-fg12l-2030066009 native Sculta strict model",
+      "source": "optional-reference-assets/kwc-fg12l-2030066009-v1.sculta",
+      "glb_sha256": "40d77d78ab04a92dd9ea33c74a39ec8e47a85fd1269cff5b0152b431ee41a859",
+      "triangles": 6384,
+      "components": 14,
+      "scope": "Illustrative only; no assertion of installed LCP equipment"
     }
   ],
   "links": [
@@ -1804,6 +1864,91 @@
       "source": "implementation:furniture-neutral-metal-optics",
       "target": "workflow:labware-calibrated-optics",
       "relation": "reuses material-specific reflection and calibrated roughness approach"
+    },
+    {
+      "source": "implementation:metro-1836fs-54ps:sculta-native-v1",
+      "target": "reference:metro-1836fs-54ps",
+      "relation": "derives dimensions and observed construction"
+    },
+    {
+      "source": "implementation:metro-1836fs-54ps:sculta-native-v1",
+      "target": "workflow:sculta-strict",
+      "relation": "strict validation"
+    },
+    {
+      "source": "implementation:metro-1836fs-54ps:sculta-native-v1",
+      "target": "constraint:mobile",
+      "relation": "batched static materials"
+    },
+    {
+      "source": "implementation:metro-1836fs-54ps:sculta-native-v1",
+      "target": "gap:actual-room-photos",
+      "relation": "illustrative placement"
+    },
+    {
+      "source": "integration:secondary-furnishings-20261226",
+      "target": "implementation:metro-1836fs-54ps:sculta-native-v1",
+      "relation": "integrates"
+    },
+    {
+      "source": "implementation:titus-350rl-2410:sculta-native-v1",
+      "target": "reference:titus-350rl",
+      "relation": "derives dimensions and observed construction"
+    },
+    {
+      "source": "implementation:titus-350rl-2410:sculta-native-v1",
+      "target": "workflow:sculta-strict",
+      "relation": "strict validation"
+    },
+    {
+      "source": "implementation:titus-350rl-2410:sculta-native-v1",
+      "target": "constraint:mobile",
+      "relation": "batched static materials"
+    },
+    {
+      "source": "implementation:titus-350rl-2410:sculta-native-v1",
+      "target": "gap:actual-room-photos",
+      "relation": "illustrative placement"
+    },
+    {
+      "source": "integration:secondary-furnishings-20261226",
+      "target": "implementation:titus-350rl-2410:sculta-native-v1",
+      "relation": "integrates"
+    },
+    {
+      "source": "implementation:kwc-fg12l-2030066009:sculta-native-v1",
+      "target": "reference:kwc-fg12l-2030066009",
+      "relation": "derives dimensions and observed construction"
+    },
+    {
+      "source": "implementation:kwc-fg12l-2030066009:sculta-native-v1",
+      "target": "workflow:sculta-strict",
+      "relation": "strict validation"
+    },
+    {
+      "source": "implementation:kwc-fg12l-2030066009:sculta-native-v1",
+      "target": "constraint:mobile",
+      "relation": "batched static materials"
+    },
+    {
+      "source": "implementation:kwc-fg12l-2030066009:sculta-native-v1",
+      "target": "gap:actual-room-photos",
+      "relation": "illustrative placement"
+    },
+    {
+      "source": "integration:secondary-furnishings-20261226",
+      "target": "implementation:kwc-fg12l-2030066009:sculta-native-v1",
+      "relation": "integrates"
+    },
+    {
+      "source": "integration:secondary-furnishings-20261226",
+      "target": "integration:manufacturer-furniture-expansion-20261226",
+      "relation": "preserves previously verified room geometry"
+    },
+    {
+      "source": "integration:secondary-furnishings-20261226",
+      "target": "implementation:furniture-neutral-metal-optics",
+      "relation": "reuses shared static optics"
     }
   ]
 }

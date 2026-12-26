@@ -1,0 +1,26 @@
+# Titus 350RL, 24 x 10 inch nominal duct, Border Type 1 white, without optional damper.
+# Original visual reconstruction; manufacturer catalog and dimensional submittal.
+# Z-up; forward -Y; room GLTF +Z; rear surface at Y=0; origin centered.
+# Shallow dark surrogate duct recess is for rendering only, not actual HVAC construction.
+units("mm")
+frame = box(654.05,3.0,298.45,at=(0,-19.5,0)) | cut(box(590.55,8,234.95,at=(0,-19.5,0))) | bevel(all,.55,segs=2) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+inner_return = box(603.25,16,247.65,at=(0,-9,0)) | cut(box(590.55,19,234.95,at=(0,-9,0))) | bevel(all,.35,segs=2) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+cavity = box(590.35,1.5,234.75,at=(0,-.75,0)) | mat("illustrative_dark_duct_recess",color=(.075,.085,.095),metallic=.02,roughness=.91)
+# Twelve horizontal blades at exact 19.05 mm centers. Blade depth and gauge reconstructed from drawing.
+blade_01 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,-104.775) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_02 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,-85.725) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_03 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,-66.675) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_04 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,-47.625) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_05 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,-28.575) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_06 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,-9.525) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_07 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,9.525) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_08 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,28.575) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_09 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,47.625) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_10 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,66.675) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_11 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,85.725) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+blade_12 = box(590.35,17.5,1.1) | bevel(all,.20,segs=2) | rot(35,0,0) | move(0,-10.6,104.775) | mat("powdercoated_white_steel",color=(.90,.91,.89),metallic=.12,roughness=.43)
+# Four countersunk white screw heads, with recessed screwdriver cross slots.
+fastener_1 = cyl(3.4,1.8,segs=32,axis=y) | cut(box(4.8,1.0,1.0,at=(0,-.85,0))) | cut(box(1.0,1.0,4.8,at=(0,-.85,0))) | move(-311,-21.3,-131) | mat("enamel_fasteners",color=(.82,.83,.81),metallic=.32,roughness=.4)
+fastener_2 = cyl(3.4,1.8,segs=32,axis=y) | cut(box(4.8,1.0,1.0,at=(0,-.85,0))) | cut(box(1.0,1.0,4.8,at=(0,-.85,0))) | move(311,-21.3,-131) | mat("enamel_fasteners",color=(.82,.83,.81),metallic=.32,roughness=.4)
+fastener_3 = cyl(3.4,1.8,segs=32,axis=y) | cut(box(4.8,1.0,1.0,at=(0,-.85,0))) | cut(box(1.0,1.0,4.8,at=(0,-.85,0))) | move(-311,-21.3,131) | mat("enamel_fasteners",color=(.82,.83,.81),metallic=.32,roughness=.4)
+fastener_4 = cyl(3.4,1.8,segs=32,axis=y) | cut(box(4.8,1.0,1.0,at=(0,-.85,0))) | cut(box(1.0,1.0,4.8,at=(0,-.85,0))) | move(311,-21.3,131) | mat("enamel_fasteners",color=(.82,.83,.81),metallic=.32,roughness=.4)
