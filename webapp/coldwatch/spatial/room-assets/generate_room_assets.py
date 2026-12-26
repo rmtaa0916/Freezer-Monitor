@@ -75,6 +75,7 @@ def bar_handle(name,x,y,z,width,height=.035):
     sp=c.splines.new('POLY');sp.points.add(len(pts)-1)
     for p,co in zip(sp.points,pts): p.co=(*bv(co),1.0)
     ob=bpy.data.objects.new(name,c);bpy.context.collection.objects.link(ob)
+    bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active=ob;ob.select_set(True)
     bpy.ops.object.convert(target='MESH');ob=bpy.context.object;finish(ob,name,"steel")
     for f in ob.data.polygons:f.use_smooth=True
