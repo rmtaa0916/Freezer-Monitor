@@ -447,6 +447,7 @@ function queueDetailedRoom(room){
  prepareRoomAssets({room,renderer:requestRenderer,camera,scene:requestScene,canRun}).then(result=>{
   if(!canRun()){disposeRoomAssets(result.group);return}
   room.add(result.group);result.targets.forEach(o=>o.visible=false);
+  requestRenderer.shadowMap.needsUpdate=requestRenderer.shadowMap.enabled;
   root.dataset.roomAssets='ready';root.dataset.roomAssetCount=String(result.names.length);
   invalidate();
  }).catch(error=>{root.dataset.roomAssets='fallback';console.warn('Detailed room assets unavailable',error?.message||'Error')});

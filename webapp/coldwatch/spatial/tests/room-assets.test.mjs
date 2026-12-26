@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { ROOM_ASSETS } from '../src/model/room-assets-data.js';
 import { prepareRoomAssets,disposeRoomAssets } from '../src/model/room-assets.mjs';
+import { ARCHITECTURE_TARGETS,roomPlan,MANUFACTURER_LAYOUT } from '../src/model/room-layout.mjs';
 function fixture(){
  const scene=new T.Scene(),room=new T.Group();scene.add(room);
  for(const a of ROOM_ASSETS)for(const n of a.replace)for(let i=0;i<(a.positions?.length||1);i++){const o=new T.Object3D();o.name=n;room.add(o)}
+ for(const n of ARCHITECTURE_TARGETS){const o=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial());o.name=n;room.add(o)}
  const plaque=new T.Object3D();plaque.name='LCP plaque';room.add(plaque);
  const camera=new T.PerspectiveCamera();
  let compileCount=0;const renderer={shadowMap:{enabled:false},compileAsync:async(g,c,s)=>{assert.equal(s,scene);assert.equal(c,camera);assert.equal(g.children.length,6);compileCount++}};
@@ -13,10 +15,11 @@ function fixture(){
 }
 test('four reference-backed assets and five placements load without hiding originals before commit',async()=>{
  const f=fixture();const prepared=await prepareRoomAssets({...f,canRun:()=>true});
- assert.equal(prepared.names.length,4);assert.equal(prepared.group.children.length,6);assert.equal(prepared.targets.length,23);assert.equal(f.compiled(),1);
+ assert.equal(prepared.names.length,4);assert.equal(prepared.group.children.length,6);assert.equal(prepared.targets.length,26);assert.equal(f.compiled(),1);
  assert(prepared.targets.every(o=>o.visible));assert(!prepared.targets.includes(f.plaque));assert.equal(prepared.group.parent,null);
  let triangles=0,calls=0;prepared.group.traverse(o=>{if(o.isMesh){calls++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3}});
- assert(triangles>=10000 && triangles<20000);assert(calls<=45);
+ assert(triangles>=52892 && triangles<53500);assert(calls<=45);
+ const plan=roomPlan();assert.deepEqual(plan.door,{x:[1.35,2.37],y:[.055,2.218]});assert.deepEqual(plan.window,{z:[-.52,.98],y:[1.26,2.26]});assert.equal(MANUFACTURER_LAYOUT.workstation.size[2],.75);assert.equal(plan.ceiling.length,5);
  f.room.add(prepared.group);prepared.targets.forEach(o=>o.visible=false);
  assert(f.plaque.visible);assert(prepared.targets.every(o=>!o.visible));disposeRoomAssets(prepared.group);
 });

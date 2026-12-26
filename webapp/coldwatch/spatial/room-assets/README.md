@@ -1,16 +1,19 @@
-# Coldwatch 3D spatial room assets — experimental reference-led revision
+# Catalog-sized room candidate
 
-Base: stocked-room branch `836895a76e2b95890ac74fe07fb0e91cd8551a09`. The user requested actual online references, not invented objects. See [REFERENCE_LEDGER.md](REFERENCE_LEDGER.md): published LCP lab photos, real analogous freezer room installations and identified manufacturer product drawings. Actual Coldwatch freezer room dimensions/installed hardware remain unverified. Preserve freezer, camera, LCP plaque, stocked Shelf 2 and monitoring backend.
+This candidate integrates four direct native Sculta 0.4.7 manufacturer-reference alternatives into the prior illustrative Coldwatch room. Nominal manufacturer sizes are retained: DAHLIA 1200×750×850, DHJ construction 1020×2163/60 frame, CRWR 1500×1000×60, CRG24 1219.2×609.6×114.3 mm. It is an illustrative placement proposal, not a measured as-built design. See validation-manifest.json and reference-graph.json for exact source provenance and component metrics. Reversible source-only experiment; no production deployment.
+
+## Fit and placement
+
+- DAHLIA deeper by 150 mm than prior cabinet placeholder; center at (-2.12, .055, -.98), nominal extents x [-2.72,-1.52], z [-1.355,-.605] stay in the illustrative boundary, clear of central freezer and side wall. Existing backsplash and LCP plaque retained.
+- DHJ cutout in rear wall x [1.35,2.37], y [.055,2.218]. It exceeds old placeholder dimensions but fits between original side wall and rail. Rear skirting interrupted at actual door opening. No threshold and no invented adjacent interior.
+- CRWR cutout in side return z [-.52,.98], y [1.26,2.26]. Single 1500mm transparent pane product replaces arbitrary 1880mm double-panel placeholder; no artificial stretching or fabricated mullion.
+- CRG24 two positions x -2.45,1.65, z -.72. Ceiling panel y 3.0105, nominal 568.325 mm housing cutouts. Face flange overlaps cutout. Housing top remains below illustrative wall top.
+- Existing freezer, camera rig, LCP plaque, stock 17 boxes/1,139 mapped slots and PAXgene rack data, interactions, monitoring, OCR, capture, alert thresholds untouched. Static room lights do not add dynamic light sources or camera views.
+
+## Validation
+Node actual GLTFLoader decoded four exact SHA-pinned GLBs; 5 placements, 26 original named fallbacks visible until complete model commit, 45 material-group/architectural meshes, geometry unchanged in stock/equipment modules. Vite 33 modules and JS syntax succeeded; actual device WebGL performance and physical room dimensions not established. Single app.js change asks renderer to refresh static shadow map after room commit. Three.js runtime optical finish draws on existing labware roughness/mipmapped grain approach; clear-glass appearance is bounded alpha approximation, not ray-traced refraction or photographed neighboring room. No new browser interaction or production authority.
+
+The separately generated contextual EGL illustration renders actual existing camera/room/Sculta freezer geometry with fitted catalog assets; partial bitmap textures are omitted or reconstructed from existing source only, so it is not a live dashboard screenshot or proof of stock interaction. The HTML packaged in the preview uses full original source textures and inventory code; production webapp not overwritten.
 
 ## Rebuild
-Use Blender 4.3.2 in a dedicated empty output directory:
-```
-blender -b --factory-startup --python generate_room_assets.py -- /owner-selected/output-directory
-```
-Each model produces an editable BLEND, independent Z-up OBJ components, strict Sculta assembly, a batched Y-up Blender GLB, and validation measurements. Run Sculta 0.4.7 in each generated asset directory with `sculta eval --strict --scene --out <name>-sculta.glb --render <name>-sculta.png <name>.sculta`. For WASM use the documented rooted MCP interface. The runtime uses compressed Blender GLB output to retain original PBR/emission materials; Sculta verifies each separate manufactured component. No added dynamic lights or network assets.
-
-## Evidence
-Four reference-led models, 88 strictly validated Sculta components, five room placements. The unsupported generic outlet/raceway was removed from the revised room. The exact metrics and hashes are in [validation-manifest.json](validation-manifest.json); strict component evidence is in [sculta-strict-proof.json](sculta-strict-proof.json); the [reference graph](reference-graph.json) retains source provenance and provisional dimensions. Two room loader tests, twelve existing tests and Vite build passed. Desktop and mobile-shaped cloud Chromium rendered the four new assets, original freezer/camera and stocked counts intact. Physical tablet GPU timing and production rendering are unverified. Existing fallback geometry stays visible until the detailed replacement is completely loaded and precompiled.
-
-## Current direct-Sculta candidate
-The preceding Blender rebuild is historical. Current files are in `sculta-native-room/`, generated by Sculta 0.4.7 without Blender or imported meshes. For each of workstation, service-door, observation-window, linear-light, use `sculta eval --strict --scene --pivot origin --out <name>.glb --render <name>-quad.png --view quad --size 1536 <name>.sculta`. The app data embeds compressed GLBs; the static Three.js loader batches compatible material meshes without decimation. Current validation-manifest and reference graph describe this candidate; prior browser-preview/strict proof files refer to the previous revision. No production or actual physical tablet test was performed for this candidate.
+Use existing dependency lockfile and `npm run build` in a separate candidate copy; package-build emits demo HTML and Apps Script candidate. This branch commits source/manifest only, not deployment HTML or public reference captures. Sculta geometry sources under sculta-native-room-alternatives. Previous browser-preview-proof and legacy generator are historical, not proof of this candidate. 

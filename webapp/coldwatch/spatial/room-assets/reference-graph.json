@@ -807,6 +807,85 @@
         "minor construction proportions derived, not measured; no exact LCP identity",
         "independent candidate; not installed or deployed"
       ]
+    },
+    {
+      "id": "integration:catalog-sized-illustrative-room-20261226",
+      "type": "scene-integration",
+      "label": "Nominal manufacturer alternatives fitted to illustrative room only",
+      "status": "compile and GLTF load pass; actual physical fit and live WebGL unverified",
+      "room_bounds_m": [
+        7,
+        3.1,
+        6.05
+      ],
+      "positions": [
+        {
+          "name": "workstation",
+          "position": [
+            -2.12,
+            0.055,
+            -0.98
+          ],
+          "size_m": [
+            1.2,
+            0.85,
+            0.75
+          ]
+        },
+        {
+          "name": "service-door",
+          "position": [
+            1.86,
+            0.055,
+            -1.45
+          ],
+          "size_m": [
+            1.02,
+            2.163,
+            0.155
+          ]
+        },
+        {
+          "name": "observation-window",
+          "position": [
+            -3.5,
+            1.76,
+            0.23
+          ],
+          "size_m": [
+            1.5,
+            1,
+            0.06
+          ]
+        },
+        {
+          "name": "linear-light",
+          "positions": [
+            [
+              -2.45,
+              3.06465,
+              -0.72
+            ],
+            [
+              1.65,
+              3.06465,
+              -0.72
+            ]
+          ],
+          "size_m": [
+            1.2192,
+            0.1143,
+            0.6096
+          ]
+        }
+      ],
+      "validation": {
+        "source": "33 modules Vite build and Node GLTF parse, signed exact GLB digests, not live WebGL",
+        "offlineHtmlBytes": 1697706,
+        "offlineHtmlSha256": "e82243d5cde74dbfbe168481a1df13b9cc9873041eb27b6428c252e874d28fca",
+        "preservation": "freezer, camera, plaque, stock/inventory code unchanged; one-line app shadow refresh",
+        "renderContext": "bounded EGL geometry proof, prior bitmap textures not fully captured, no clinical/live data"
+      }
     }
   ],
   "links": [
@@ -1449,6 +1528,36 @@
       "source": "implementation:signify-crg24-454ho:sculta-native-v5",
       "target": "verification:sculta-egl-inspection-20261226",
       "relation": "rendered direct GLB with measured scale"
+    },
+    {
+      "source": "integration:catalog-sized-illustrative-room-20261226",
+      "target": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "relation": "uses exact nominal model without scaling"
+    },
+    {
+      "source": "integration:catalog-sized-illustrative-room-20261226",
+      "target": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "relation": "uses exact nominal model without scaling"
+    },
+    {
+      "source": "integration:catalog-sized-illustrative-room-20261226",
+      "target": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "relation": "uses exact nominal model without scaling"
+    },
+    {
+      "source": "integration:catalog-sized-illustrative-room-20261226",
+      "target": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "relation": "uses exact nominal model without scaling"
+    },
+    {
+      "source": "integration:catalog-sized-illustrative-room-20261226",
+      "target": "scene:stocked-836895a",
+      "relation": "preserves existing stock equipment and monitoring code"
+    },
+    {
+      "source": "integration:catalog-sized-illustrative-room-20261226",
+      "target": "verification:sculta-egl-inspection-20261226",
+      "relation": "bounded contextual rendering method"
     }
   ]
 }
