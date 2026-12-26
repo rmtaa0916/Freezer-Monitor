@@ -613,16 +613,199 @@
       "position": "unassigned; exact nominal product dimensions",
       "source": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba.sculta",
       "glb": "sculta-native-room-alternatives/dahlia-w-dhs-1200-ba.glb",
-      "sha256": "cc306b7204c2962676a83f5bb835d33d8847bd2b34fc99b71227c04003a8282f",
+      "sha256": "47d00eab5a40270330e1b4045fbf5a96f24bc58b4765ee6394f96b36a3a41870",
       "strict_pass": true,
       "components": 23,
       "triangles": 4292,
       "limitations": [
-        "additional 150 mm depth versus current illustrative 600 mm",
-        "minor geometry inferred from brochure proportions",
-        "rear/underside not directly verified",
-        "not installed LCP identity",
-        "not integrated or deployed"
+        "minor construction proportions derived, not measured; no exact LCP identity",
+        "independent candidate; not installed or deployed"
+      ],
+      "previous_sha256": "cc306b7204c2962676a83f5bb835d33d8847bd2b34fc99b71227c04003a8282f",
+      "nominal_dimensions_mm": {
+        "width": 1200,
+        "height": 850,
+        "depth": 750
+      },
+      "boolean_approximate": false,
+      "warning_count": 0,
+      "fit": "depth +150 mm versus illustrative 600 mm; not integrated"
+    },
+    {
+      "id": "ref.flakt.dhj.catalog-p7",
+      "type": "manufacturer-reference",
+      "source": "https://climatech-eng.com/wp-content/uploads/2024/03/Clean-rooms-doors-and-windows-technical-data.pdf#page=7",
+      "coverage": [
+        "right version",
+        "window 900 high, 1020 below window",
+        "front/side/section description",
+        "drop seal"
+      ],
+      "limitations": [
+        "visual screenshot unavailable; connector retrieved drawing description/text"
+      ]
+    },
+    {
+      "id": "ref.flakt.dhj.catalog-p6",
+      "type": "manufacturer-reference",
+      "source": "https://climatech-eng.com/wp-content/uploads/2024/03/Clean-rooms-doors-and-windows-technical-data.pdf#page=6",
+      "coverage": [
+        "60 mm sandwich leaf",
+        "0.75 mm facings",
+        "two 4 mm glass",
+        "3 Dr Hahn TB4 hinges",
+        "stainless fittings",
+        "EPDM"
+      ],
+      "limitations": [
+        "component placement minor dims not fully specified"
+      ]
+    },
+    {
+      "id": "ref.flakt.crwr.catalog-p28",
+      "type": "manufacturer-reference",
+      "source": "https://climatech-eng.com/wp-content/uploads/2024/03/Clean-rooms-doors-and-windows-technical-data.pdf#page=28",
+      "coverage": [
+        "4mm double glazing",
+        "60 mm thickness",
+        "1500x1000 allowed",
+        "white silicone"
+      ],
+      "limitations": [
+        "unmeasured LCP opening"
+      ]
+    },
+    {
+      "id": "ref.signify.crg.catalog-p1",
+      "type": "manufacturer-reference",
+      "source": "https://www.assets.signify.com/is/content/PhilipsLighting/64573e6b9b534f478dd9a87f011c66a6#page=1",
+      "coverage": [
+        "manufacturer product photo",
+        "order example CRG24-454HO-UNV-A-2/2-EB",
+        "four T5 HO lamp variant"
+      ],
+      "limitations": [
+        "fixture photo shows general family; internal section from p2"
+      ]
+    },
+    {
+      "id": "ref.signify.master-tl5-ho-54w",
+      "type": "manufacturer-reference",
+      "source": "https://www.signify.com/api/assets/v1/file/Signify/content/LP_CF_TL5HO8_EU.en_AA.PROF.CF/MASTER_TL5_High_Output.pdf#page=2",
+      "coverage": [
+        "54W HO lamp dimensional leaflet",
+        "1149 mm length and 17 mm diameter"
+      ],
+      "limitations": [
+        "not confirmation of LCP lamp or exact supplied bulb"
+      ]
+    },
+    {
+      "id": "ref.dr-hahn.tb4.guide",
+      "type": "manufacturer-reference",
+      "source": "https://www.dr-hahn.eu/fileadmin/user_upload/GB_Band-Leitfaden_TB4_Jan2023.pdf#page=1",
+      "coverage": [
+        "hinge family geometry and variants"
+      ],
+      "limitations": [
+        "exact door hinge-specific blade dimensions not established"
+      ]
+    },
+    {
+      "id": "workflow:labware-calibrated-optics",
+      "type": "workflow",
+      "source": "https://github.com/rmtaa0916/labware-3d-viewer-v28/blob/38fa5b283ee40b8bd4ef524b54a8c8f16efe0388/assets/3d-models/car-center-console-v2/orbit.mjs",
+      "coverage": [
+        "mipmapped restrained triplanar grain",
+        "key and fill",
+        "soft shadow calibration"
+      ],
+      "limitations": [
+        "material parameters adapted to DAHLIA and white surfaces instead of reusing dark plastic"
+      ]
+    },
+    {
+      "id": "verification:sculta-egl-inspection-20261226",
+      "type": "validation",
+      "label": "Surfaceless Mesa EGL 1.5 OpenGL ES 3.2 llvmpipe, 2304 supersampled to 1536, direct exact GLB mesh import, measured bounds, actual soft-shadow/physical-material approximation",
+      "limits": [
+        "glass approximate blend/Fresnel, not ray traced; surface grain procedural not sampled material",
+        "no browser; Three.js optics source syntax validated only",
+        "not live tablet or room fit qualification"
+      ]
+    },
+    {
+      "id": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "type": "3d-implementation",
+      "label": "flakt-dhj-900-clear",
+      "source": "sculta-native-room-alternatives/flakt-dhj-900-clear.sculta",
+      "glb": "sculta-native-room-alternatives/flakt-dhj-900-clear.glb",
+      "nominal_dimensions_mm": {
+        "construction_width": 1020,
+        "construction_height": 2163,
+        "leaf_and_frame_depth": 60,
+        "hardware_envelope_depth": 155
+      },
+      "sha256": "18dc51f405d0678465a31e2ab115dd28f20d7b65b75b29cf6981a3c281efd17b",
+      "components": 59,
+      "triangles": 19896,
+      "strict_pass": true,
+      "boolean_approximate": false,
+      "warning_count": 0,
+      "fit": "width +120 mm, height +63 mm versus current 900x2100 illustrative opening; not integrated",
+      "limitations": [
+        "minor construction proportions derived, not measured; no exact LCP identity",
+        "independent candidate; not installed or deployed"
+      ]
+    },
+    {
+      "id": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "type": "3d-implementation",
+      "label": "flakt-crwr-1500x1000",
+      "source": "sculta-native-room-alternatives/flakt-crwr-1500x1000.sculta",
+      "glb": "sculta-native-room-alternatives/flakt-crwr-1500x1000.glb",
+      "nominal_dimensions_mm": {
+        "width": 1500,
+        "height": 1000,
+        "depth": 60,
+        "glass_layers": 2,
+        "glass_mm": 4
+      },
+      "sha256": "f039c35db92adb69bb14a1c3e4e286fd836d7414b9a124856fbabb0895c777e3",
+      "components": 8,
+      "triangles": 216,
+      "strict_pass": true,
+      "boolean_approximate": false,
+      "warning_count": 0,
+      "fit": "width -380 mm, height -60 mm versus current illustrative 1880x1060; no invented mullion; not integrated",
+      "limitations": [
+        "minor construction proportions derived, not measured; no exact LCP identity",
+        "independent candidate; not installed or deployed"
+      ]
+    },
+    {
+      "id": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "type": "3d-implementation",
+      "label": "signify-crg24-454ho",
+      "source": "sculta-native-room-alternatives/signify-crg24-454ho.sculta",
+      "glb": "sculta-native-room-alternatives/signify-crg24-454ho.glb",
+      "nominal_dimensions_mm": {
+        "length": 1219.2,
+        "width": 609.6,
+        "height": 114.3,
+        "lamp_count": 4,
+        "lens_mm": 3.175
+      },
+      "sha256": "49f9e79cc0f94a654f54515ba22d30be3402b2a0e8ec130f9666273da6a61449",
+      "components": 60,
+      "triangles": 14244,
+      "strict_pass": true,
+      "boolean_approximate": false,
+      "warning_count": 0,
+      "fit": "length +24.2 mm, width +14.6 mm, height +29.3 mm versus current illustrative 1195x595x85; not integrated",
+      "limitations": [
+        "minor construction proportions derived, not measured; no exact LCP identity",
+        "independent candidate; not installed or deployed"
       ]
     }
   ],
@@ -1151,6 +1334,121 @@
       "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
       "target": "asset:workstation",
       "relation": "independent candidate alternative"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses calibrated optical methodology"
+    },
+    {
+      "source": "implementation:dahlia-w-dhs-1200-ba:sculta-native-v4",
+      "target": "verification:sculta-egl-inspection-20261226",
+      "relation": "rendered direct GLB with measured scale"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "asset:service-door",
+      "relation": "independent candidate alternative"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "native export"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "ref.flakt.dh.catalog-p9",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "ref.flakt.dhj.catalog-p7",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "ref.flakt.dhj.catalog-p6",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "ref.dr-hahn.tb4.guide",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses calibrated optical methodology"
+    },
+    {
+      "source": "implementation:flakt-dhj-900-clear:sculta-native-v5",
+      "target": "verification:sculta-egl-inspection-20261226",
+      "relation": "rendered direct GLB with measured scale"
+    },
+    {
+      "source": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "target": "asset:observation-window",
+      "relation": "independent candidate alternative"
+    },
+    {
+      "source": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "native export"
+    },
+    {
+      "source": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "target": "ref.flakt.crwr.catalog-p29",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "target": "ref.flakt.crwr.catalog-p28",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses calibrated optical methodology"
+    },
+    {
+      "source": "implementation:flakt-crwr-1500x1000:sculta-native-v5",
+      "target": "verification:sculta-egl-inspection-20261226",
+      "relation": "rendered direct GLB with measured scale"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "asset:linear-light",
+      "relation": "independent candidate alternative"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "native export"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "ref.signify.crg.catalog-p1",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "ref.signify.crg.catalog-p2",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "ref.signify.master-tl5-ho-54w",
+      "relation": "reference/modeling evidence"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "workflow:labware-calibrated-optics",
+      "relation": "reuses calibrated optical methodology"
+    },
+    {
+      "source": "implementation:signify-crg24-454ho:sculta-native-v5",
+      "target": "verification:sculta-egl-inspection-20261226",
+      "relation": "rendered direct GLB with measured scale"
     }
   ]
 }
