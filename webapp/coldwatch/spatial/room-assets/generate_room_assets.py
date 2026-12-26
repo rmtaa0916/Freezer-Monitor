@@ -7,8 +7,8 @@ from pathlib import Path
 from mathutils import Vector
 
 args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
-if len(args)!=1:
-    raise SystemExit("Pass one owner-selected output directory after --")
+if len(args) not in (1,2):
+    raise SystemExit("Pass output directory and optional comma-separated asset selection after --")
 OUT=Path(args[0]).resolve()
 OUT.mkdir(parents=True,exist_ok=True)
 
@@ -217,8 +217,11 @@ def run_asset(name,builder):
     (folder/"validation.json").write_text(json.dumps(info,indent=2))
     print("ASSET_BUILT",name,info["triangles"],info["batched_drawcalls_upper_bound"],flush=True)
     return info
+selected=args[1].split(",") if len(args)==2 else list(BUILDERS)
+if not selected or len(set(selected))!=len(selected) or any(n not in BUILDERS for n in selected):
+    raise SystemExit("Unknown or duplicate asset selection")
 all_info=[]
-for name,builder in BUILDERS.items():
-    all_info.append(run_asset(name,builder))
+for name in selected:
+    all_info.append(run_asset(name,BUILDERS[name]))
 (OUT/"room-assets-manifest.json").write_text(json.dumps({"schema_version":1,"units":"metres","up":"Y","layout":"illustrative; exact current scene coordinates, not surveyed","assets":all_info},indent=2))
 print("ROOM_ASSET_BLENDER_SOURCE_PASS",flush=True)
