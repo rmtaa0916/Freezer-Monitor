@@ -1,0 +1,48 @@
+# Machlab WCG-903560: body 900 x 350 x 600 mm. Direct native Sculta construction.
+# Actual catalog elevation, glass dimensions proportioned from front image. Blue custom finish.
+units("mm")
+carcass = box(900,334,600,at=(0,-8,300)) | cut(box(872,360,572,at=(0,19,300))) | bevel(all,.75,segs=3) | mat("powdercoat_light_case",color=(0.85,0.86,0.84),roughness=0.48,metallic=0.05)
+shelf = box(870,313,14,at=(0,-14,300)) | bevel(all,0.8,segs=2) | mat("powdercoat_light_case",color=(0.85,0.86,0.84),roughness=0.48,metallic=0.05)
+shelf_return = box(870,11,18,at=(0,136,294)) | bevel(all,0.6,segs=2) | mat("shelf_folded_steel",color=(0.70,0.72,0.72),metallic=0.55,roughness=0.32)
+# Continuous framed swinging door, not four intersecting boxes. Clear glazing is separate 5 mm.
+door_left = box(430,18,570,at=(-219,166,300)) | cut(box(234,30,440,at=(-219,166,300))) | bevel(all,0.7,segs=2) | mat("powdercoat_LCP_blue",color=(0.13,0.35,0.72),roughness=0.43,metallic=0.04)
+door_right = box(430,18,570,at=(219,166,300)) | cut(box(234,30,440,at=(219,166,300))) | bevel(all,0.7,segs=2) | mat("powdercoat_LCP_blue",color=(0.13,0.35,0.72),roughness=0.43,metallic=0.04)
+glass_left = box(233.4,5,439.4,at=(-219,168,300)) | mat("tempered_glass_5mm",color=(0.81,0.91,0.91),alpha=0.28,transmission=0.70,roughness=0.14,metallic=0.0)
+glass_right = box(233.4,5,439.4,at=(219,168,300)) | mat("tempered_glass_5mm",color=(0.81,0.91,0.91),alpha=0.28,transmission=0.70,roughness=0.14,metallic=0.0)
+# Concealed dark elastomer reveal only where the glass perimeter meets the pressed door.
+left_gasket = box(236,3,442,at=(-219,161.5,300)) | cut(box(231,10,437,at=(-219,161.5,300))) | mat("gasket",color=(0.09,0.10,0.11),roughness=0.76)
+right_gasket = box(236,3,442,at=(219,161.5,300)) | cut(box(231,10,437,at=(219,161.5,300))) | mat("gasket",color=(0.09,0.10,0.11),roughness=0.76)
+# Manufacturer photo shows paired vertical brushed silver pulls.
+left_pull = box(8,8,114,at=(-37,197,131)) | bevel(all,1.8,segs=3) | mat("brushed_pull",color=(0.74,0.77,0.78),metallic=0.88,roughness=0.28)
+right_pull = box(8,8,114,at=(37,197,131)) | bevel(all,1.8,segs=3) | mat("brushed_pull",color=(0.74,0.77,0.78),metallic=0.88,roughness=0.28)
+left_pull_upper = box(8,21,8,at=(-37,186,181)) | bevel(all,1,segs=2) | mat("brushed_pull",color=(0.74,0.77,0.78),metallic=0.88,roughness=0.28)
+left_pull_lower = box(8,21,8,at=(-37,186,81)) | bevel(all,1,segs=2) | mat("brushed_pull",color=(0.74,0.77,0.78),metallic=0.88,roughness=0.28)
+right_pull_upper = box(8,21,8,at=(37,186,181)) | bevel(all,1,segs=2) | mat("brushed_pull",color=(0.74,0.77,0.78),metallic=0.88,roughness=0.28)
+right_pull_lower = box(8,21,8,at=(37,186,81)) | bevel(all,1,segs=2) | mat("brushed_pull",color=(0.74,0.77,0.78),metallic=0.88,roughness=0.28)
+# Concealed stainless hinge backing plates, not decorative exterior hinge blocks.
+hinge_l_top = box(24,12,32,at=(-419,149,508)) | bevel(all,0.6,segs=2) | mat("hinge_steel",color=(0.66,0.69,0.70),metallic=0.78,roughness=0.32)
+hinge_l_bottom = box(24,12,32,at=(-419,149,92)) | bevel(all,0.6,segs=2) | mat("hinge_steel",color=(0.66,0.69,0.70),metallic=0.78,roughness=0.32)
+hinge_r_top = box(24,12,32,at=(419,149,508)) | bevel(all,0.6,segs=2) | mat("hinge_steel",color=(0.66,0.69,0.70),metallic=0.78,roughness=0.32)
+hinge_r_bottom = box(24,12,32,at=(419,149,92)) | bevel(all,0.6,segs=2) | mat("hinge_steel",color=(0.66,0.69,0.70),metallic=0.78,roughness=0.32)
+smooth(35)
+
+# Orient the actual visible face toward -Y (Sculta front, glTF +Z).
+carcass = carcass | rot(0,0,180)
+shelf = shelf | rot(0,0,180)
+shelf_return = shelf_return | rot(0,0,180)
+door_left = door_left | rot(0,0,180)
+door_right = door_right | rot(0,0,180)
+glass_left = glass_left | rot(0,0,180)
+glass_right = glass_right | rot(0,0,180)
+left_gasket = left_gasket | rot(0,0,180)
+right_gasket = right_gasket | rot(0,0,180)
+left_pull = left_pull | rot(0,0,180)
+right_pull = right_pull | rot(0,0,180)
+left_pull_upper = left_pull_upper | rot(0,0,180)
+left_pull_lower = left_pull_lower | rot(0,0,180)
+right_pull_upper = right_pull_upper | rot(0,0,180)
+right_pull_lower = right_pull_lower | rot(0,0,180)
+hinge_l_top = hinge_l_top | rot(0,0,180)
+hinge_l_bottom = hinge_l_bottom | rot(0,0,180)
+hinge_r_top = hinge_r_top | rot(0,0,180)
+hinge_r_bottom = hinge_r_bottom | rot(0,0,180)

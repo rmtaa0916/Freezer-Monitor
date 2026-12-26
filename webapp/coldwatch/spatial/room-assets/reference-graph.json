@@ -355,23 +355,63 @@
       "id": "asset:wall-cupboard-wcg903560",
       "type": "3d-asset",
       "label": "wall-cupboard-wcg903560",
-      "status": "validated standalone; not placed",
+      "status": "Sculta-native validated standalone; no room placement",
       "triangle_count": 4308,
       "draw_call_bound": 4,
       "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
       "sculta_glb_sha256": "ed49707c0eeff5f39ce812265ae7ff98b600abd4459f7a8c4ce7c49b477bab86",
-      "path": "room-assets/optional-reference-assets/wall-cupboard-wcg903560.glb"
+      "path": "room-assets/optional-reference-assets/wall-cupboard-wcg903560.glb",
+      "native_source": "wall-cupboard-wcg903560.sculta",
+      "native_dimensions_mm": [
+        900,
+        376.00000000000006,
+        600
+      ],
+      "native_triangles": 3116,
+      "native_parts": 19,
+      "current_sculta_sha256": "e3ef1e7a3f206d33a41fd60f62d234058dc443d4481f9f10ee9ec900cc37b1f5",
+      "prior_blender_authored_revision": {
+        "blender_glb_sha256": "955f3ccc4f48f7e823e0870258d25c911139f936a35db49310531ff154fdd809",
+        "sculta_glb_sha256": "ed49707c0eeff5f39ce812265ae7ff98b600abd4459f7a8c4ce7c49b477bab86",
+        "triangles": 4308
+      }
     },
     {
       "id": "asset:stool-ch040",
       "type": "3d-asset",
       "label": "stool-ch040",
-      "status": "validated standalone; not placed",
+      "status": "Sculta-native validated standalone; no room placement",
       "triangle_count": 6260,
       "draw_call_bound": 3,
       "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
       "sculta_glb_sha256": "fa9d7bff68033fe3590753aed74276c29debaa833440d363da11a3f059ff22c0",
-      "path": "room-assets/optional-reference-assets/stool-ch040.glb"
+      "path": "room-assets/optional-reference-assets/stool-ch040.glb",
+      "native_source": "stool-ch040.sculta",
+      "native_dimensions_mm": [
+        488.2062836437608,
+        513.330455646006,
+        509.88231135640825
+      ],
+      "native_triangles": 19696,
+      "native_parts": 51,
+      "current_sculta_sha256": "a044f9e8a2600a542a97e8c91837a106c4f63656afad4f9e8b965b5d6dcdb300",
+      "prior_blender_authored_revision": {
+        "blender_glb_sha256": "c0ce63cc613b1ac1950979af1095f83aa86787c7c129c0127a1f843f1314b277",
+        "sculta_glb_sha256": "fa9d7bff68033fe3590753aed74276c29debaa833440d363da11a3f059ff22c0",
+        "triangles": 6260
+      }
+    },
+    {
+      "id": "reference:asit-ch040-full-resolution",
+      "type": "manufacturer-photo",
+      "label": "High-resolution CH040 product photo: three concentric seat grooves, four dark support members, five bent chrome legs and rounded twin castors",
+      "url": "https://esdfurniture.com/wp-content/uploads/2025/01/2.Lab-Stool-Chair-CH040-260mm-Metal-Five-star-Chair-BaseFootrest-Ring-Stainless-Steel.jpg"
+    },
+    {
+      "id": "workflow:sculta-only-native-20261226",
+      "type": "workflow",
+      "label": "Sculta-native primitives, booleans, geometry smoothing, physical PBR materials, strict zero-warning GLB exports, high-detail 1536 multi-view native rendering",
+      "previous_graph": "https://github.com/rmtaa0916/labware-3d-viewer-v28/blob/main/assets/3d-models/car-center-console-v2/reference-graph.json"
     }
   ],
   "links": [
@@ -754,6 +794,21 @@
       "source": "asset:stool-ch040",
       "target": "verified:optional-reference-models",
       "relation": "strict verified"
+    },
+    {
+      "source": "reference:asit-ch040-full-resolution",
+      "target": "asset:stool-ch040",
+      "relation": "direct high-resolution detailing evidence"
+    },
+    {
+      "source": "asset:wall-cupboard-wcg903560",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "authored directly and strictly validated"
+    },
+    {
+      "source": "asset:stool-ch040",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "authored directly and strictly validated"
     }
   ]
 }

@@ -11,3 +11,11 @@ blender -b --factory-startup --python ../generate_room_assets.py -- /owner-selec
 ```
 
 Runtime-ready GLBs, exact measured model dimensions, hashes and strict validation receipts are here. These optional models are excluded from the default four room assets and are not imported by the dashboard.
+
+### Sculta-native refinement (preferred)
+The current GLBs are authored entirely with Sculta-Pipe, not imported from Blender. Use Sculta 0.4.7:
+```
+sculta eval --strict --scene --unit mm --out stool-ch040.glb --render stool-ch040.png --size 1536 --view quad stool-ch040.sculta
+sculta eval --strict --scene --unit mm --out wall-cupboard-wcg903560.glb --render wall-cupboard-wcg903560.png --size 1536 --view quad wall-cupboard-wcg903560.sculta
+```
+Both finished with zero strict warnings. Cabinet: continuous cutout door panels, separate 5 mm transmissive panes, reinforced shelf and actual pull/hinge geometry. Stool: rounded grooved seat, curved chrome legs, four dark foot-ring supports, individual dual wheels and rounded caster shells. No unreadable label text was invented. Measured body depth 350 mm excluding the cabinet handles; geometry including handles 376 mm. Seat height 509.88 mm, and base span is reference-estimated. The prior Blender-authored variant is preserved in repository history; the current optional models and source are Sculta-only.
