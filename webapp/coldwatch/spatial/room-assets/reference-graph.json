@@ -51,8 +51,8 @@
       "type": "3d-asset",
       "label": "Realistic cabinet and stainless worktop",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending",
-      "triangle_count": 3704,
+      "status": "native Sculta v3 source plus GLB generated; physical device render pending",
+      "triangle_count": 6384,
       "draw_call_bound": 5,
       "blender_glb_sha256": "919a60fa7771fdaa3b5683988c36118444b156e289e2dacea216f17e4f34a1a2",
       "sculta_glb_sha256": "144d9c4872ad34014efd04d7a6f3c0d4aa6447a62899d68c06d422848c45d784",
@@ -65,15 +65,16 @@
         "reference:vitallab-wall-bench",
         "reference:cv-su-lab-spec"
       ],
-      "physical_room_fit": "unverified"
+      "physical_room_fit": "unverified",
+      "current_implementation": "implementation:workstation:sculta-native-v3"
     },
     {
       "id": "asset:service-door",
       "type": "3d-asset",
       "label": "Service door hardware and recessed glazing",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending",
-      "triangle_count": 3176,
+      "status": "native Sculta v3 source plus GLB generated; physical device render pending",
+      "triangle_count": 2724,
       "draw_call_bound": 5,
       "blender_glb_sha256": "bd9d66edf4fd9aed88158a5a0d546b1fcdf71cf74d1ae138ff351a5427405a44",
       "sculta_glb_sha256": "4598f5ffb49da984a4cc3b76f379f65f1540d10547dd3cc528a291e7074f2365",
@@ -84,15 +85,16 @@
       "reference_ids": [
         "reference:willson-wpsd900"
       ],
-      "physical_room_fit": "unverified"
+      "physical_room_fit": "unverified",
+      "current_implementation": "implementation:service-door:sculta-native-v3"
     },
     {
       "id": "asset:observation-window",
       "type": "3d-asset",
       "label": "Side observation window",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending",
-      "triangle_count": 2068,
+      "status": "native Sculta v3 source plus GLB generated; physical device render pending",
+      "triangle_count": 604,
       "draw_call_bound": 3,
       "blender_glb_sha256": "39df3d3b08808fd4fd4a1cec64529ba00c1a36c509d6b5802e6a0c59b5c00fd6",
       "sculta_glb_sha256": "7c60b34bc8f4c7f8de8a5731199348da39a336d37c851f971260fbcd4c9b54d9",
@@ -103,16 +105,17 @@
       "reference_ids": [
         "reference:pbsc-ar-v"
       ],
-      "physical_room_fit": "unverified"
+      "physical_room_fit": "unverified",
+      "current_implementation": "implementation:observation-window:sculta-native-v3"
     },
     {
       "id": "asset:linear-light",
       "type": "3d-asset",
       "label": "Reusable opal linear fixture",
       "dimensions": "Existing scene proportions, not surveyed",
-      "status": "editable source authored; build/render pending",
-      "triangle_count": 4748,
-      "draw_call_bound": 4,
+      "status": "native Sculta v3 source plus GLB generated; physical device render pending",
+      "triangle_count": 3248,
+      "draw_call_bound": 3,
       "blender_glb_sha256": "f5db637ec20794310bd14fbb83ae4b2de1229a4e8951a305827b065217d692f4",
       "sculta_glb_sha256": "77b59550eea1902c3e962a4847af2be58b89568d0588caeecdfc9b538ad6ca10",
       "prior_illustrative_revision": {
@@ -123,7 +126,8 @@
         "reference:lcp-genomics-photo-2",
         "reference:le-lrst600-2l"
       ],
-      "physical_room_fit": "unverified"
+      "physical_room_fit": "unverified",
+      "current_implementation": "implementation:linear-light:sculta-native-v3"
     },
     {
       "id": "asset:wall-outlet",
@@ -182,7 +186,7 @@
     {
       "id": "verified:room-browser-cloud-158",
       "type": "verification",
-      "label": "Desktop 1440\u00d71000 and mobile 390\u00d7844 software WebGL browser preview passed",
+      "label": "Desktop 1440×1000 and mobile 390×844 software WebGL browser preview passed",
       "status": "pass",
       "path": "room-assets/browser-preview-proof.json"
     },
@@ -412,6 +416,58 @@
       "type": "workflow",
       "label": "Sculta-native primitives, booleans, geometry smoothing, physical PBR materials, strict zero-warning GLB exports, high-detail 1536 multi-view native rendering",
       "previous_graph": "https://github.com/rmtaa0916/labware-3d-viewer-v28/blob/main/assets/3d-models/car-center-console-v2/reference-graph.json"
+    },
+    {
+      "id": "implementation:workstation:sculta-native-v3",
+      "type": "3d-implementation",
+      "label": "Direct Sculta 0.4.7 workstation",
+      "source": "sculta-native-room/workstation.sculta",
+      "glb": "sculta-native-room/workstation.glb",
+      "sha256": "bbacf640498715baa6ca718dbb6d6a3159f0ad53ad4b65714bef884f3e972200",
+      "triangles": 6384,
+      "components": 40,
+      "material_batches": 5,
+      "strict_pass": true,
+      "scope": "cloud CLI; physical room fit and tablet render unverified"
+    },
+    {
+      "id": "implementation:service-door:sculta-native-v3",
+      "type": "3d-implementation",
+      "label": "Direct Sculta 0.4.7 service-door",
+      "source": "sculta-native-room/service-door.sculta",
+      "glb": "sculta-native-room/service-door.glb",
+      "sha256": "c248886e1c83c09de7eec3054fbd0937b42e44762c016d1b2d9fd78c2955e772",
+      "triangles": 2724,
+      "components": 22,
+      "material_batches": 5,
+      "strict_pass": true,
+      "scope": "cloud CLI; physical room fit and tablet render unverified"
+    },
+    {
+      "id": "implementation:observation-window:sculta-native-v3",
+      "type": "3d-implementation",
+      "label": "Direct Sculta 0.4.7 observation-window",
+      "source": "sculta-native-room/observation-window.sculta",
+      "glb": "sculta-native-room/observation-window.glb",
+      "sha256": "dc074efdfcc5dd5b55fc84be2fc9ec8cb265cd9ac0860a2ebef72db26a751629",
+      "triangles": 604,
+      "components": 17,
+      "material_batches": 3,
+      "strict_pass": true,
+      "scope": "cloud CLI; physical room fit and tablet render unverified"
+    },
+    {
+      "id": "implementation:linear-light:sculta-native-v3",
+      "type": "3d-implementation",
+      "label": "Direct Sculta 0.4.7 linear-light",
+      "source": "sculta-native-room/linear-light.sculta",
+      "glb": "sculta-native-room/linear-light.glb",
+      "sha256": "80a72724dd36ea47bb3288fe999ff01f277b866016373d70fe15e4ace4a57fc7",
+      "triangles": 3248,
+      "components": 36,
+      "material_batches": 3,
+      "strict_pass": true,
+      "scope": "cloud CLI; physical room fit and tablet render unverified"
     }
   ],
   "links": [
@@ -809,6 +865,81 @@
       "source": "asset:stool-ch040",
       "target": "workflow:sculta-only-native-20261226",
       "relation": "authored directly and strictly validated"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-v3",
+      "target": "asset:workstation",
+      "relation": "refines current runtime model"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-v3",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "generated with"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-v3",
+      "target": "reference:lcp-genomics-photo-2",
+      "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-v3",
+      "target": "reference:vitallab-wall-bench",
+      "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "implementation:workstation:sculta-native-v3",
+      "target": "reference:cv-su-lab-spec",
+      "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "implementation:service-door:sculta-native-v3",
+      "target": "asset:service-door",
+      "relation": "refines current runtime model"
+    },
+    {
+      "source": "implementation:service-door:sculta-native-v3",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "generated with"
+    },
+    {
+      "source": "implementation:service-door:sculta-native-v3",
+      "target": "reference:willson-wpsd900",
+      "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "implementation:observation-window:sculta-native-v3",
+      "target": "asset:observation-window",
+      "relation": "refines current runtime model"
+    },
+    {
+      "source": "implementation:observation-window:sculta-native-v3",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "generated with"
+    },
+    {
+      "source": "implementation:observation-window:sculta-native-v3",
+      "target": "reference:pbsc-ar-v",
+      "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "implementation:linear-light:sculta-native-v3",
+      "target": "asset:linear-light",
+      "relation": "refines current runtime model"
+    },
+    {
+      "source": "implementation:linear-light:sculta-native-v3",
+      "target": "workflow:sculta-only-native-20261226",
+      "relation": "generated with"
+    },
+    {
+      "source": "implementation:linear-light:sculta-native-v3",
+      "target": "reference:lcp-genomics-photo-2",
+      "relation": "derived from analogue evidence"
+    },
+    {
+      "source": "implementation:linear-light:sculta-native-v3",
+      "target": "reference:le-lrst600-2l",
+      "relation": "derived from analogue evidence"
     }
   ]
 }

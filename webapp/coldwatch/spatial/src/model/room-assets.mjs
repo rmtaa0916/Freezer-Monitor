@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROOM_ASSETS } from './room-assets-data.js';
 
 const idle=()=>new Promise(resolve=>typeof requestIdleCallback==='function'?requestIdleCallback(resolve,{timeout:140}):setTimeout(resolve,16));
@@ -11,7 +12,29 @@ export function disposeRoomAssets(group){
 async function parseModel(encoded){
  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
  const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- return (await new GLTFLoader().parseAsync(data,'')).scene;
+ const source=(await new GLTFLoader().parseAsync(data,'')).scene;
+ source.updateMatrixWorld(true);
+ const buckets=new Map(),batch=new T.Group();
+ const originals=new Set();
+ try {
+  source.traverse(o=>{
+   if(!o.isMesh)return;
+   if(Array.isArray(o.material)||o.isSkinnedMesh||o.morphTargetInfluences)throw new Error('Unexpected room asset mesh');
+   originals.add(o.geometry);
+   const list=buckets.get(o.material)||[];
+   list.push(o.geometry.clone().applyMatrix4(o.matrixWorld));buckets.set(o.material,list);
+  });
+  for(const [material,parts] of buckets){
+   const geometry=mergeGeometries(parts);
+   if(!geometry)throw new Error('Room material batch failed');
+   batch.add(new T.Mesh(geometry,material));
+  }
+  return batch;
+ }catch(error){disposeRoomAssets(batch);disposeRoomAssets(source);throw error}
+ finally{
+  for(const g of originals)g.dispose();
+  for(const parts of buckets.values())for(const g of parts)g.dispose();
+ }
 }
 // Ceiling is a cutaway surface, visible only from inside. The two documented
 // 1195 x 595 mm troffers are surrounded by exact apertures at the provisional positions.
