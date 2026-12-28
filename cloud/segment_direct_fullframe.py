@@ -125,10 +125,10 @@ def direct_votes(crop,sessions):
             or len(sessions)!=2):
         return (None,)*4
     image=cv2.resize(crop,(390,280),interpolation=cv2.INTER_CUBIC)
-    gray=cv2.cvtColor(image,cv2.COLOR_BGR2GRAY)
-    # Fixed bright-core plane: red-minus-blue suppresses white LED cores
-    # and exaggerates the red bloom. Green above 160 preserves the lit
-    # segment core while suppressing that bloom. Never choose preprocessing
-    # from the votes, and keep independent grayscale evidence.
-    core=np.clip((image[:,:,1].astype(np.float32)-160.)*255./95.,0,255).astype(np.uint8)
-    return tuple(infer(s,g) for s in sessions for g in (gray,core))
+    # Fixed core planes in distinct physical channels. Red-minus-blue
+    # exaggerates bloom; unfiltered gray can join LED segments. The bright
+    # green and blue cores above 160 retain the illuminated segments while
+    # suppressing red bloom. No per-image, vote-driven transform selection.
+    planes=[np.clip((image[:,:,c].astype(np.float32)-160.)*255./95.,
+                    0,255).astype(np.uint8) for c in (1,0)]
+    return tuple(infer(s,g) for s in sessions for g in planes)
