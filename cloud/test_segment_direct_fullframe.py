@@ -53,6 +53,15 @@ class DirectFullFrameTest(unittest.TestCase):
         votes.return_value=("81","81","81","61")
         self.assertEqual(choose(a,None,[object(),object()])[2],None)
 
+    @patch("segment_reader.infer",return_value="81")
+    def test_fixed_model_preprocessing_returns_four_votes(self, infer):
+        from segment_direct_fullframe import direct_votes
+        a=frame_at(100,90)
+        r=locate_direct(a)
+        self.assertIsNotNone(r)
+        self.assertEqual(direct_votes(r[0],[object(),object()]),("81",)*4)
+        self.assertEqual(infer.call_count,4)
+
     def test_no_display_rejected(self):
         self.assertIsNone(locate_direct(np.zeros((360,640,3),np.uint8)))
 
