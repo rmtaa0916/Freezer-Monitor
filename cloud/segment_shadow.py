@@ -52,10 +52,26 @@ def choose(image, panel, sessions):
     from segment_reflected import reflected_votes, leading_digit_structure
     votes = read_panel(panel, sessions)
     direct = agree(votes)
+    if direct is not None and list(votes) == [direct]*4:
+        return "direct", votes, direct
+    # Additional direct-only route. Candidate geometry is selected before
+    # any OCR; all four existing model/plane votes must agree, and no
+    # existing direct vote may contradict it. Reflection is unchanged.
+    from segment_direct_fullframe import locate_direct, direct_votes
+    located = locate_direct(image)
+    full_votes = None
+    if located is not None:
+        full_votes = direct_votes(located[0], sessions)
+        full = agree(full_votes)
+        if (full is not None and list(full_votes) == [full]*4
+                and all(v is None or v == full for v in votes)):
+            return "direct", full_votes, full
     if direct is not None:
         return "direct", votes, direct
     reflected = reflected_votes(image, sessions)
     if reflected is None:
+        if full_votes is not None and not any(votes):
+            return "direct_fullframe_reject", full_votes, None
         return "direct", votes, None
     digits = agree(reflected)
     if any(v is not None and v != digits for v in votes):
