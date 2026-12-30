@@ -6,7 +6,7 @@ export function createCameraAdapter({camera,controls,invalidate,poses}){
  const original={position:camera.position.toArray(),target:controls.target.toArray(),fov:camera.fov,enabled:controls.enabled};
  let active=false;
  const mix=(a,b,t)=>a+(b-a)*t;
- function apply(a,b,t){camera.position.set(mix(a.position[0],b.position[0],t),mix(a.position[1],b.position[1],t),mix(a.position[2],b.position[2],t));controls.target.set(mix(a.target[0],b.target[0],t),mix(a.target[1],b.target[1],t),mix(a.target[2],b.target[2],t));const fov=mix(a.fov,b.fov,t);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}controls.update();invalidate()}
+ function apply(a,b,t){const bow=4*t*(1-t)*.22;camera.position.set(mix(a.position[0],b.position[0],t),mix(a.position[1],b.position[1],t)+bow*.35,mix(a.position[2],b.position[2],t)+bow);controls.target.set(mix(a.target[0],b.target[0],t),mix(a.target[1],b.target[1],t),mix(a.target[2],b.target[2],t));const fov=mix(a.fov,b.fov,t);if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}controls.update();invalidate()}
  return {
  begin(){if(active)return;active=true;controls.enabled=false;apply(poses[0],poses[0],0)},
  frame({index,progress}){if(!active)return;const i=Math.max(0,Math.min(poses.length-2,index));const t=Math.max(0,Math.min(1,progress));apply(poses[i],i===poses.length-2?original:poses[i+1],t*t*t*(t*(t*6-15)+10))},
