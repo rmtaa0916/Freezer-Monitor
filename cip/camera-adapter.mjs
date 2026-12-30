@@ -9,7 +9,7 @@ export function createCameraAdapter({camera,controls,invalidate,poses}){
  function apply(a,b,t){camera.position.set(...a.position.map((v,i)=>mix(v,b.position[i],t)));controls.target.set(...a.target.map((v,i)=>mix(v,b.target[i],t)));camera.fov=mix(a.fov,b.fov,t);camera.updateProjectionMatrix();controls.update();invalidate()}
  return {
  begin(){if(active)return;active=true;controls.enabled=false;apply(poses[0],poses[0],0)},
- frame({index,progress}){if(!active)return;const i=Math.max(0,Math.min(poses.length-2,index));const t=Math.max(0,Math.min(1,progress));apply(poses[i],poses[i+1],t*t*(3-2*t))},
+ frame({index,progress}){if(!active)return;const i=Math.max(0,Math.min(poses.length-2,index));const t=Math.max(0,Math.min(1,progress));apply(poses[i],i===poses.length-2?original:poses[i+1],t*t*t*(t*(t*6-15)+10))},
  finish(){if(!active)return;active=false;try{apply(original,original,0)}finally{controls.enabled=original.enabled}},
  get active(){return active}
  };
