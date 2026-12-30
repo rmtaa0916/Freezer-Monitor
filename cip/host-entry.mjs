@@ -16,8 +16,9 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  const button=document.createElement('button');button.type='button';button.textContent='Skip introduction';button.style.cssText='pointer-events:auto;align-self:flex-start;padding:12px 20px';
  title.style.cssText='font:600 clamp(28px,6vw,76px)/1.05 system-ui;letter-spacing:-.045em;margin:0 0 16px;text-shadow:0 2px 24px #000';
  const kicker=document.createElement('small');kicker.textContent='COLDWATCH / CRYOSTORAGE INTELLIGENCE';kicker.style.cssText='letter-spacing:.18em;color:#b9e2ef;margin-bottom:12px';
- const sound=document.createElement('button');sound.type='button';sound.textContent='Enable soundtrack';sound.style.cssText=button.style.cssText;
+ const sound=document.createElement('button');sound.type='button';sound.textContent='Soundtrack on by default';sound.style.cssText=button.style.cssText;
  let enabled=false,busy=false;
+ async function startSound(){if(busy||closed)return;busy=true;try{enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__?'Tap to enable sound':'Soundtrack unavailable';}finally{busy=false}}
  sound.onclick=async()=>{if(busy||closed)return;busy=true;try{if(!enabled){enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':'Sound unavailable';}else{const muted=sound.textContent==='Mute sound';ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound';}}finally{busy=false}};
  const credit=document.createElement('small');credit.textContent=soundtrackCredit;credit.style.cssText='color:#d0dce5;font-size:11px;margin-top:8px';const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
  for(const b of [sound,button])b.style.cssText='pointer-events:auto;min-height:44px;padding:8px 16px;border:1px solid #78909c;border-radius:6px;background:#10232ee8;color:#fff;font:500 13px system-ui';
@@ -30,6 +31,6 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  const timeline=createCIP({scenes,onFrame:f=>{if(!eligible()){timeline.skip();return}exposure.frame(f);adapter.frame(f);title.textContent=f.scene.title;title.style.opacity=String(Math.min(1,.25+f.progress*5));title.style.transform='translateY('+Math.max(0,8-f.progress*40)+'px)';bar.style.transform='scaleX('+Math.min(1,f.elapsed/f.total)+')'},onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden)timeline.skip();else timeline.resume()}
  button.onclick=()=>timeline.skip();
- try{root.append(overlay);document.addEventListener('visibilitychange',visibility);adapter.begin();timeline.setReady(true);timeline.start()}catch(e){timeline.dispose();cleanup('error');throw e}
+ try{root.append(overlay);document.addEventListener('visibilitychange',visibility);adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
  return {interrupt:()=>timeline.skip(),get active(){return !closed}};
 }
