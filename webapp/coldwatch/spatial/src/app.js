@@ -11,6 +11,9 @@ import { chooseHotspotPosition } from './hud/hotspot-layout.js';
 import { EQUIPMENT_ACTIONS, registerEquipmentActions, pickEquipmentAction } from './hud/equipment-actions.js';
 import { loadScultaAppliance } from './model/sculta17-model.js';
 import './styles.css';
+import { mountEntry } from '../../../../cip/host-entry.mjs';
+let cipEntry=null;
+function interruptCIP(){cipEntry?.interrupt();cipEntry=null;}
 
 const root = document.querySelector('#cw-spatial');
 if (!root) throw new Error('Coldwatch spatial mount is missing');
@@ -454,6 +457,7 @@ function createScene() {
 }
 
 function onResize() {
+  interruptCIP();
   if (!renderer || !camera) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
@@ -483,6 +487,7 @@ function onVisibility() {
   } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
 function onContextLost(event) {
+  interruptCIP();
   event.preventDefault(); contextLossCount++;renderMetrics.pause();
   cancelAnimationFrame(renderHandle); renderHandle = 0;
   root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false;
@@ -545,6 +550,7 @@ function showHotspot(id) {
 }
 
 function navigate(id, options = {}) {
+  interruptCIP();
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if (animation) animation.kill();
   renderMetrics.pause();
@@ -794,7 +800,7 @@ function compositionSnapshot() {
 }
 function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();renderer.render(scene,camera);positionHotspots();} }
 
-function use2d() { renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function use2d() { interruptCIP(); renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
@@ -842,6 +848,9 @@ function bootstrap() {
   }
   try {
     createScene();if(initial)applyState(initial);updatePanel();invalidate(); startupMs = performance.now() - bootStartedAt;
+    if(window.__COLDWATCH_CIP__ === true && initial && dashboard.readingAvailable && dashboard.health.tone === 'good') {
+      try { cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,invalidate,eligible:()=>root.dataset.renderer==='ready'&&dashboard.readingAvailable&&dashboard.health.tone==='good'&&!document.body.classList.contains('cw-2d-mode')}); } catch(error){console.warn('CIP bypassed',error);}
+    }
   } catch (error) {
     startupMs = performance.now() - bootStartedAt;
     root.dataset.renderer = 'fallback';
