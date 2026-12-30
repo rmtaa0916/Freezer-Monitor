@@ -26,9 +26,9 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  const track=document.createElement('div');track.style.cssText='height:2px;background:#ffffff30;width:min(240px,70%);margin:12px 0';
  const bar=document.createElement('div');bar.style.cssText='height:100%;width:100%;background:#b9e2ef;transform:scaleX(0);transform-origin:left';track.append(bar);
  overlay.append(kicker,title,track,actions,credit);
- let closed=false,exitReason=null;
+ let closed=false,exitReason=null,lastTitle='',lastReveal=-1;
  function cleanup(reason){if(closed)return;closed=true;void ambient.stop();try{exposure.finish();adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}
- const timeline=createCIP({scenes,onFrame:f=>{if(!eligible()){exitReason='eligibility';timeline.skip();return}exposure.frame(f);adapter.frame(f);title.textContent=f.scene.title;const reveal=Math.min(1,f.progress*5);const eased=reveal*reveal*(3-2*reveal);title.style.opacity=String(.2+.8*eased);title.style.transform='translateY('+12*(1-eased)+'px)';bar.style.transform='scaleX('+Math.min(1,f.elapsed/f.total)+')'},onEnter:({reason})=>cleanup(reason)});
+ const timeline=createCIP({scenes,onFrame:f=>{if(!eligible()){exitReason='eligibility';timeline.skip();return}exposure.frame(f);adapter.frame(f);if(lastTitle!==f.scene.title){lastTitle=f.scene.title;title.textContent=lastTitle;lastReveal=-1}const reveal=Math.min(1,f.progress*5);const eased=reveal*reveal*(3-2*reveal);if(lastReveal!==eased){lastReveal=eased;title.style.opacity=String(.2+.8*eased);title.style.transform='translateY('+12*(1-eased)+'px)';}bar.style.transform='scaleX('+Math.min(1,f.elapsed/f.total)+')'},onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden){exitReason='visibility-hidden';timeline.skip();}else timeline.resume()}
  button.onclick=()=>{exitReason='user-skip';timeline.skip()};
  try{root.append(overlay);document.addEventListener('visibilitychange',visibility);adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
