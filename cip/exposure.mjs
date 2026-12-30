@@ -1,7 +1,8 @@
-// Exposure-only cinematic lighting: preserves operational alert colors and shadow configuration.
+import {chapters,smooth} from './direction.mjs';
+// Reversible exposure cue; operational light colors and shadow settings remain untouched.
 export function createExposureCue(renderer){
  const base=renderer.toneMappingExposure;
  if(!Number.isFinite(base))throw new TypeError('Invalid exposure');
  let active=true;
- return {frame({index,progress}){if(!active)return;const p=Math.max(0,Math.min(1,progress));const smooth=p*p*(3-2*p);renderer.toneMappingExposure=base*([.78,1.04,.96][index]??1)+base*((([1.04,.96,1][index]??1)-([.78,1.04,.96][index]??1))*smooth)},finish(){if(active){active=false;renderer.toneMappingExposure=base}}};
+ return {frame({index,progress}){if(!active)return;const a=chapters[index]?.exposure??1,b=chapters[index+1]?.exposure??1;renderer.toneMappingExposure=base*(a+(b-a)*smooth(progress))},finish(){if(active){active=false;renderer.toneMappingExposure=base}}};
 }
