@@ -1,0 +1,4 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createMaterialDirection} from './material-direction.mjs';
+test('metallic surfaces only, deduplicated and restored',()=>{const m={isMeshStandardMaterial:true,roughness:.6,metalness:.5},screen={...m,emissive:{getHex:()=>1}},polymer={...m,metalness:.1};const model={traverse:f=>{for(const material of [m,m,screen,polymer])f({isMesh:true,material})}};const light={isDirectionalLight:true,shadow:{radius:1}};const d=createMaterialDirection(model,[light]);assert.equal(d.count,1);d.begin();assert.ok(m.roughness<.6);assert.equal(screen.roughness,.6);assert.equal(polymer.roughness,.6);assert.equal(light.shadow.radius,2);d.finish();assert.equal(m.roughness,.6);assert.equal(m.metalness,.5);assert.equal(light.shadow.radius,1)});

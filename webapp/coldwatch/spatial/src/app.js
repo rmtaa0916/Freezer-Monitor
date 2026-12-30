@@ -851,7 +851,7 @@ function cipEligible(){return window.__COLDWATCH_CIP__===true&&root.dataset.rend
 function startCIP(replay=false){
  if(!cipEligible()||cipEntry?.active)return false;
  if(!replay){try{if(cipSeen||sessionStorage.getItem('cw-cip-seen')==='1')return false}catch{if(cipSeen)return false}}
- try{cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:cipEligible,lights:[scene.children.find(o=>o.isDirectionalLight),scene.children.find(o=>o.isHemisphereLight),rimLight],bounds:freezer?new THREE.Box3().setFromObject(freezer):null,onExit:reason=>{cipLastExit={reason,at:performance.now()};}});if(!cipEntry)return false;cipSeen=true;try{sessionStorage.setItem('cw-cip-seen','1')}catch{}return true}catch(error){console.warn('CIP bypassed',error);return false}
+ try{cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:cipEligible,lights:[scene.children.find(o=>o.isDirectionalLight),scene.children.find(o=>o.isHemisphereLight),rimLight],bounds:freezer?new THREE.Box3().setFromObject(freezer):null,model:freezer,onExit:reason=>{cipLastExit={reason,at:performance.now()};}});if(!cipEntry)return false;cipSeen=true;try{sessionStorage.setItem('cw-cip-seen','1')}catch{}return true}catch(error){console.warn('CIP bypassed',error);return false}
 }
 function bootstrap() {
   const bootStartedAt = performance.now();

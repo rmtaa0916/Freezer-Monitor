@@ -1,3 +1,4 @@
+import {createMaterialDirection} from './material-direction.mjs';
 import {createLightDirection,fitPoses} from './spatial-direction.mjs';
 import {createExposureCue} from './exposure.mjs';
 import {createSoundtrack,soundtrackCredit} from './soundtrack.mjs';
@@ -6,11 +7,12 @@ import {createCameraAdapter} from './camera-adapter.mjs';
 import {scenes,poses} from './coldwatch-scenes.mjs';
 import {chapters,visualCue,createFrameBudget} from './direction.mjs';
 
-export function mountEntry({root,camera,controls,renderer,invalidate,eligible,lights=[],bounds=null,onExit=()=>{}}){
+export function mountEntry({root,camera,controls,renderer,invalidate,eligible,lights=[],bounds=null,model=null,onExit=()=>{}}){
  if(!eligible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
  const ambient=createSoundtrack(globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__);
  const exposure=createExposureCue(renderer);
  const lightDirection=createLightDirection(lights);
+ const materialDirection=createMaterialDirection(model,lights);
  const adapter=createCameraAdapter({camera,controls,invalidate,poses:fitPoses(poses,bounds,camera.aspect)});
  const budget=createFrameBudget();
  const make=(tag,cls,content='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=content;return e};
@@ -51,7 +53,7 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  const actions=make('div','cip15-actions'),sound=make('button','','Soundtrack on by default'),skip=make('button','','Skip introduction');
  sound.type=skip.type='button';actions.append(sound,skip);
  copy.append(chapter,title,subtitle,rail,actions,make('small','cip15-credit',soundtrackCredit));
- overlay.append(style,make('div','cip15-atmosphere'),shade,veil,top,copy);
+ overlay.append(style,make('div','cip15-atmosphere'),shade,veil,top,copy);overlay.dataset.surfaceCount=String(materialDirection.count);
  let closed=false,busy=false,enabled=false,muted=false,exitReason=null,lastIndex=-1,lastLevel='',lastProgress=-1;
  function setChapter(index){
   const meta=chapters[index];chapter.textContent=meta.label;title.textContent=scenes[index].title;subtitle.textContent=meta.subtitle;shot.textContent=meta.shot;overlay.style.setProperty('--accent',meta.accent);
@@ -59,7 +61,7 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  setChapter(0);
  async function startSound(){if(busy||closed)return;busy=true;try{enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__?'Tap to enable sound':'Soundtrack unavailable'}finally{busy=false}}
  sound.onclick=()=>{if(busy||closed)return;if(!enabled){void startSound();return}muted=!muted;ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound'};
- function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{lightDirection.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
+ function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{materialDirection.finish();lightDirection.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
  const timeline=createCIP({scenes,onFrame:f=>{
   if(!eligible()){exitReason='eligibility';timeline.skip();return}
   exposure.frame(f);lightDirection.frame(f);adapter.frame(f);
@@ -76,6 +78,6 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  },onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden){exitReason='visibility-hidden';timeline.skip()}}
  skip.onclick=()=>{exitReason='user-skip';timeline.skip()};
- try{root.append(overlay);document.addEventListener('visibilitychange',visibility);adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
+ try{root.append(overlay);document.addEventListener('visibilitychange',visibility);materialDirection.begin();adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
  return {interrupt:(reason='host-interrupt')=>{exitReason=reason;timeline.skip()},get active(){return !closed}};
 }
