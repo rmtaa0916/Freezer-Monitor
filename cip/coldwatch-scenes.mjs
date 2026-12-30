@@ -1,8 +1,8 @@
 // Candidate choreography derived from existing workspace coordinates; visual framing unverified.
 export const scenes=[
- {id:"arrival",title:"Coldwatch",duration:3500},
- {id:"preservation",title:"Preserving research",duration:4500},
- {id:"monitoring",title:"Monitoring intelligence",duration:3000}
+ {id:"arrival",title:"Coldwatch",duration:4500},
+ {id:"preservation",title:"Preserving research",duration:5500},
+ {id:"monitoring",title:"Monitoring intelligence",duration:4000}
 ];
 export const poses=[
  {position:[-2.8,2.2,4.8],target:[0,1,.2],fov:44},
