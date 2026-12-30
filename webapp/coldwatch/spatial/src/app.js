@@ -14,7 +14,8 @@ import './styles.css';
 import { mountEntry } from '../../../../cip/host-entry.mjs';
 let cipEntry=null;
 let cipAutoPending=false;
-function interruptCIP(){cipAutoPending=false;cipEntry?.interrupt();cipEntry=null;}
+let cipLastExit=null;
+function interruptCIP(reason='host-interrupt'){cipAutoPending=false;cipEntry?.interrupt(reason);cipEntry=null;}
 
 const root = document.querySelector('#cw-spatial');
 if (!root) throw new Error('Coldwatch spatial mount is missing');
@@ -459,7 +460,8 @@ function createScene() {
 }
 
 function onResize() {
-  interruptCIP();
+  if(cipEntry?.active&&renderer&&camera&&canvas.clientWidth>0&&canvas.clientHeight>0){const w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=Math.max(.1,w/h);camera.updateProjectionMatrix();renderer.setSize(w,h,false);invalidate();return;}
+  interruptCIP('resize');
   if (!renderer || !camera) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if(w<1||h<1||document.body.classList.contains('cw-2d-mode'))return;
@@ -489,7 +491,7 @@ function onVisibility() {
   } else { invalidate(); if (activeWorkspace === 'replay') updatePanel(); }
 }
 function onContextLost(event) {
-  interruptCIP();
+  interruptCIP('context-lost');
   event.preventDefault(); contextLossCount++;renderMetrics.pause();
   cancelAnimationFrame(renderHandle); renderHandle = 0;
   root.dataset.renderer = 'lost'; $('.cw-webgl-fallback').hidden = false;
@@ -513,7 +515,7 @@ function onContextRestored() {
 }
 
 let pointerStart = null;
-function onPointerDown(event) { interruptCIP(); pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
+function onPointerDown(event) { interruptCIP('pointer'); pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
 function onPointerUp(event) {
   if (!pointerStart || Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 6 || performance.now() - pointerStart.time > 700) { pointerStart = null; return; }
   pointerStart = null; if (!camera || !selectableObjects.length) return; const rect = canvas.getBoundingClientRect();
@@ -552,7 +554,7 @@ function showHotspot(id) {
 }
 
 function navigate(id, options = {}) {
-  interruptCIP();
+  interruptCIP('navigation');
   const destination = WORKSPACES.find(w => w.id === id); if (!destination) return;
   if (animation) animation.kill();
   renderMetrics.pause();
@@ -743,7 +745,7 @@ function announceReplay() { $('#cw-live-status').textContent = selectedRow ? `Re
 
 function applyState(state) {
   dashboard = adaptDashboard(state);
-  if(cipEntry?.active&&!cipEligible())interruptCIP();
+  if(cipEntry?.active&&!cipEligible())interruptCIP('monitoring-eligibility');
   if(selectedRow){
     const previous=selectedRow;
     const direct=dashboard.rows.indexOf(previous);
@@ -803,7 +805,7 @@ function compositionSnapshot() {
 }
 function captureFrame() { if(renderer&&!recoveryExhausted&&root.dataset.renderer==='ready'&&!document.hidden&&!document.body.classList.contains('cw-2d-mode')){controls.update();renderer.render(scene,camera);positionHotspots();} }
 
-function use2d() { interruptCIP(); renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
+function use2d() { interruptCIP('2d-switch'); renderMetrics.pause();if(animation){animation.kill();animation=null;}stopReplay();if(renderHandle){cancelAnimationFrame(renderHandle);renderHandle=0;}document.body.classList.add('cw-2d-mode');window.__coldwatchRenderLegacy?.(); $('#cw-2d').textContent = 'SPATIAL VIEW'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#main'; skip.textContent = 'Skip to 2D monitor'; } document.querySelector('.legacy-shell')?.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' }); }
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
@@ -817,7 +819,7 @@ function bindGlobal() {
   $('#cw-2d').addEventListener('click', () => document.body.classList.contains('cw-2d-mode') ? returnSpatial() : use2d());
   $('#cw-fallback-button').addEventListener('click', use2d);
   root.querySelectorAll('[data-cam]').forEach(button => button.addEventListener('click', () => {
-    interruptCIP();
+    interruptCIP('camera-control');
     if (!camera || !controls) return;
     const offset = camera.position.clone().sub(controls.target);
     const spherical = new THREE.Spherical().setFromVector3(offset);
@@ -849,7 +851,7 @@ function cipEligible(){return window.__COLDWATCH_CIP__===true&&root.dataset.rend
 function startCIP(replay=false){
  if(!cipEligible()||cipEntry?.active)return false;
  if(!replay){try{if(cipSeen||sessionStorage.getItem('cw-cip-seen')==='1')return false}catch{if(cipSeen)return false}}
- try{cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:cipEligible});if(!cipEntry)return false;cipSeen=true;try{sessionStorage.setItem('cw-cip-seen','1')}catch{}return true}catch(error){console.warn('CIP bypassed',error);return false}
+ try{cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:cipEligible,onExit:reason=>{cipLastExit={reason,at:performance.now()};}});if(!cipEntry)return false;cipSeen=true;try{sessionStorage.setItem('cw-cip-seen','1')}catch{}return true}catch(error){console.warn('CIP bypassed',error);return false}
 }
 function bootstrap() {
   const bootStartedAt = performance.now();
@@ -872,4 +874,4 @@ function bootstrap() {
 }
 
 bootstrap();
-window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, replayCIP:()=>startCIP(true), use2d };
+window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, cipExit:()=>cipLastExit,replayCIP:()=>startCIP(true), use2d };
