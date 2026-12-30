@@ -805,6 +805,7 @@ function use2d() { interruptCIP(); renderMetrics.pause();if(animation){animation
 function returnSpatial() { document.body.classList.remove('cw-2d-mode');onResize();invalidate(); $('#cw-2d').textContent = '2D MONITOR'; const skip = document.querySelector('.skip'); if (skip) { skip.href = '#spatial-main'; skip.textContent = 'Skip to spatial monitor'; } window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth' }); }
 function bindGlobal() {
   setWorkspaceNav();
+  if(window.__COLDWATCH_CIP__===true){const replay=document.createElement('button');replay.type='button';replay.textContent='Replay introduction';replay.title='Available when monitoring is healthy';replay.addEventListener('click',()=>{if(!startCIP(true))replay.title='Introduction unavailable while monitoring needs attention';});$('#cw-2d').after(replay);}
   root.querySelectorAll('.cw-equipment-dock [data-hotspot]').forEach(b=>b.addEventListener('click',()=>showHotspot(b.dataset.hotspot)));
   $('#cw-virtual-door').addEventListener('click',()=>{if(!scultaModel)return;scultaModel.toggleDoor(reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
   $('#cw-virtual-inner').addEventListener('change',e=>{if(!scultaModel)return;scultaModel.selectInner(Number(e.currentTarget.value),reducedMotion.matches,refitVirtualAppliance);updateVirtualDoorControls()});
