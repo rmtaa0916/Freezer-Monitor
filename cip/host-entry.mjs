@@ -1,3 +1,4 @@
+import {createLightDirection,fitPoses} from './spatial-direction.mjs';
 import {createExposureCue} from './exposure.mjs';
 import {createSoundtrack,soundtrackCredit} from './soundtrack.mjs';
 import {createCIP} from './timeline.mjs';
@@ -5,11 +6,12 @@ import {createCameraAdapter} from './camera-adapter.mjs';
 import {scenes,poses} from './coldwatch-scenes.mjs';
 import {chapters,visualCue,createFrameBudget} from './direction.mjs';
 
-export function mountEntry({root,camera,controls,renderer,invalidate,eligible,onExit=()=>{}}){
+export function mountEntry({root,camera,controls,renderer,invalidate,eligible,lights=[],bounds=null,onExit=()=>{}}){
  if(!eligible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
  const ambient=createSoundtrack(globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__);
  const exposure=createExposureCue(renderer);
- const adapter=createCameraAdapter({camera,controls,invalidate,poses});
+ const lightDirection=createLightDirection(lights);
+ const adapter=createCameraAdapter({camera,controls,invalidate,poses:fitPoses(poses,bounds,camera.aspect)});
  const budget=createFrameBudget();
  const make=(tag,cls,content='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=content;return e};
  const overlay=make('section','cip15');
@@ -19,6 +21,8 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  .cip15 *{box-sizing:border-box}
  .cip15-shade,.cip15-veil{position:absolute;inset:0;pointer-events:none}
  .cip15-shade{background:linear-gradient(0deg,#050f18f5 0%,#050f1899 25%,transparent 66%),linear-gradient(90deg,#050f1844,transparent 75%)}
+ .cip15-atmosphere{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 70% 22%,#8acde214,transparent 55%),radial-gradient(ellipse at 50% 50%,transparent 48%,#02091055 100%);opacity:.8}
+ .cip15[data-budget=compact] .cip15-atmosphere{display:none}
  .cip15-veil{background:#07121c;opacity:0}
  .cip15-top{position:absolute;inset:clamp(12px,3vw,32px) clamp(16px,4vw,48px) auto;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10px;letter-spacing:.17em}
  .cip15-brand{display:flex;align-items:center;gap:9px;font-weight:700}
@@ -47,7 +51,7 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  const actions=make('div','cip15-actions'),sound=make('button','','Soundtrack on by default'),skip=make('button','','Skip introduction');
  sound.type=skip.type='button';actions.append(sound,skip);
  copy.append(chapter,title,subtitle,rail,actions,make('small','cip15-credit',soundtrackCredit));
- overlay.append(style,shade,veil,top,copy);
+ overlay.append(style,make('div','cip15-atmosphere'),shade,veil,top,copy);
  let closed=false,busy=false,enabled=false,muted=false,exitReason=null,lastIndex=-1,lastLevel='',lastProgress=-1;
  function setChapter(index){
   const meta=chapters[index];chapter.textContent=meta.label;title.textContent=scenes[index].title;subtitle.textContent=meta.subtitle;shot.textContent=meta.shot;overlay.style.setProperty('--accent',meta.accent);
@@ -55,10 +59,10 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  setChapter(0);
  async function startSound(){if(busy||closed)return;busy=true;try{enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__?'Tap to enable sound':'Soundtrack unavailable'}finally{busy=false}}
  sound.onclick=()=>{if(busy||closed)return;if(!enabled){void startSound();return}muted=!muted;ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound'};
- function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
+ function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{lightDirection.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
  const timeline=createCIP({scenes,onFrame:f=>{
   if(!eligible()){exitReason='eligibility';timeline.skip();return}
-  exposure.frame(f);adapter.frame(f);
+  exposure.frame(f);lightDirection.frame(f);adapter.frame(f);
   if(lastIndex!==f.index){setChapter(f.index);lastIndex=f.index;lastProgress=-1}
   const cue=visualCue(f.index,f.progress,f.elapsed,f.total),level=budget.sample(performance.now());
   if(level!==lastLevel){overlay.dataset.budget=level;lastLevel=level}
