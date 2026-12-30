@@ -13,7 +13,8 @@ import { loadScultaAppliance } from './model/sculta17-model.js';
 import './styles.css';
 import { mountEntry } from '../../../../cip/host-entry.mjs';
 let cipEntry=null;
-function interruptCIP(){cipEntry?.interrupt();cipEntry=null;}
+let cipAutoPending=false;
+function interruptCIP(){cipAutoPending=false;cipEntry?.interrupt();cipEntry=null;}
 
 const root = document.querySelector('#cw-spatial');
 if (!root) throw new Error('Coldwatch spatial mount is missing');
@@ -244,7 +245,7 @@ function queueScultaModel(){
   }).catch(error=>{
     root.dataset.model='legacy-fallback';
     const label=$('.cw-instrument-label small');if(label)label.textContent='Previous reference model · new model unavailable';
-    console.warn('Coldwatch Sculta model unavailable',error?.name||'Error');
+    console.warn('Coldwatch Sculta model unavailable',error?.name||'Error');scheduleCIP();
   });
 }
 function disposeSculta(model){
@@ -273,14 +274,15 @@ function tryCommitSculta(){
    hotspotObjects.clear();for(const [id,object] of actions.anchors)hotspotObjects.set(id,object);
  } catch(error){
    scene.remove(model.group);scene.add(old);disposeSculta(model);root.dataset.model='legacy-fallback';
-   console.warn('Sculta model action surfaces invalid',error?.name||'Error');return;
+   console.warn('Sculta model action surfaces invalid',error?.name||'Error');scheduleCIP();return;
  }
  freezer=model.group;scultaModel=model;updateVirtualDoorControls();
  solidMeshes.length=0;model.group.traverse(o=>{if(o.isMesh&&o.visible)solidMeshes.push(o)});
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
  old.traverse(o=>{if(o.isMesh)o.geometry?.dispose()});root.dataset.model='sculta-v17';root.dataset.modelMeshes=String(model.stats.after);root.dataset.modelPreviousMeshes=String(model.stats.before);
  const label=$('.cw-instrument-label small');if(label)label.textContent='Photo-referenced appliance · camera advisory; sign inferred';
- if(renderer){renderer.shadowMap.needsUpdate=quality.shadows;onResize()}
+ if(renderer){renderer.shadowMap.needsUpdate=quality.shadows;const pending=cipAutoPending;onResize();cipAutoPending=pending;}
+ scheduleCIP();
  const row=activeWorkspace==='replay'?(dashboard.rows[selectedRowIndex??dashboard.rows.length-1]):dashboard.latest;
  updateDisplay(row,activeWorkspace==='replay'?validObservation(row):dashboard.readingAvailable);invalidate();
 }
@@ -842,6 +844,7 @@ function bindGlobal() {
 }
 
 let cipSeen=false;
+function scheduleCIP(){if(!cipAutoPending||root.dataset.model==='loading')return;requestAnimationFrame(()=>{if(!cipAutoPending)return;cipAutoPending=false;startCIP(false)})}
 function cipEligible(){return window.__COLDWATCH_CIP__===true&&root.dataset.renderer==='ready'&&dashboard.readingAvailable&&dashboard.health.tone==='good'&&!document.body.classList.contains('cw-2d-mode')&&!document.hidden}
 function startCIP(replay=false){
  if(!cipEligible()||cipEntry?.active)return false;
@@ -858,7 +861,7 @@ function bootstrap() {
   }
   try {
     createScene();if(initial)applyState(initial);updatePanel();invalidate(); startupMs = performance.now() - bootStartedAt;
-    startCIP(false);
+    cipAutoPending=cipEligible();scheduleCIP();
   } catch (error) {
     startupMs = performance.now() - bootStartedAt;
     root.dataset.renderer = 'fallback';
