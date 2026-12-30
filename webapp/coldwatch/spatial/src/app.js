@@ -511,7 +511,7 @@ function onContextRestored() {
 }
 
 let pointerStart = null;
-function onPointerDown(event) { pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
+function onPointerDown(event) { interruptCIP(); pointerStart = { x: event.clientX, y: event.clientY, time: performance.now() }; }
 function onPointerUp(event) {
   if (!pointerStart || Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 6 || performance.now() - pointerStart.time > 700) { pointerStart = null; return; }
   pointerStart = null; if (!camera || !selectableObjects.length) return; const rect = canvas.getBoundingClientRect();
@@ -741,6 +741,7 @@ function announceReplay() { $('#cw-live-status').textContent = selectedRow ? `Re
 
 function applyState(state) {
   dashboard = adaptDashboard(state);
+  if(cipEntry?.active&&!cipEligible())interruptCIP();
   if(selectedRow){
     const previous=selectedRow;
     const direct=dashboard.rows.indexOf(previous);
@@ -813,6 +814,7 @@ function bindGlobal() {
   $('#cw-2d').addEventListener('click', () => document.body.classList.contains('cw-2d-mode') ? returnSpatial() : use2d());
   $('#cw-fallback-button').addEventListener('click', use2d);
   root.querySelectorAll('[data-cam]').forEach(button => button.addEventListener('click', () => {
+    interruptCIP();
     if (!camera || !controls) return;
     const offset = camera.position.clone().sub(controls.target);
     const spherical = new THREE.Spherical().setFromVector3(offset);
@@ -838,6 +840,13 @@ function bindGlobal() {
   window.addEventListener('resize', () => { if (document.body.classList.contains('cw-2d-mode')) return; invalidate(); }, { passive: true });
 }
 
+let cipSeen=false;
+function cipEligible(){return window.__COLDWATCH_CIP__===true&&root.dataset.renderer==='ready'&&dashboard.readingAvailable&&dashboard.health.tone==='good'&&!document.body.classList.contains('cw-2d-mode')&&!document.hidden}
+function startCIP(replay=false){
+ if(!cipEligible()||cipEntry?.active)return false;
+ if(!replay){try{if(cipSeen||sessionStorage.getItem('cw-cip-seen')==='1')return false}catch{if(cipSeen)return false}}
+ try{cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:cipEligible});if(!cipEntry)return false;cipSeen=true;try{sessionStorage.setItem('cw-cip-seen','1')}catch{}return true}catch(error){console.warn('CIP bypassed',error);return false}
+}
 function bootstrap() {
   const bootStartedAt = performance.now();
   bindGlobal(); root.dataset.workspace=activeWorkspace;clockUpdate();setInterval(()=>{if(!document.hidden)clockUpdate();},1000);
@@ -848,9 +857,7 @@ function bootstrap() {
   }
   try {
     createScene();if(initial)applyState(initial);updatePanel();invalidate(); startupMs = performance.now() - bootStartedAt;
-    if(window.__COLDWATCH_CIP__ === true && initial && dashboard.readingAvailable && dashboard.health.tone === 'good') {
-      try { cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:()=>root.dataset.renderer==='ready'&&dashboard.readingAvailable&&dashboard.health.tone==='good'&&!document.body.classList.contains('cw-2d-mode')}); } catch(error){console.warn('CIP bypassed',error);}
-    }
+    startCIP(false);
   } catch (error) {
     startupMs = performance.now() - bootStartedAt;
     root.dataset.renderer = 'fallback';
@@ -861,4 +868,4 @@ function bootstrap() {
 }
 
 bootstrap();
-window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, use2d };
+window.__COLDWATCH_SPATIAL__ = { navigate, applyState, performanceSnapshot, compositionSnapshot, captureFrame, getWorkspace: () => activeWorkspace, getQuality: () => quality, replayCIP:()=>startCIP(true), use2d };
