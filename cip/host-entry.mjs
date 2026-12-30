@@ -1,11 +1,13 @@
+import {createExposureCue} from './exposure.mjs';
 import {createAmbient} from './ambient.mjs';
 import {createCIP} from './timeline.mjs';
 import {createCameraAdapter} from './camera-adapter.mjs';
 import {scenes,poses} from './coldwatch-scenes.mjs';
 // Host must call interrupt before navigation, resize, context loss or 2D switch.
-export function mountEntry({root,camera,controls,invalidate,eligible,onExit=()=>{}}){
+export function mountEntry({root,camera,controls,renderer,invalidate,eligible,onExit=()=>{}}){
  if(!eligible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
  const ambient=createAmbient();
+ const exposure=createExposureCue(renderer);
  const adapter=createCameraAdapter({camera,controls,invalidate,poses});
  const overlay=document.createElement('section');
  overlay.setAttribute('aria-label','Coldwatch introduction');
@@ -19,8 +21,8 @@ export function mountEntry({root,camera,controls,invalidate,eligible,onExit=()=>
  sound.onclick=async()=>{if(busy||closed)return;busy=true;try{if(!enabled){enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':'Sound unavailable';}else{const muted=sound.textContent==='Mute sound';ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound';}}finally{busy=false}};
  overlay.append(kicker,title,sound,button);
  let closed=false;
- function cleanup(reason){if(closed)return;closed=true;void ambient.stop();try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(reason)}}
- const timeline=createCIP({scenes,onFrame:f=>{if(!eligible()){timeline.skip();return}adapter.frame(f);title.textContent=f.scene.title;title.style.opacity=String(Math.min(1,.3+f.progress*4))},onEnter:({reason})=>cleanup(reason)});
+ function cleanup(reason){if(closed)return;closed=true;void ambient.stop();try{exposure.finish();adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(reason)}}
+ const timeline=createCIP({scenes,onFrame:f=>{if(!eligible()){timeline.skip();return}exposure.frame(f);adapter.frame(f);title.textContent=f.scene.title;title.style.opacity=String(Math.min(1,.3+f.progress*4))},onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden)timeline.pause();else timeline.resume()}
  button.onclick=()=>timeline.skip();
  try{root.append(overlay);document.addEventListener('visibilitychange',visibility);adapter.begin();timeline.setReady(true);timeline.start()}catch(e){timeline.dispose();cleanup('error');throw e}
