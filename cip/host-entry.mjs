@@ -1,12 +1,12 @@
 import {createExposureCue} from './exposure.mjs';
-import {createAmbient} from './ambient.mjs';
+import {createSoundtrack,soundtrackCredit} from './soundtrack.mjs';
 import {createCIP} from './timeline.mjs';
 import {createCameraAdapter} from './camera-adapter.mjs';
 import {scenes,poses} from './coldwatch-scenes.mjs';
 // Host must call interrupt before navigation, resize, context loss or 2D switch.
 export function mountEntry({root,camera,controls,renderer,invalidate,eligible,onExit=()=>{}}){
  if(!eligible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
- const ambient=createAmbient();
+ const ambient=createSoundtrack(globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__);
  const exposure=createExposureCue(renderer);
  const adapter=createCameraAdapter({camera,controls,invalidate,poses});
  const overlay=document.createElement('section');
@@ -16,10 +16,10 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,on
  const button=document.createElement('button');button.type='button';button.textContent='Skip introduction';button.style.cssText='pointer-events:auto;align-self:flex-start;padding:12px 20px';
  title.style.cssText='font:600 clamp(28px,6vw,76px)/1.05 system-ui;letter-spacing:-.045em;margin:0 0 16px;text-shadow:0 2px 24px #000';
  const kicker=document.createElement('small');kicker.textContent='COLDWATCH / CRYOSTORAGE INTELLIGENCE';kicker.style.cssText='letter-spacing:.18em;color:#b9e2ef;margin-bottom:12px';
- const sound=document.createElement('button');sound.type='button';sound.textContent='Enable ambient sound';sound.style.cssText=button.style.cssText;
+ const sound=document.createElement('button');sound.type='button';sound.textContent='Enable soundtrack';sound.style.cssText=button.style.cssText;
  let enabled=false,busy=false;
  sound.onclick=async()=>{if(busy||closed)return;busy=true;try{if(!enabled){enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':'Sound unavailable';}else{const muted=sound.textContent==='Mute sound';ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound';}}finally{busy=false}};
- overlay.append(kicker,title,sound,button);
+ const credit=document.createElement('small');credit.textContent=soundtrackCredit;credit.style.cssText='color:#d0dce5;font-size:11px;margin-top:8px';overlay.append(kicker,title,sound,button,credit);
  let closed=false;
  function cleanup(reason){if(closed)return;closed=true;void ambient.stop();try{exposure.finish();adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(reason)}}
  const timeline=createCIP({scenes,onFrame:f=>{if(!eligible()){timeline.skip();return}exposure.frame(f);adapter.frame(f);title.textContent=f.scene.title;title.style.opacity=String(Math.min(1,.3+f.progress*4))},onEnter:({reason})=>cleanup(reason)});
