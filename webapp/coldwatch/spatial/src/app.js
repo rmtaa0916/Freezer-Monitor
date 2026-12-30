@@ -849,7 +849,7 @@ function bootstrap() {
   try {
     createScene();if(initial)applyState(initial);updatePanel();invalidate(); startupMs = performance.now() - bootStartedAt;
     if(window.__COLDWATCH_CIP__ === true && initial && dashboard.readingAvailable && dashboard.health.tone === 'good') {
-      try { cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,invalidate,eligible:()=>root.dataset.renderer==='ready'&&dashboard.readingAvailable&&dashboard.health.tone==='good'&&!document.body.classList.contains('cw-2d-mode')}); } catch(error){console.warn('CIP bypassed',error);}
+      try { cipEntry=mountEntry({root:$('.cw-stage'),camera,controls,renderer,invalidate,eligible:()=>root.dataset.renderer==='ready'&&dashboard.readingAvailable&&dashboard.health.tone==='good'&&!document.body.classList.contains('cw-2d-mode')}); } catch(error){console.warn('CIP bypassed',error);}
     }
   } catch (error) {
     startupMs = performance.now() - bootStartedAt;
