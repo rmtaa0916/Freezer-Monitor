@@ -309,7 +309,7 @@ function createObservationCamera(){
  add(head,'camera base',new THREE.CylinderGeometry(.10,.11,.066,20),white,0,-.084,0);
  add(head,'camera housing joint',new THREE.CylinderGeometry(.10,.10,.009,20),dark,0,-.052,0);
  const lens=add(head,'CAMERA_LENS',new THREE.SphereGeometry(.069,20,12),dark,0,.03,.101);lens.scale.set(1,.94,.36);
- const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;installNativeDetail({THREE,GLTFLoader,kind:'camera',parent:head,reference:body,invalidate});
+ const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;
 }
 // Illustrative laboratory context only: no surveyed facility layout or live equipment state.
 function createBiobankPlaque(room){
