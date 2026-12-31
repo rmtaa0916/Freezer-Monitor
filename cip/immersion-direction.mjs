@@ -1,0 +1,20 @@
+// Model-relative five-shot storyboard. Last shot returns to the host camera.
+export const scenes=[
+ {id:'facility',title:'Coldwatch',duration:4000},
+ {id:'hero',title:'Preserving research',duration:5000},
+ {id:'precision',title:'Precision engineering',duration:5000},
+ {id:'monitoring',title:'Monitoring intelligence',duration:5000},
+ {id:'handover',title:'Operational awareness',duration:5000}
+];
+export const chapters=[
+ ['01 / THE FACILITY','A dedicated environment for cryogenic preservation.','ESTABLISHING VIEW'],
+ ['02 / THE EQUIPMENT','Research continuity, protected at the source.','EQUIPMENT HERO'],
+ ['03 / THE ENGINEERING','Purpose-built equipment for controlled preservation.','DETAIL STUDY'],
+ ['04 / THE SYSTEM','Connecting spatial context with monitoring intelligence.','OBSERVATION'],
+ ['05 / LIVE WORKSPACE','Transitioning to the operational interface.','HANDOVER']
+].map(([label,subtitle,shot])=>({label,subtitle,shot,accent:'#a7e5f5',exposure:1}));
+export function storyboard(bounds){
+ const x=(bounds.min.x+bounds.max.x)/2,y=bounds.min.y,z=(bounds.min.z+bounds.max.z)/2,h=bounds.max.y-y,w=bounds.max.x-bounds.min.x;
+ const pose=(a,b,c,d,e,f,fov)=>({position:[x+a*w,y+b*h,z+c*h],target:[x+d*w,y+e*h,z+f*h],fov});
+ return [pose(-2,1.15,2.8,0,.55,0,48),pose(1.5,.55,2.1,0,.5,0,40),pose(.35,.73,.95,0,.72,.2,32),pose(2.1,.95,1.6,.3,.65,0,42),pose(1.2,.9,2.4,0,.55,0,44),pose(0,1,3,0,.5,0,44)];
+}

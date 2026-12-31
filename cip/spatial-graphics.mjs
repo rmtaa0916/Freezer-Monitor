@@ -9,5 +9,5 @@ export function createSpatialGraphics({THREE,camera,bounds,root}){
  });
  const v=new THREE.Vector3();let last=-1;
  root.append(layer);
- return {frame({index,progress},level){if(index!==last){for(let i=0;i<nodes.length;i++)nodes[i].el.style.display=i===index?'block':'none';last=index}const n=nodes[index];if(!n)return;v.copy(n.anchor).project(camera);const visible=level!=='compact'&&v.z>=-1&&v.z<=1&&Math.abs(v.x)<.75&&v.y>-.1&&v.y<.75; n.el.style.visibility=visible?'visible':'hidden';if(visible){n.el.style.left=((v.x+1)*50)+'%';n.el.style.top=((1-v.y)*50)+'%';n.el.style.opacity=String(Math.min(1,progress*6,(1-progress)*6))}},finish(){layer.remove()}};
+ return {frame({index,progress},level){if(index!==last){for(let i=0;i<nodes.length;i++)nodes[i].el.style.display=i===(index===2?1:index===3?2:index===0?0:-1)?'block':'none';last=index}const n=nodes[index===2?1:index===3?2:index===0?0:-1];if(!n)return;v.copy(n.anchor).project(camera);const visible=level!=='compact'&&v.z>=-1&&v.z<=1&&Math.abs(v.x)<.75&&v.y>-.65&&v.y<.85; n.el.style.visibility=visible?'visible':'hidden';if(visible){n.el.style.left=Math.max(48,Math.min(78,(v.x+1)*50))+'%';n.el.style.top=((1-v.y)*50)+'%';n.el.style.opacity=String(Math.min(1,progress*6,(1-progress)*6))}},finish(){layer.remove()}};
 }

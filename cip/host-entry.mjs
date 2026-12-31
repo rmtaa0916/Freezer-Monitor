@@ -6,8 +6,10 @@ import {createExposureCue} from './exposure.mjs';
 import {createSoundtrack,soundtrackCredit} from './soundtrack.mjs';
 import {createCIP} from './timeline.mjs';
 import {createCameraAdapter} from './camera-adapter.mjs';
-import {scenes,poses} from './coldwatch-scenes.mjs';
-import {chapters,visualCue,createFrameBudget} from './direction.mjs';
+import {scenes,chapters,storyboard} from './immersion-direction.mjs';
+import {createImmersionViewport} from './immersion-viewport.mjs';
+import {createImmersionLighting} from './immersion-lighting.mjs';
+import {visualCue,createFrameBudget} from './direction.mjs';
 
 export function mountEntry({root,camera,controls,renderer,invalidate,eligible,lights=[],bounds=null,model=null,THREE=null,scene=null,onExit=()=>{}}){
  if(!eligible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
@@ -15,8 +17,10 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  const exposure=createExposureCue(renderer);
  const lightDirection=createLightDirection(lights);
  const materialDirection=createMaterialDirection(model,lights);
- const adapter=createCameraAdapter({camera,controls,invalidate,poses:fitPoses(poses,bounds,camera.aspect)});
+ const adapter=createCameraAdapter({camera,controls,invalidate,poses:storyboard(bounds)});
  const budget=createFrameBudget();
+ const viewport=createImmersionViewport(root);
+ const rig=createImmersionLighting({THREE,scene,bounds,lights});
  const stage=THREE&&scene&&bounds?createArchitecturalStage({THREE,scene,renderer,bounds}):null;
  let graphics=null;
  const make=(tag,cls,content='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=content;return e};
@@ -65,12 +69,12 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  setChapter(0);
  async function startSound(){if(busy||closed)return;busy=true;try{enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__?'Tap to enable sound':'Soundtrack unavailable'}finally{busy=false}}
  sound.onclick=()=>{if(busy||closed)return;if(!enabled){void startSound();return}muted=!muted;ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound'};
- function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{graphics?.finish();stage?.finish();materialDirection.finish();lightDirection.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
+ function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{viewport.finish();graphics?.finish();stage?.finish();materialDirection.finish();lightDirection.finish();rig.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
  const timeline=createCIP({scenes,onFrame:f=>{
   if(!eligible()){exitReason='eligibility';timeline.skip();return}
-  exposure.frame(f);lightDirection.frame(f);adapter.frame(f);stage?.quality(overlay.dataset.budget);graphics?.frame(f,overlay.dataset.budget);
+  rig.frame(f);adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();stage?.quality(overlay.dataset.budget);graphics?.frame(f,overlay.dataset.budget);
   if(lastIndex!==f.index){setChapter(f.index);lastIndex=f.index;lastProgress=-1}
-  const cue=visualCue(f.index,f.progress,f.elapsed,f.total),level=budget.sample(performance.now());
+  const cue=visualCue(Math.min(f.index,2),f.progress,f.elapsed,f.total),level=budget.sample(performance.now());
   if(level!==lastLevel){overlay.dataset.budget=level;lastLevel=level}
   const q=Math.round(f.progress*240)/240;
   if(q!==lastProgress){
@@ -82,6 +86,6 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  },onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden){exitReason='visibility-hidden';timeline.skip()}}
  skip.onclick=()=>{exitReason='user-skip';timeline.skip()};
- try{root.append(overlay);document.addEventListener('visibilitychange',visibility);stage?.begin();graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;overlay.dataset.architectureCount=String(stage?.count??0);materialDirection.begin();adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
+ try{root.append(overlay);viewport.begin(overlay);rig.begin();document.addEventListener('visibilitychange',visibility);stage?.begin();graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;overlay.dataset.architectureCount=String(stage?.count??0);materialDirection.begin();adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
  return {interrupt:(reason='host-interrupt')=>{exitReason=reason;timeline.skip()},get active(){return !closed}};
 }

@@ -9,14 +9,12 @@ export function createArchitecturalStage({THREE,scene,renderer,bounds}){
  const h=bounds.max.y-bounds.min.y,w=bounds.max.x-bounds.min.x;
  const top=bounds.max.y+.38,back=bounds.min.z-.32;
  // Freestanding equipment surround, not replacement room geometry.
+ // Low-profile architectural floor plinth and recessed linear luminaires.
+ box(w+1.3,.025,(bounds.max.z-bounds.min.z)+.9,dark,cx,bounds.min.y-.015,cz);
  for(const side of [-1,1]){
-  const x=cx+side*(w/2+.24);
-  box(.045,h+.38,.07,steel,x,top-(h+.38)/2,back);
-  box(.018,h+.26,.025,white,x,top-(h+.26)/2,back+.055);
+  box(.055,.035,1.1,steel,cx+side*(w/2+.42),top+.3,cz);
+  box(.035,.018,1.04,white,cx+side*(w/2+.42),top+.275,cz);
  }
- box(w+.53,.055,.08,steel,cx,top,back);
- box(w+.44,.025,.035,white,cx,top-.055,back+.045);
- box(w+.55,.035,.12,dark,cx,bounds.min.y+.035,back);
  // Procedural studio environment, generated once, no remote asset.
  let target=null,previous=scene.environment,active=false;
  function begin(){if(active)return;active=true;scene.add(group);
