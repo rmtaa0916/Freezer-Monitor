@@ -20,12 +20,12 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  let graphics=null;let narrative=null;let flow=null;
  const make=(tag,cls,content='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=content;return e};
  const overlay=make('section','cip15');
- flow=make('div','cip21-flow');flow.hidden=true;overlay.append(flow);
+ flow=make('div','cip21-flow');flow.hidden=true;const imageTile=make("canvas","cip21-image");imageTile.width=240;imageTile.height=100;const flowLabel=make("div","cip21-flow-label");flow.append(imageTile,flowLabel);overlay.append(flow);
  overlay.setAttribute('aria-label','Coldwatch introduction');
  const style=make('style','',`
  .cip15{position:absolute;inset:0;z-index:20;overflow:hidden;pointer-events:none;color:#f3f8fc;--accent:#a7e5f5;font-family:system-ui,sans-serif;isolation:isolate}
  .cip15 *{box-sizing:border-box}
- .cip21-flow{position:absolute;right:4%;top:12%;padding:14px 20px;border-left:3px solid #7de5ff;background:#06121de8;color:#c5f4ff;font:600 14px system-ui;letter-spacing:.08em;z-index:3}.cip21-flow[hidden]{display:none}
+ .cip21-flow{position:absolute;right:4%;top:12%;padding:14px 20px;border-left:3px solid #7de5ff;background:#06121de8;color:#c5f4ff;font:600 14px system-ui;letter-spacing:.08em;z-index:3}.cip21-flow[hidden]{display:none}.cip21-image{display:block;width:min(240px,32vw);height:auto;margin-bottom:10px}.cip21-flow-label{font-size:11px}
  .cip15-shade,.cip15-veil{position:absolute;inset:0;pointer-events:none}
  .cip15-shade{background:linear-gradient(0deg,#050f18f5 0%,#050f1899 25%,transparent 66%),linear-gradient(90deg,#050f1844,transparent 75%)}
  .cip15-atmosphere{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 70% 22%,#8acde214,transparent 55%),radial-gradient(ellipse at 50% 50%,transparent 48%,#02091055 100%);opacity:.8}
@@ -69,7 +69,7 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{viewport.finish();graphics?.finish();narrative?.finish();rig.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
  const timeline=createCIP({scenes,onFrame:f=>{
   if(!eligible()){exitReason='eligibility';timeline.skip();return}
-  rig.frame(f);narrative?.frame(f.index,f.progress);if(flow){flow.hidden=f.index!==3;flow.textContent=f.progress<.33?"01 / IMAGE ACQUISITION":f.progress<.66?"02 / OCR INTERPRETATION":"03 / ADVISORY READING";}adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();graphics?.frame(f,overlay.dataset.budget);
+  rig.frame(f);narrative?.frame(f.index,f.progress);if(flow){flow.hidden=f.index!==3;flowLabel.textContent=f.progress<.33?"01 / IMAGE ACQUISITION":f.progress<.66?"02 / OCR INTERPRETATION": "03 / ADVISORY READING";if(!flow.hidden){const ctx=imageTile.getContext("2d"),t=f.progress;ctx.fillStyle="#081b29";ctx.fillRect(0,0,240,100);const face=model?.getObjectByName("controller face — advisory reading only");const source=face?.material?.map?.image;if(t<.55&&source){try{ctx.drawImage(source,0,0,240,100)}catch{}}ctx.strokeStyle="#8eeaff";ctx.lineWidth=2;ctx.strokeRect(8,8,224,84);if(t<.66){ctx.fillStyle="#80eaff66";ctx.fillRect(8,8+84*((t*4)%1),224,3)}else{ctx.fillStyle="#bdefff";ctx.font="16px system-ui";ctx.fillText("ADVISORY ONLY",24,43);ctx.font="12px system-ui";ctx.fillText("Illustrative processing",24,67)}}}adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();graphics?.frame(f,overlay.dataset.budget);
   if(lastIndex!==f.index){overlay.dataset.shot=String(f.index);setChapter(f.index);lastIndex=f.index;lastProgress=-1}
   const cue=visualCue(Math.min(f.index,2),f.progress,f.elapsed,f.total),level=budget.sample(performance.now());
   if(level!==lastLevel){overlay.dataset.budget=level;lastLevel=level}
@@ -83,6 +83,6 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  },onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden){exitReason='visibility-hidden';timeline.skip()}}
  skip.onclick=()=>{exitReason='user-skip';timeline.skip()};
- try{root.append(overlay);viewport.begin(overlay);rig.begin();narrative=createNarrative({THREE,scene,bounds});document.addEventListener('visibilitychange',visibility);graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
+ try{root.append(overlay);viewport.begin(overlay);rig.begin();narrative=createNarrative({THREE,scene,bounds,model});document.addEventListener('visibilitychange',visibility);graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
  return {interrupt:(reason='host-interrupt')=>{exitReason=reason;timeline.skip()},get active(){return !closed}};
 }
