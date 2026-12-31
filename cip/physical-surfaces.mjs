@@ -9,7 +9,7 @@ export function createPhysicalSurfaces({THREE,model}){
  const variants=new Map(),bindings=[];
  model.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;
  const convert=m=>{if(!m.isMeshStandardMaterial||m.transparent||m.emissiveIntensity>0&&m.emissive?.getHex()!==0)return m;
- if(!variants.has(m)){const v=m.clone();v.roughness=Math.max(.32,Math.min(.78,m.roughness));if(!m.bumpMap&&!m.normalMap){v.bumpMap=texture;v.bumpScale=.0015}if(!m.roughnessMap)v.roughnessMap=texture;v.envMapIntensity=.65;variants.set(m,v)}return variants.get(m)};
+ if(!variants.has(m)){const v=m.clone();v.roughness=m.roughness;if(!m.bumpMap&&!m.normalMap){v.bumpMap=texture;v.bumpScale=.0005}v.envMapIntensity=.65;variants.set(m,v)}return variants.get(m)};
  const next=Array.isArray(old)?old.map(convert):convert(old);bindings.push([o,old,next])});
  let active=false,disposed=false;
  return {begin(){if(disposed)return;active=true;for(const [o,,m] of bindings)o.material=m},finish(){if(disposed)return;disposed=true;if(active)for(const [o,m] of bindings)o.material=m;for(const m of variants.values())m.dispose();texture.dispose()},get count(){return variants.size}};
