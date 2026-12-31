@@ -1,16 +1,16 @@
 // Model-relative five-shot storyboard. Last shot returns to the host camera.
 export const scenes=[
- {id:'facility',title:'Coldwatch',duration:4000},
- {id:'hero',title:'Preserving research',duration:5000},
- {id:'precision',title:'Precision engineering',duration:5000},
- {id:'monitoring',title:'Monitoring intelligence',duration:5000},
- {id:'handover',title:'Operational awareness',duration:5000}
+ {id:'facility',title:'Preservation never sleeps',duration:5000},
+ {id:'hero',title:'Every specimen matters',duration:7000},
+ {id:'precision',title:'Temperature is the signal',duration:5000},
+ {id:'monitoring',title:'From image to insight',duration:7000},
+ {id:'handover',title:'Stay aware',duration:8000}
 ];
 export const chapters=[
  ['01 / THE FACILITY','A dedicated environment for cryogenic preservation.','ESTABLISHING VIEW'],
- ['02 / THE EQUIPMENT','Research continuity, protected at the source.','EQUIPMENT HERO'],
+ ['02 / THE EQUIPMENT','Illustrative specimen racks — not a live inventory.','EQUIPMENT HERO'],
  ['03 / THE ENGINEERING','Purpose-built equipment for controlled preservation.','DETAIL STUDY'],
- ['04 / THE SYSTEM','Connecting spatial context with monitoring intelligence.','OBSERVATION'],
+ ['04 / THE SYSTEM','Illustrative optical path to advisory interpretation.','OBSERVATION'],
  ['05 / LIVE WORKSPACE','Transitioning to the operational interface.','HANDOVER']
 ].map(([label,subtitle,shot])=>({label,subtitle,shot,accent:'#a7e5f5',exposure:1}));
 export function storyboard(bounds){

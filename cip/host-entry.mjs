@@ -1,3 +1,4 @@
+import {createNarrative} from './narrative.mjs';
 import {createSpatialGraphics} from './spatial-graphics.mjs';
 import {createExposureCue} from './exposure.mjs';
 import {createSoundtrack,soundtrackCredit} from './soundtrack.mjs';
@@ -16,7 +17,7 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  const budget=createFrameBudget();
  const viewport=createImmersionViewport(root);
  const rig=createImmersionLighting({THREE,scene,bounds,lights});
- let graphics=null;
+ let graphics=null;let narrative=null;
  const make=(tag,cls,content='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=content;return e};
  const overlay=make('section','cip15');
  overlay.setAttribute('aria-label','Coldwatch introduction');
@@ -63,10 +64,10 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  setChapter(0);
  async function startSound(){if(busy||closed)return;busy=true;try{enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__?'Tap to enable sound':'Soundtrack unavailable'}finally{busy=false}}
  sound.onclick=()=>{if(busy||closed)return;if(!enabled){void startSound();return}muted=!muted;ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound'};
- function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{viewport.finish();graphics?.finish();rig.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
+ function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{viewport.finish();graphics?.finish();narrative?.finish();rig.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
  const timeline=createCIP({scenes,onFrame:f=>{
   if(!eligible()){exitReason='eligibility';timeline.skip();return}
-  rig.frame(f);adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();graphics?.frame(f,overlay.dataset.budget);
+  rig.frame(f);narrative?.frame(f.index,f.progress);adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();graphics?.frame(f,overlay.dataset.budget);
   if(lastIndex!==f.index){overlay.dataset.shot=String(f.index);setChapter(f.index);lastIndex=f.index;lastProgress=-1}
   const cue=visualCue(Math.min(f.index,2),f.progress,f.elapsed,f.total),level=budget.sample(performance.now());
   if(level!==lastLevel){overlay.dataset.budget=level;lastLevel=level}
@@ -80,6 +81,6 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  },onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden){exitReason='visibility-hidden';timeline.skip()}}
  skip.onclick=()=>{exitReason='user-skip';timeline.skip()};
- try{root.append(overlay);viewport.begin(overlay);rig.begin();document.addEventListener('visibilitychange',visibility);graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
+ try{root.append(overlay);viewport.begin(overlay);rig.begin();narrative=createNarrative({THREE,scene,bounds});document.addEventListener('visibilitychange',visibility);graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
  return {interrupt:(reason='host-interrupt')=>{exitReason=reason;timeline.skip()},get active(){return !closed}};
 }
