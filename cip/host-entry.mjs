@@ -1,8 +1,4 @@
-import {createPhysicalSurfaces} from './physical-surfaces.mjs';
-import {createArchitecturalStage} from './architectural-stage.mjs';
 import {createSpatialGraphics} from './spatial-graphics.mjs';
-import {createMaterialDirection} from './material-direction.mjs';
-import {createLightDirection,fitPoses} from './spatial-direction.mjs';
 import {createExposureCue} from './exposure.mjs';
 import {createSoundtrack,soundtrackCredit} from './soundtrack.mjs';
 import {createCIP} from './timeline.mjs';
@@ -16,14 +12,10 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  if(!eligible()||matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
  const ambient=createSoundtrack(globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__);
  const exposure=createExposureCue(renderer);
- const lightDirection=createLightDirection(lights);
- const materialDirection=createMaterialDirection(model,lights);
  const adapter=createCameraAdapter({camera,controls,invalidate,poses:storyboard(bounds)});
  const budget=createFrameBudget();
  const viewport=createImmersionViewport(root);
- const surfaces=createPhysicalSurfaces({THREE,model});
  const rig=createImmersionLighting({THREE,scene,bounds,lights});
- const stage=THREE&&scene&&bounds?createArchitecturalStage({THREE,scene,renderer,bounds}):null;
  let graphics=null;
  const make=(tag,cls,content='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=content;return e};
  const overlay=make('section','cip15');
@@ -63,7 +55,7 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  const actions=make('div','cip15-actions'),sound=make('button','','Soundtrack on by default'),skip=make('button','','Skip introduction');
  sound.type=skip.type='button';actions.append(sound,skip);
  copy.append(chapter,title,subtitle,rail,actions,make('small','cip15-credit',soundtrackCredit));
- overlay.append(style,make('div','cip15-atmosphere'),shade,veil,top,copy);overlay.dataset.surfaceCount=String(materialDirection.count);
+ overlay.append(style,make('div','cip15-atmosphere'),shade,veil,top,copy);
  let closed=false,busy=false,enabled=false,muted=false,exitReason=null,lastIndex=-1,lastLevel='',lastProgress=-1;
  function setChapter(index){
   const meta=chapters[index];chapter.textContent=meta.label;title.textContent=scenes[index].title;subtitle.textContent=meta.subtitle;shot.textContent=meta.shot;overlay.style.setProperty('--accent',meta.accent);
@@ -71,10 +63,10 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  setChapter(0);
  async function startSound(){if(busy||closed)return;busy=true;try{enabled=await ambient.start();if(!closed)sound.textContent=enabled?'Mute sound':globalThis.__COLDWATCH_CIP_SOUNDTRACK_URL__?'Tap to enable sound':'Soundtrack unavailable'}finally{busy=false}}
  sound.onclick=()=>{if(busy||closed)return;if(!enabled){void startSound();return}muted=!muted;ambient.mute(muted);sound.textContent=muted?'Unmute sound':'Mute sound'};
- function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{viewport.finish();surfaces.finish();graphics?.finish();stage?.finish();materialDirection.finish();lightDirection.finish();rig.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
+ function cleanup(reason){if(closed)return;closed=true;ambient.stop(reason!=='complete');try{viewport.finish();graphics?.finish();rig.finish();exposure.finish()}finally{try{adapter.finish()}finally{overlay.remove();document.removeEventListener('visibilitychange',visibility);onExit(exitReason??reason)}}}
  const timeline=createCIP({scenes,onFrame:f=>{
   if(!eligible()){exitReason='eligibility';timeline.skip();return}
-  rig.frame(f);adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();stage?.quality(overlay.dataset.budget);graphics?.frame(f,overlay.dataset.budget);
+  rig.frame(f);adapter.frame(f);if(f.index===4&&f.progress>.8)viewport.finish();graphics?.frame(f,overlay.dataset.budget);
   if(lastIndex!==f.index){overlay.dataset.shot=String(f.index);setChapter(f.index);lastIndex=f.index;lastProgress=-1}
   const cue=visualCue(Math.min(f.index,2),f.progress,f.elapsed,f.total),level=budget.sample(performance.now());
   if(level!==lastLevel){overlay.dataset.budget=level;lastLevel=level}
@@ -88,6 +80,6 @@ export function mountEntry({root,camera,controls,renderer,invalidate,eligible,li
  },onEnter:({reason})=>cleanup(reason)});
  function visibility(){if(document.hidden){exitReason='visibility-hidden';timeline.skip()}}
  skip.onclick=()=>{exitReason='user-skip';timeline.skip()};
- try{root.append(overlay);viewport.begin(overlay);rig.begin();surfaces.begin();overlay.dataset.physicalMaterials=String(surfaces.count);document.addEventListener('visibilitychange',visibility);stage?.begin();graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;overlay.dataset.architectureCount=String(stage?.count??0);materialDirection.begin();adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
+ try{root.append(overlay);viewport.begin(overlay);rig.begin();document.addEventListener('visibilitychange',visibility);graphics=THREE&&bounds?createSpatialGraphics({THREE,camera,bounds,root:overlay}):null;adapter.begin();timeline.setReady(true);timeline.start();void startSound()}catch(e){timeline.dispose();cleanup('error');throw e}
  return {interrupt:(reason='host-interrupt')=>{exitReason=reason;timeline.skip()},get active(){return !closed}};
 }
