@@ -1,3 +1,4 @@
+import {installNativeDetail} from './model/r22-native.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {installSharedAssets} from '../../../../cip/shared-assets.mjs';
 import * as THREE from 'three';
@@ -279,7 +280,7 @@ function tryCommitSculta(){
    scene.remove(model.group);scene.add(old);disposeSculta(model);root.dataset.model='legacy-fallback';
    console.warn('Sculta model action surfaces invalid',error?.name||'Error');scheduleCIP();return;
  }
- freezer=model.group;scultaModel=model;updateVirtualDoorControls();
+ freezer=model.group;scultaModel=model;updateVirtualDoorControls();const rackRoot=model.movableRoots?.at(-1);if(rackRoot)installNativeDetail({THREE,GLTFLoader,kind:'rack',parent:rackRoot,reference:rackRoot,invalidate});
  try{const assets=installSharedAssets({THREE,scene,renderer,model:freezer,GLTFLoader,invalidate});root.dataset.sharedArchitecture=String(assets.count);root.dataset.sharedMaterials=String(assets.materials)}catch(error){console.warn('Shared asset enhancement unavailable',error?.name||'Error')}
 
  solidMeshes.length=0;model.group.traverse(o=>{if(o.isMesh&&o.visible)solidMeshes.push(o)});
@@ -308,7 +309,7 @@ function createObservationCamera(){
  add(head,'camera base',new THREE.CylinderGeometry(.10,.11,.066,20),white,0,-.084,0);
  add(head,'camera housing joint',new THREE.CylinderGeometry(.10,.10,.009,20),dark,0,-.052,0);
  const lens=add(head,'CAMERA_LENS',new THREE.SphereGeometry(.069,20,12),dark,0,.03,.101);lens.scale.set(1,.94,.36);
- const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;
+ const optic=add(head,'lens glass',new THREE.SphereGeometry(.029,16,10),glass,0,.03,.123);optic.scale.z=.35;installNativeDetail({THREE,GLTFLoader,kind:'camera',parent:head,reference:body,invalidate});
 }
 // Illustrative laboratory context only: no surveyed facility layout or live equipment state.
 function createBiobankPlaque(room){
@@ -442,7 +443,7 @@ function createScene() {
   renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(Math.max(1,canvas.clientWidth), Math.max(1,canvas.clientHeight), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.10;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=quality.shadows;
-  const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 2.0); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight('#edf2f2', '#53616a', 1.65); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fffdf8', 2.65); key.position.set(-3.5, 5.2, 4.1); key.castShadow = quality.shadows; key.shadow.mapSize.set(1024, 1024); key.shadow.camera.near = .1; key.shadow.camera.far = 14; key.shadow.bias = -.001; key.shadow.normalBias = .018; scene.add(key);
   rimLight = new THREE.PointLight('#83c6d2', 5, 9, 2); rimLight.position.set(2.6, 2.8, -1.3); scene.add(rimLight);
   gridLight = new THREE.PointLight('#258992', 3, 8, 2); gridLight.position.set(-3.4, .5, 1.8); scene.add(gridLight);
