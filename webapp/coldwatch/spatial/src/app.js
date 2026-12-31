@@ -1,3 +1,4 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {installSharedAssets} from '../../../../cip/shared-assets.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -279,7 +280,7 @@ function tryCommitSculta(){
    console.warn('Sculta model action surfaces invalid',error?.name||'Error');scheduleCIP();return;
  }
  freezer=model.group;scultaModel=model;updateVirtualDoorControls();
- try{const assets=installSharedAssets({THREE,scene,renderer,model:freezer});root.dataset.sharedArchitecture=String(assets.count);root.dataset.sharedMaterials=String(assets.materials)}catch(error){console.warn('Shared asset enhancement unavailable',error?.name||'Error')}
+ try{const assets=installSharedAssets({THREE,scene,renderer,model:freezer,GLTFLoader,invalidate});root.dataset.sharedArchitecture=String(assets.count);root.dataset.sharedMaterials=String(assets.materials)}catch(error){console.warn('Shared asset enhancement unavailable',error?.name||'Error')}
 
  solidMeshes.length=0;model.group.traverse(o=>{if(o.isMesh&&o.visible)solidMeshes.push(o)});
  equipmentBounds=[freezer,scene.getObjectByName('Illustrative freezer-facing camera rig')].map(object=>new THREE.Box3().setFromObject(object));
