@@ -9,12 +9,18 @@ export function createArchitecturalStage({THREE,scene,renderer,bounds}){
  const h=bounds.max.y-bounds.min.y,w=bounds.max.x-bounds.min.x;
  const top=bounds.max.y+.38,back=bounds.min.z-.32;
  // Freestanding equipment surround, not replacement room geometry.
- // Low-profile architectural floor plinth and recessed linear luminaires.
- box(w+1.3,.025,(bounds.max.z-bounds.min.z)+.9,dark,cx,bounds.min.y-.015,cz);
+ // Recessed fixture housings and coherent ceiling plane, sized to equipment.
+ const ceiling=material(0xd9dfe2,.82),trim=material(0x9ba8af,.48,.35),diffuser=material(0xf0f5f6,.55,0,0xc7dce5);
+ const depth=bounds.max.z-bounds.min.z;
+ box(w+2.8,.045,depth+2.8,ceiling,cx,top+.43,cz);
  for(const side of [-1,1]){
-  box(.055,.035,1.1,steel,cx+side*(w/2+.42),top+.3,cz);
-  box(.035,.018,1.04,white,cx+side*(w/2+.42),top+.275,cz);
+  const x=cx+side*(w/2+.42);
+  box(.17,.045,1.35,trim,x,top+.397,cz);
+  box(.13,.012,1.28,diffuser,x,top+.369,cz);
  }
+ // Low-profile skirting and service-wall joints behind the equipment.
+ for(let i=-2;i<=2;i++)box(.008,h+.3,.012,trim,cx+i*(w+.5)/2,bounds.min.y+(h+.3)/2,back);
+ box(w+2.4,.08,.035,trim,cx,bounds.min.y+.04,back);
  // Procedural studio environment, generated once, no remote asset.
  let target=null,previous=scene.environment,active=false;
  function begin(){if(active)return;active=true;scene.add(group);
